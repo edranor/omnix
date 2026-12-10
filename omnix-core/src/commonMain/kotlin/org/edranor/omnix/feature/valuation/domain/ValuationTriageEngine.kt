@@ -173,6 +173,9 @@ object ValuationTriageEngine {
         roundingStep: Double = ValuationWorkbenchEngine.DEFAULT_VALUATION_ROUNDING_STEP,
         todayIso: String? = null,
         recencyDaysThreshold: Int = DEFAULT_COMP_RECENCY_DAYS,
+        marketStateForItem: (InventoryItemModel) -> String? = {
+            ValuationWorkbenchEngine.inferMarketStateFromCondition(it.conditionCode)
+        },
     ): List<CompValuationDriftItem> {
         val activeComps = marketComps.filter { !it.isExcluded }
         if (activeComps.isEmpty()) return emptyList()
@@ -211,7 +214,7 @@ object ValuationTriageEngine {
             val ownedCandidates = ownedByRef[refId].orEmpty()
             val matchedInv =
                 ownedCandidates.firstOrNull {
-                    ValuationWorkbenchEngine.inferMarketStateFromCondition(it.conditionCode).equals(stateCode, ignoreCase = true)
+                    marketStateForItem(it).equals(stateCode, ignoreCase = true)
                 } ?: ownedCandidates.firstOrNull()
             val currentValInBase =
                 matchedInv?.currentValue?.let { v ->
@@ -261,6 +264,9 @@ object ValuationTriageEngine {
         conditionMultiplierForItem: (InventoryItemModel) -> Double = {
             ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
         },
+        marketStateForItem: (InventoryItemModel) -> String? = {
+            ValuationWorkbenchEngine.inferMarketStateFromCondition(it.conditionCode)
+        },
         keyItemThreshold: Double = DEFAULT_KEY_ITEM_THRESHOLD,
     ): ValuationPortfolioSummary {
         val owned = inventoryItems.filter { it.status in ACTIVE_OWNED_STATUSES }
@@ -292,7 +298,7 @@ object ValuationTriageEngine {
             item.purchasePrice?.let { cost ->
                 totalCost += ValuationWorkbenchEngine.convertCurrency(cost, itemCurrency, baseCurrency, ratesToBase) ?: cost
             }
-            val inferredState = ValuationWorkbenchEngine.inferMarketStateFromCondition(item.conditionCode)
+            val inferredState = marketStateForItem(item)
             val ref = item.referenceItemId?.let { referenceItemsById[it] }
             val categoryId = ref?.categoryId?.value
             val catDefaults = categoryId?.let { categoryReplacementOverrides[it] }
@@ -503,6 +509,9 @@ object ValuationTriageEngine {
         conditionMultiplierForItem: (InventoryItemModel) -> Double = {
             ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
         },
+        marketStateForItem: (InventoryItemModel) -> String? = {
+            ValuationWorkbenchEngine.inferMarketStateFromCondition(it.conditionCode)
+        },
     ): List<BatchRulePreviewItem> {
         if (rules.isEmpty()) return emptyList()
 
@@ -521,7 +530,7 @@ object ValuationTriageEngine {
                 return@mapNotNull skippedPreviewItem(item, refId, safeTitle, ref.catalogCode, itemCurrency, "Valuation Locked")
             }
 
-            val inferredState = ValuationWorkbenchEngine.inferMarketStateFromCondition(item.conditionCode)
+            val inferredState = marketStateForItem(item)
             val baselines = baselinesByRefId[refId].orEmpty()
             val preferredCatalogNames = preferredCatalogNamesForRef(ref)
             val matchingBaseline =

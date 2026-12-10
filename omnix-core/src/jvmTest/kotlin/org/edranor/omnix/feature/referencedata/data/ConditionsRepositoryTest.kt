@@ -149,4 +149,42 @@ class ConditionsRepositoryTest {
             assertEquals(0.25, updated.valueMultiplier, 0.0001)
             assertEquals("Faulty / Spacefiller", updated.description)
         }
+
+    @Test
+    fun testConditionMarketStatePersistenceUpdateAndClear() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+
+            repository.addCondition(
+                code = "SPACE",
+                description = "Spacefiller copy",
+                categoryId = "cat_stamps",
+                valueMultiplier = 0.15,
+                marketState = " USED ",
+            )
+            val created = repository.getAllConditions().first().first { it.code == "SPACE" }
+            assertEquals("used", created.marketState)
+
+            repository.updateCondition(
+                id = created.id,
+                code = "SPACE",
+                description = "Spacefiller mint",
+                categoryId = "cat_stamps",
+                valueMultiplier = 0.20,
+                marketState = "mint_hinged",
+            )
+            val updated = repository.getAllConditions().first().first { it.id == created.id }
+            assertEquals("mint_hinged", updated.marketState)
+
+            repository.updateCondition(
+                id = created.id,
+                code = "SPACE",
+                description = "Spacefiller auto",
+                categoryId = "cat_stamps",
+                valueMultiplier = 0.20,
+                marketState = null,
+            )
+            val cleared = repository.getAllConditions().first().first { it.id == created.id }
+            assertEquals(null, cleared.marketState)
+        }
 }

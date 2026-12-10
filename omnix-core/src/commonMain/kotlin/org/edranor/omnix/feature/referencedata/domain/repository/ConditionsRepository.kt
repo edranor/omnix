@@ -43,12 +43,14 @@ interface ConditionsRepository {
      * @param description Optional description or full name.
      * @param categoryId Optional category ID scoping the condition.
      * @param valueMultiplier Quality multiplier applied to catalog-based valuations (default `1.0`).
+     * @param marketState Optional explicit market state code (e.g. `used`, `mint_unhinged`).
      */
     suspend fun addCondition(
         code: String,
         description: String?,
         categoryId: String?,
         valueMultiplier: Double = ConditionModel.DEFAULT_VALUE_MULTIPLIER,
+        marketState: String? = null,
     )
 
     /**
@@ -59,6 +61,7 @@ interface ConditionsRepository {
         description: String?,
         categoryId: String?,
         valueMultiplier: Double = ConditionModel.DEFAULT_VALUE_MULTIPLIER,
+        marketState: String? = null,
     )
 
     /**
@@ -69,6 +72,7 @@ interface ConditionsRepository {
      * @param description Updated description.
      * @param categoryId Updated category ID scope.
      * @param valueMultiplier Quality multiplier applied to catalog-based valuations (default `1.0`).
+     * @param marketState Optional explicit market state code (e.g. `used`, `mint_unhinged`).
      */
     suspend fun updateCondition(
         id: Long,
@@ -76,6 +80,7 @@ interface ConditionsRepository {
         description: String?,
         categoryId: String?,
         valueMultiplier: Double = ConditionModel.DEFAULT_VALUE_MULTIPLIER,
+        marketState: String? = null,
     )
 
     /**

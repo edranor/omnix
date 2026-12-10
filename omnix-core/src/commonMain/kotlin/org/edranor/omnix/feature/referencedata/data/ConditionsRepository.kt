@@ -64,15 +64,24 @@ class ConditionsRepositoryImpl(
      * @param description An optional full description of the condition.
      * @param categoryId An optional category ID associated with the condition.
      * @param valueMultiplier Quality multiplier applied to catalog-based valuations.
+     * @param marketState Optional explicit market state code (normalized to lowercase, or `null` for auto-infer).
      */
     override suspend fun addCondition(
         code: String,
         description: String?,
         categoryId: String?,
         valueMultiplier: Double,
+        marketState: String?,
     ) {
+        val normalizedState = marketState?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         withContext(dispatcher) {
-            queries.insertConditionWithMultiplier(code, description, categoryId, valueMultiplier.coerceAtLeast(0.0))
+            queries.insertConditionWithMultiplier(
+                code,
+                description,
+                categoryId,
+                valueMultiplier.coerceAtLeast(0.0),
+                normalizedState,
+            )
         }
     }
 
@@ -81,8 +90,10 @@ class ConditionsRepositoryImpl(
         description: String?,
         categoryId: String?,
         valueMultiplier: Double,
+        marketState: String?,
     ) {
         val safeMult = valueMultiplier.coerceAtLeast(0.0)
+        val normalizedState = marketState?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         withContext(dispatcher) {
             val existing =
                 queries.getAllConditions(1000, 0).executeAsList().find {
@@ -90,11 +101,15 @@ class ConditionsRepositoryImpl(
                 }
             if (existing != null) {
                 val updatedDesc = if (!description.isNullOrBlank()) description else existing.description
-                if (updatedDesc != existing.description || existing.value_multiplier != safeMult) {
-                    queries.updateCondition(existing.code, updatedDesc, categoryId, safeMult, existing.id)
+                val updatedState = normalizedState ?: existing.market_state
+                if (updatedDesc != existing.description ||
+                    existing.value_multiplier != safeMult ||
+                    updatedState != existing.market_state
+                ) {
+                    queries.updateCondition(existing.code, updatedDesc, categoryId, safeMult, updatedState, existing.id)
                 }
             } else {
-                queries.insertConditionWithMultiplier(code, description, categoryId, safeMult)
+                queries.insertConditionWithMultiplier(code, description, categoryId, safeMult, normalizedState)
             }
         }
     }
@@ -107,6 +122,7 @@ class ConditionsRepositoryImpl(
      * @param description The new description for the condition.
      * @param categoryId An optional category ID associated with the condition.
      * @param valueMultiplier Quality multiplier applied to catalog-based valuations.
+     * @param marketState Optional explicit market state code (`null` clears explicit override to auto-infer).
      */
     override suspend fun updateCondition(
         id: Long,
@@ -114,9 +130,18 @@ class ConditionsRepositoryImpl(
         description: String?,
         categoryId: String?,
         valueMultiplier: Double,
+        marketState: String?,
     ) {
+        val normalizedState = marketState?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         withContext(dispatcher) {
-            queries.updateCondition(code, description, categoryId, valueMultiplier.coerceAtLeast(0.0), id)
+            queries.updateCondition(
+                code,
+                description,
+                categoryId,
+                valueMultiplier.coerceAtLeast(0.0),
+                normalizedState,
+                id,
+            )
         }
     }
 

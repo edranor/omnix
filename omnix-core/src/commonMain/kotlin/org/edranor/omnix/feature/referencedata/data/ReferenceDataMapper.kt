@@ -90,6 +90,7 @@ fun Condition_grade.toDomainModel(): ConditionModel {
         description = description,
         categoryId = category_id,
         valueMultiplier = value_multiplier,
+        marketState = market_state,
     )
 }
 

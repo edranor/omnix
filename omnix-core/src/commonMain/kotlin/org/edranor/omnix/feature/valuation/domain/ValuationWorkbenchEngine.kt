@@ -36,8 +36,10 @@ object ValuationWorkbenchEngine {
     const val DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG: Boolean = true
     const val DEFAULT_VALUATION_ROUNDING_STEP: Double = 0.05
     const val DEFAULT_CONDITION_MULTIPLIER: Double = 1.0
+    const val DEFAULT_COMP_RECENCY_DAYS: Int = ValuationTriageEngine.DEFAULT_COMP_RECENCY_DAYS
     val ALLOWED_ROUNDING_STEPS: List<Double> = listOf(0.01, 0.05, 0.10, 0.25, 0.50, 1.00)
     private val EDITION_YEAR_REGEX = Regex("\\b(19|20)\\d{2}\\b")
+    private val CONDITION_TOKEN_SPLIT_REGEX = Regex("[\\s\\-_,/()]+")
 
     /**
      * Extracts the last 4-digit catalog edition year (`1900..2100`) from [catalogSource], or `null` if undated.
@@ -234,30 +236,50 @@ object ValuationWorkbenchEngine {
     /**
      * Summarizes [comps] grouped by discrete `marketState` (case-insensitive), normalized into [targetCurrency].
      * Comps marked `isExcluded = true` are counted in `excludedCount` and omitted from statistics.
+     *
+     * When [todayIso] is provided, comps within the trailing [recencyDaysThreshold] days (default 730 / 24 months)
+     * are prioritized for the median/range. If all included comps are older than the threshold, the median falls
+     * back to the full set and [StateCompSummary.isStale] is marked `true`.
      */
+    @Suppress("LongParameterList")
     fun summarizeCompsByState(
         comps: List<MarketCompModel>,
         targetCurrency: String,
         ratesToBase: Map<String, Double>,
         roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
+        todayIso: String? = null,
+        recencyDaysThreshold: Int = DEFAULT_COMP_RECENCY_DAYS,
     ): List<StateCompSummary> {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
+        val todayDays = todayIso?.take(10)?.let { ValuationTriageEngine.parseIsoDateToEpochDays(it) }
         val grouped = comps.groupBy { it.marketState.trim().lowercase() }
 
         return grouped.entries.mapNotNull { (state, stateComps) ->
             val excludedCount = stateComps.count { it.isExcluded }
             val included = stateComps.filterNot { it.isExcluded }
-            val normalizedTotals =
+            val convertibleAll =
                 included.mapNotNull { comp ->
                     convertCurrency(
                         amount = comp.totalPrice,
                         fromCurrency = comp.currencyCode,
                         toCurrency = normalizedTarget,
                         ratesToBase = ratesToBase,
-                    )
-                }.sorted()
+                    )?.let { comp to it }
+                }
+            if (convertibleAll.isEmpty()) return@mapNotNull null
 
-            if (normalizedTotals.isEmpty()) return@mapNotNull null
+            val convertibleRecent =
+                if (todayDays != null) {
+                    convertibleAll.filter { (comp, _) ->
+                        val saleDays = comp.saleDate.take(10).let { ValuationTriageEngine.parseIsoDateToEpochDays(it) }
+                        saleDays == null || (todayDays - saleDays) <= recencyDaysThreshold
+                    }
+                } else {
+                    convertibleAll
+                }
+            val isStale = todayDays != null && convertibleRecent.isEmpty()
+            val statsPool = convertibleRecent.ifEmpty { convertibleAll }
+            val normalizedTotals = statsPool.map { it.second }.sorted()
 
             val median = computeMedian(normalizedTotals)
             val low = normalizedTotals.first()
@@ -267,7 +289,7 @@ object ValuationWorkbenchEngine {
 
             StateCompSummary(
                 marketState = state,
-                includedCount = normalizedTotals.size,
+                includedCount = convertibleAll.size,
                 excludedCount = excludedCount,
                 median = roundToStep(median, roundingStep),
                 low = roundCents(low),
@@ -275,6 +297,8 @@ object ValuationWorkbenchEngine {
                 currencyCode = normalizedTarget,
                 latestSaleDate = latestDate,
                 pinnedComp = pinned,
+                recentCount = convertibleRecent.size,
+                isStale = isStale,
             )
         }.sortedBy { it.marketState }
     }
@@ -423,13 +447,23 @@ object ValuationWorkbenchEngine {
         roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
         preferredCatalogNames: List<String> = emptyList(),
         conditionMultiplier: Double = DEFAULT_CONDITION_MULTIPLIER,
+        todayIso: String? = null,
+        recencyDaysThreshold: Int = DEFAULT_COMP_RECENCY_DAYS,
     ): List<ValuationSuggestion> {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedState = marketState?.trim()?.lowercase()
         val suggestions = mutableListOf<ValuationSuggestion>()
 
         // 1. Logged Comps (matching state first, otherwise all available states)
-        val summaries = summarizeCompsByState(comps, normalizedTarget, ratesToBase, roundingStep)
+        val summaries =
+            summarizeCompsByState(
+                comps = comps,
+                targetCurrency = normalizedTarget,
+                ratesToBase = ratesToBase,
+                roundingStep = roundingStep,
+                todayIso = todayIso,
+                recencyDaysThreshold = recencyDaysThreshold,
+            )
         val stateSummary =
             if (!normalizedState.isNullOrBlank()) {
                 summaries.firstOrNull { it.marketState == normalizedState }
@@ -439,16 +473,24 @@ object ValuationWorkbenchEngine {
         if (stateSummary != null) {
             val stateLabel = MarketStates.displayName(stateSummary.marketState)
             val dateHint = stateSummary.latestSaleDate?.let { ", latest $it" }.orEmpty()
+            val rangeStr = "${formatMoney(stateSummary.low, normalizedTarget)}–${formatMoney(stateSummary.high, normalizedTarget)}"
+            val countDesc =
+                when {
+                    stateSummary.isStale ->
+                        "Stale (>24m) • Median of ${stateSummary.includedCount} older sale(s)"
+                    stateSummary.recentCount < stateSummary.includedCount ->
+                        "Median of ${stateSummary.recentCount} recent sale(s) (${stateSummary.includedCount} total)"
+                    else ->
+                        "Median of ${stateSummary.includedCount} sale(s)"
+                }
             suggestions.add(
                 ValuationSuggestion(
                     basis = ValuationBasis.COMPS_MEDIAN,
                     label = "Comparable Sales ($stateLabel)",
                     amount = stateSummary.median,
                     currencyCode = normalizedTarget,
-                    explanation = "Median of ${stateSummary.includedCount} sale(s) (${formatMoney(
-                        stateSummary.low,
-                        normalizedTarget,
-                    )}–${formatMoney(stateSummary.high, normalizedTarget)}$dateHint)",
+                    explanation = "$countDesc ($rangeStr$dateHint)",
+                    isStale = stateSummary.isStale,
                 ),
             )
             stateSummary.pinnedComp?.let { pinned ->
@@ -577,23 +619,84 @@ object ValuationWorkbenchEngine {
     }
 
     /**
-     * Maps a specimen's condition code/description to a canonical discrete market state when possible.
+     * Resolves a specimen's canonical discrete market state:
+     * 1. Uses [explicitMarketState] when configured on the condition grade.
+     * 2. Falls back to [inferMarketStateFromCondition] using [conditionCode] and optional [conditionDescription].
      */
-    fun inferMarketStateFromCondition(conditionCode: String?): String? {
-        if (conditionCode.isNullOrBlank()) return null
-        val lower = conditionCode.trim().lowercase()
-        return when {
-            lower in setOf("mnh", "um", "u/m", "mint never hinged", "mint unhinged", "n.h.") -> "mint_unhinged"
-            lower in setOf("mh", "mlh", "vlh", "mint hinged", "mint lightly hinged", "mint") -> "mint_hinged"
+    fun resolveMarketState(
+        explicitMarketState: String? = null,
+        conditionCode: String? = null,
+        conditionDescription: String? = null,
+    ): String? {
+        val explicit = explicitMarketState?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        if (explicit != null) return explicit
+        return inferMarketStateFromCondition(conditionCode, conditionDescription)
+    }
+
+    /**
+     * Maps a specimen's condition code/description to a canonical discrete market state when possible.
+     * Checks exact matches first, then token/phrase matches on [conditionCode] and [conditionDescription].
+     */
+    fun inferMarketStateFromCondition(
+        conditionCode: String?,
+        conditionDescription: String? = null,
+    ): String? {
+        if (!conditionCode.isNullOrBlank()) {
+            val lower = conditionCode.trim().lowercase()
+            matchExactConditionCode(lower)?.let { return it }
+            matchConditionTokensOrPhrases(lower)?.let { return it }
+        }
+        if (!conditionDescription.isNullOrBlank()) {
+            matchConditionTokensOrPhrases(conditionDescription.trim().lowercase())?.let { return it }
+        }
+        return null
+    }
+
+    private fun matchExactConditionCode(lower: String): String? =
+        when {
+            lower in setOf("mnh", "um", "u/m", "mint never hinged", "mint unhinged", "n.h.", "postfrisch", "**") -> "mint_unhinged"
+            lower in setOf("mh", "mlh", "vlh", "mint hinged", "mint lightly hinged", "mint", "*") -> "mint_hinged"
             lower in setOf("mng", "mint no gum", "ng") -> "mint_no_gum"
             lower == "cto" -> "cto"
-            lower.contains("cover") || lower == "fdc" -> "on_cover"
-            lower.contains("used") || lower in setOf("u", "fu", "vfu", "gu") -> "used"
-            lower.startsWith("pcgs") || lower.startsWith("ngc") || lower.startsWith("pmg") -> "graded_ms_pf"
+            lower == "fdc" -> "on_cover"
+            lower in setOf("u", "fu", "vfu", "gu", "used") -> "used"
             lower in setOf("unc", "bu", "ms", "pf", "proof") -> "unc_raw"
             lower in setOf("xf", "ef", "au") -> "xf_au"
             lower in setOf("f", "vf", "fine", "very fine") -> "f_vf"
             lower in setOf("p", "g", "vg", "poor", "good", "very good") -> "g_vg"
+            else -> null
+        }
+
+    @Suppress("CyclomaticComplexMethod")
+    private fun matchConditionTokensOrPhrases(lower: String): String? {
+        val tokens = lower.split(CONDITION_TOKEN_SPLIT_REGEX).filter { it.isNotEmpty() }.toSet()
+        return when {
+            "mnh" in tokens ||
+                "um" in tokens ||
+                "u/m" in lower ||
+                "n.h." in lower ||
+                "never hinged" in lower ||
+                "unhinged" in lower ||
+                "postfrisch" in tokens ||
+                "**" in lower -> "mint_unhinged"
+            "mng" in tokens || "no gum" in lower || "without gum" in lower || "ng" in tokens -> "mint_no_gum"
+            "mh" in tokens || "mlh" in tokens || "vlh" in tokens || "hinged" in lower -> "mint_hinged"
+            "cto" in tokens -> "cto"
+            "cover" in lower || "fdc" in tokens -> "on_cover"
+            "used" in tokens || "fu" in tokens || "vfu" in tokens || "gu" in tokens || "cancelled" in tokens || "canceled" in tokens -> "used"
+            "pcgs" in tokens || "ngc" in tokens || "pmg" in tokens || "anacs" in tokens || "icg" in tokens -> "graded_ms_pf"
+            "unc" in tokens ||
+                "uncirculated" in tokens ||
+                "bu" in tokens ||
+                "proof" in tokens ||
+                "pf" in tokens ||
+                "ms" in tokens ||
+                tokens.any { it.startsWith("ms") && it.drop(2).toIntOrNull() != null } ||
+                tokens.any { (it.startsWith("pf") || it.startsWith("pr")) && it.drop(2).toIntOrNull() != null } -> "unc_raw"
+            "xf" in tokens || "ef" in tokens || "au" in tokens || "extremely fine" in lower || "about uncirculated" in lower -> "xf_au"
+            "vf" in tokens || "very fine" in lower || "fine" in tokens -> "f_vf"
+            "vg" in tokens || "very good" in lower || "good" in tokens || "poor" in tokens -> "g_vg"
+            "mint" in tokens -> "mint_hinged"
             else -> null
         }
     }

@@ -110,6 +110,7 @@ class ReferenceDataMapperTest {
                 description = "Mint Never Hinged",
                 category_id = "cat_1",
                 value_multiplier = 0.75,
+                market_state = "mint_unhinged",
             )
         val model = grade.toDomainModel()
         assertEquals(1L, model.id)
@@ -117,6 +118,7 @@ class ReferenceDataMapperTest {
         assertEquals("Mint Never Hinged", model.description)
         assertEquals("cat_1", model.categoryId)
         assertEquals(0.75, model.valueMultiplier, 0.0001)
+        assertEquals("mint_unhinged", model.marketState)
     }
 
     @Test

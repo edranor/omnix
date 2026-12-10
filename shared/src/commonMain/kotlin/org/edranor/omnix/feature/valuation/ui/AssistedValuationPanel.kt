@@ -81,6 +81,8 @@ fun AssistedValuationPanel(
     referenceItemId: String,
     inventoryItemId: String?,
     conditionCode: String?,
+    conditionDescription: String? = null,
+    explicitMarketState: String? = null,
     conditionMultiplier: Double = ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER,
     currency: String,
     purchasePrice: Double?,
@@ -110,7 +112,14 @@ fun AssistedValuationPanel(
     var showAddCompDialog by remember { mutableStateOf(false) }
     var showAddBaselineDialog by remember { mutableStateOf(false) }
 
-    val inferredState = remember(conditionCode) { ValuationWorkbenchEngine.inferMarketStateFromCondition(conditionCode) }
+    val inferredState =
+        remember(explicitMarketState, conditionCode, conditionDescription) {
+            ValuationWorkbenchEngine.resolveMarketState(
+                explicitMarketState = explicitMarketState,
+                conditionCode = conditionCode,
+                conditionDescription = conditionDescription,
+            )
+        }
 
     val researchLinks =
         remember(referenceItem, inferredState, state.researchLinkTemplates) {
@@ -164,6 +173,7 @@ fun AssistedValuationPanel(
             effectiveDefaults.roundingStep,
             preferredCatalogNames,
             conditionMultiplier,
+            state.todayIso,
         ) {
             ValuationWorkbenchEngine.buildSuggestions(
                 targetCurrency = currency,
@@ -181,6 +191,7 @@ fun AssistedValuationPanel(
                 roundingStep = effectiveDefaults.roundingStep,
                 preferredCatalogNames = preferredCatalogNames,
                 conditionMultiplier = conditionMultiplier,
+                todayIso = state.todayIso,
             )
         }
 
@@ -348,11 +359,29 @@ private fun AssistedValuationSuggestionsList(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = suggestion.label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = suggestion.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (suggestion.isStale) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                    shape = RoundedCornerShape(4.dp),
+                                ) {
+                                    Text(
+                                        text = "Stale (>24m)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             text = suggestion.explanation,
                             style = MaterialTheme.typography.bodySmall,

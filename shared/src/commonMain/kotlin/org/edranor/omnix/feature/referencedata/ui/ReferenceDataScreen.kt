@@ -517,8 +517,8 @@ fun ReferenceDataScreen(
                             onAttemptDelete = { vm.processIntent(ConditionsViewModel.Intent.AttemptDeleteCondition(it)) },
                             onConfirmDelete = { vm.processIntent(ConditionsViewModel.Intent.ConfirmDeleteCondition) },
                             onCancelDelete = { vm.processIntent(ConditionsViewModel.Intent.CancelDeleteCondition) },
-                            onSave = { code, desc, catId, mult ->
-                                vm.processIntent(ConditionsViewModel.Intent.SaveCondition(code, desc, catId, mult))
+                            onSave = { code, desc, catId, mult, marketState ->
+                                vm.processIntent(ConditionsViewModel.Intent.SaveCondition(code, desc, catId, mult, marketState))
                             },
                             onClearError = { vm.processIntent(ConditionsViewModel.Intent.ClearError) },
                         )

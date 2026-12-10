@@ -191,7 +191,7 @@ class ValuationToolsViewModel(
     private var cachedInventory: List<InventoryItemModel> = emptyList()
     private var cachedProtectedIds: Set<String> = emptySet()
     private var cachedComps: List<MarketCompModel> = emptyList()
-    private var cachedConditionMultipliers: Map<Long, Double> = emptyMap()
+    private var cachedConditionsById: Map<Long, org.edranor.omnix.feature.referencedata.domain.ConditionModel> = emptyMap()
     private var quickPricingSearchJob: Job? = null
     private var lastAppliedInitialCategoryId: String? = null
 
@@ -202,65 +202,13 @@ class ValuationToolsViewModel(
     private fun computeOwnedRefIds(inventory: List<InventoryItemModel>): Set<String> =
         inventory.asSequence().filter { it.status in OWNED_STATUSES }.mapNotNull { it.referenceItemId }.toSet()
 
-    private fun readSettingOrDefault(
-        key: String,
-        default: String,
-    ): String = settingsRepository?.getSetting(key, default)?.trim()?.ifEmpty { default } ?: default
-
-    private fun applyScannerSettings(state: ValuationToolsUiState): ValuationToolsUiState {
-        val countryDefaults = countriesRepository.getAllCountryDefaultCatalogs()
-        return state.copy(
-            countryDefaultCatalogs = countryDefaults,
-            defaultVisionProvider =
-                settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_DEFAULT_VISION_PROVIDER)?.trim().orEmpty(),
-            hasGeminiApiKey = !settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_GEMINI_API_KEY).isNullOrBlank(),
-            defaultGeminiModel =
-                readSettingOrDefault(
-                    BaselineExtractorRequest.SETTING_GEMINI_VISION_MODEL,
-                    BaselineExtractorRequest.DEFAULT_GEMINI_MODEL,
-                ),
-            defaultOllamaModel =
-                readSettingOrDefault(
-                    BaselineExtractorRequest.SETTING_OLLAMA_VISION_MODEL,
-                    BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
-                ),
-            defaultOllamaUrl =
-                readSettingOrDefault(
-                    BaselineExtractorRequest.SETTING_OLLAMA_URL,
-                    BaselineExtractorRequest.DEFAULT_OLLAMA_URL,
-                ),
-            hasOpenCodeApiKey =
-                !settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_OPENCODE_API_KEY).isNullOrBlank(),
-            opencodeApiKey =
-                settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_OPENCODE_API_KEY).orEmpty(),
-            defaultOpenCodeModel =
-                readSettingOrDefault(
-                    BaselineExtractorRequest.SETTING_OPENCODE_VISION_MODEL,
-                    BaselineExtractorRequest.DEFAULT_OPENCODE_MODEL,
-                ),
-            defaultOpenCodeUrl =
-                readSettingOrDefault(
-                    BaselineExtractorRequest.SETTING_OPENCODE_URL,
-                    BaselineExtractorRequest.DEFAULT_OPENCODE_URL,
-                ),
+    private fun applyScannerSettings(state: ValuationToolsUiState): ValuationToolsUiState =
+        applyScannerSettingsToState(
+            state = state,
+            countryDefaults = countriesRepository.getAllCountryDefaultCatalogs(),
+            settingsRepository = settingsRepository,
             cameraBridgeUrl = resolveCameraBridgeUrl(),
-            defaultImportDir = settingsRepository?.defaultImportLocation?.value.orEmpty(),
-            baselineImportPrefs = ValuationPreferencesStore.loadBaselineImportPreferences(settingsRepository),
-            quickPricingGrid =
-                ValuationPreferencesStore.resolveQuickPricingDefaults(
-                    settingsRepository = settingsRepository,
-                    current = state.quickPricingGrid,
-                    categories = state.categories,
-                    activeCategoryId = state.quickPricingCategoryId,
-                    activeCountryId = state.quickPricingCountryId,
-                    publishers = state.publishers,
-                    countryDefaultCatalogs = countryDefaults,
-                    currencies = state.currencies,
-                    baseCurrency = state.baseCurrency,
-                    currentYear = state.currentYear,
-                ),
         )
-    }
 
     /** Persists the user's last-used Import Catalog Baselines / Scan Page Image selections. */
     fun saveBaselineImportPreferences(prefs: BaselineImportPreferences) {
@@ -289,8 +237,8 @@ class ValuationToolsViewModel(
             val allComps = valuationRepository.getAllMarketComps().firstOrNull().orEmpty()
             val inventory = inventoryRepository.getAllInventoryItems().firstOrNull().orEmpty()
             val protectedIds = valuationRepository.getProtectedStorefrontInventoryIds()
-            cachedConditionMultipliers =
-                conditionsRepository?.getAllConditions()?.firstOrNull().orEmpty().associate { it.id to it.valueMultiplier }
+            cachedConditionsById =
+                conditionsRepository?.getAllConditions()?.firstOrNull().orEmpty().associateBy { it.id }
 
             val allRefs = loadAllReferenceItems(categories)
             val refMap = allRefs.associateBy { it.id }
@@ -305,14 +253,7 @@ class ValuationToolsViewModel(
             val todayIso = valuationRepository.getCurrentUtcDate()
             val resolvedYear = todayIso.take(4).toIntOrNull() ?: DEFAULT_FALLBACK_YEAR
             val triage =
-                ValuationTriageEngine.evaluateTriage(
-                    inventoryItems = inventory,
-                    referenceItemsById = refMap,
-                    spotRates = spotRates,
-                    ratesToBase = ratesToBase,
-                    baseCurrency = baseCurrency,
-                    todayIso = todayIso,
-                )
+                ValuationTriageEngine.evaluateTriage(inventory, refMap, spotRates, ratesToBase, baseCurrency, todayIso)
             val replacementSettings = loadReplacementSettings()
             val preferredCatalogResolver =
                 preferredCatalogResolver(pricingPublishers, categories, _state.value.countryDefaultCatalogs)
@@ -339,6 +280,7 @@ class ValuationToolsViewModel(
                     protectedStorefrontInventoryIds = protectedIds,
                     roundingStep = replacementSettings.databaseDefault.roundingStep,
                     todayIso = todayIso,
+                    marketStateForItem = ::resolveMarketStateForItem,
                 )
 
             val (refreshQuery, refreshCategoryId, refreshCountryId) =
@@ -992,10 +934,20 @@ class ValuationToolsViewModel(
             categoryReplacementOverrides = replacementSettings.categoryOverrides,
             preferredCatalogNamesForRef = preferredCatalogResolver,
             conditionMultiplierForItem = { item ->
-                item.conditionId?.let { cachedConditionMultipliers[it] }
+                item.conditionId?.let { cachedConditionsById[it]?.valueMultiplier }
                     ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
             },
+            marketStateForItem = ::resolveMarketStateForItem,
         )
+
+    private fun resolveMarketStateForItem(item: InventoryItemModel): String? {
+        val cond = item.conditionId?.let { cachedConditionsById[it] }
+        return org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.resolveMarketState(
+            explicitMarketState = cond?.marketState,
+            conditionCode = cond?.code ?: item.conditionCode,
+            conditionDescription = cond?.description,
+        )
+    }
 
     private fun preferredCatalogResolver(
         publishers: List<PublisherModel> = _state.value.publishers,
@@ -1033,9 +985,10 @@ class ValuationToolsViewModel(
             replacementSettings = replacementSettings,
             preferredCatalogNamesForRef = preferredCatalogNamesForRef,
             conditionMultiplierForItem = { item ->
-                item.conditionId?.let { cachedConditionMultipliers[it] }
+                item.conditionId?.let { cachedConditionsById[it]?.valueMultiplier }
                     ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
             },
+            marketStateForItem = ::resolveMarketStateForItem,
         )
 
     companion object {
@@ -1051,3 +1004,72 @@ class ValuationToolsViewModel(
             )
     }
 }
+
+private fun readSettingOrDefault(
+    settingsRepository: SettingsRepository?,
+    key: String,
+    default: String,
+): String = settingsRepository?.getSetting(key, default)?.trim()?.ifEmpty { default } ?: default
+
+private fun applyScannerSettingsToState(
+    state: ValuationToolsUiState,
+    countryDefaults: List<CountryDefaultCatalog>,
+    settingsRepository: SettingsRepository?,
+    cameraBridgeUrl: String?,
+): ValuationToolsUiState =
+    state.copy(
+        countryDefaultCatalogs = countryDefaults,
+        defaultVisionProvider =
+            settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_DEFAULT_VISION_PROVIDER)?.trim().orEmpty(),
+        hasGeminiApiKey = !settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_GEMINI_API_KEY).isNullOrBlank(),
+        defaultGeminiModel =
+            readSettingOrDefault(
+                settingsRepository,
+                BaselineExtractorRequest.SETTING_GEMINI_VISION_MODEL,
+                BaselineExtractorRequest.DEFAULT_GEMINI_MODEL,
+            ),
+        defaultOllamaModel =
+            readSettingOrDefault(
+                settingsRepository,
+                BaselineExtractorRequest.SETTING_OLLAMA_VISION_MODEL,
+                BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
+            ),
+        defaultOllamaUrl =
+            readSettingOrDefault(
+                settingsRepository,
+                BaselineExtractorRequest.SETTING_OLLAMA_URL,
+                BaselineExtractorRequest.DEFAULT_OLLAMA_URL,
+            ),
+        hasOpenCodeApiKey =
+            !settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_OPENCODE_API_KEY).isNullOrBlank(),
+        opencodeApiKey =
+            settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_OPENCODE_API_KEY).orEmpty(),
+        defaultOpenCodeModel =
+            readSettingOrDefault(
+                settingsRepository,
+                BaselineExtractorRequest.SETTING_OPENCODE_VISION_MODEL,
+                BaselineExtractorRequest.DEFAULT_OPENCODE_MODEL,
+            ),
+        defaultOpenCodeUrl =
+            readSettingOrDefault(
+                settingsRepository,
+                BaselineExtractorRequest.SETTING_OPENCODE_URL,
+                BaselineExtractorRequest.DEFAULT_OPENCODE_URL,
+            ),
+        cameraBridgeUrl = cameraBridgeUrl,
+        defaultImportDir = settingsRepository?.defaultImportLocation?.value.orEmpty(),
+        baselineImportPrefs = ValuationPreferencesStore.loadBaselineImportPreferences(settingsRepository),
+        quickPricingGrid =
+            ValuationPreferencesStore.resolveQuickPricingDefaults(
+                settingsRepository = settingsRepository,
+                current = state.quickPricingGrid,
+                categories = state.categories,
+                activeCategoryId = state.quickPricingCategoryId,
+                activeCountryId = state.quickPricingCountryId,
+                publishers = state.publishers,
+                countryDefaultCatalogs = countryDefaults,
+                currencies = state.currencies,
+                baseCurrency = state.baseCurrency,
+                currentYear = state.currentYear,
+            ),
+    )

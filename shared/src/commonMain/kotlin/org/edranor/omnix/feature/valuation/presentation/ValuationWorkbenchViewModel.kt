@@ -71,6 +71,7 @@ data class ValuationWorkbenchUiState(
     val countryDefaultCatalogs: List<CountryDefaultCatalog> = emptyList(),
     val currencies: List<CurrencyModel> = emptyList(),
     val baseCurrency: String = "USD",
+    val todayIso: String? = null,
     val currentYear: Int = ValuationWorkbenchViewModel.DEFAULT_FALLBACK_YEAR,
     val spotMetalRatesUrl: String = SettingsRepository.DEFAULT_SPOT_METAL_RATES_URL,
     val replacementValueMultiplier: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
@@ -195,9 +196,13 @@ class ValuationWorkbenchViewModel(
             }
         }
         viewModelScope.launch {
-            val resolvedYear = valuationRepository.getCurrentUtcDate().take(4).toIntOrNull()
-            if (resolvedYear != null) {
-                _state.update { it.copy(currentYear = resolvedYear) }
+            val today = valuationRepository.getCurrentUtcDate()
+            val resolvedYear = today.take(4).toIntOrNull()
+            _state.update {
+                it.copy(
+                    todayIso = today.take(10).takeIf { d -> d.length == 10 },
+                    currentYear = resolvedYear ?: it.currentYear,
+                )
             }
         }
         if (settingsRepository != null) {

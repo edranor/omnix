@@ -25,6 +25,8 @@ package org.edranor.omnix.feature.referencedata.domain
  * @property description A description of the condition grade.
  * @property categoryId The category ID the condition applies to.
  * @property valueMultiplier Quality multiplier applied to catalog-based valuations (default `1.0`).
+ * @property marketState Optional explicit market state code (e.g. `used`, `mint_hinged`, `mint_unhinged`).
+ *   When `null`, valuation engines infer the market state from [code] and [description].
  */
 data class ConditionModel(
     val id: Long,
@@ -32,6 +34,7 @@ data class ConditionModel(
     val description: String?,
     val categoryId: String?,
     val valueMultiplier: Double = DEFAULT_VALUE_MULTIPLIER,
+    val marketState: String? = null,
 ) {
     companion object {
         const val DEFAULT_VALUE_MULTIPLIER: Double = 1.0

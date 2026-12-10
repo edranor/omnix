@@ -65,12 +65,13 @@ class ConditionsViewModel(
         /** Cancels pending condition deletion. */
         data object CancelDeleteCondition : Intent
 
-        /** Saves a condition's code, description, category association, and valuation quality multiplier. */
+        /** Saves a condition's code, description, category association, valuation quality multiplier, and market state. */
         data class SaveCondition(
             val code: String,
             val description: String,
             val categoryId: String?,
             val valueMultiplier: Double = ConditionModel.DEFAULT_VALUE_MULTIPLIER,
+            val marketState: String? = null,
         ) : Intent
     }
 
@@ -121,7 +122,13 @@ class ConditionsViewModel(
             is Intent.ConfirmDeleteCondition -> confirmDeleteCondition()
             is Intent.CancelDeleteCondition -> cancelDeleteCondition()
             is Intent.SaveCondition ->
-                saveCondition(intent.code, intent.description, intent.categoryId, intent.valueMultiplier)
+                saveCondition(
+                    intent.code,
+                    intent.description,
+                    intent.categoryId,
+                    intent.valueMultiplier,
+                    intent.marketState,
+                )
         }
     }
 
@@ -196,19 +203,28 @@ class ConditionsViewModel(
      * @param description The description of the condition.
      * @param categoryId The ID of the category this condition belongs to.
      * @param valueMultiplier Quality multiplier applied to catalog-based valuations.
+     * @param marketState Optional explicit market state code (`null` for auto-inference).
      */
     private fun saveCondition(
         code: String,
         description: String,
         categoryId: String?,
         valueMultiplier: Double = ConditionModel.DEFAULT_VALUE_MULTIPLIER,
+        marketState: String? = null,
     ) {
         viewModelScope.launch {
             try {
                 val safeMult = valueMultiplier.coerceAtLeast(0.0)
+                val normalizedState = marketState?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
                 withContext(defaultDispatcher) {
                     if (_state.value.isAddingCondition) {
-                        repository.addCondition(code, description.takeIf { it.isNotBlank() }, categoryId, safeMult)
+                        repository.addCondition(
+                            code,
+                            description.takeIf { it.isNotBlank() },
+                            categoryId,
+                            safeMult,
+                            normalizedState,
+                        )
                     } else {
                         _state.value.editingCondition?.let { condition ->
                             repository.updateCondition(
@@ -217,6 +233,7 @@ class ConditionsViewModel(
                                 description.takeIf { it.isNotBlank() },
                                 categoryId,
                                 safeMult,
+                                normalizedState,
                             )
                         }
                     }

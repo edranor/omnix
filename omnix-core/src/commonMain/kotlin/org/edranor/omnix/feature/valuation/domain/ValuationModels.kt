@@ -221,6 +221,8 @@ data class StateCompSummary(
     val currencyCode: String,
     val latestSaleDate: String?,
     val pinnedComp: MarketCompModel?,
+    val recentCount: Int = includedCount,
+    val isStale: Boolean = false,
 )
 
 /**
@@ -232,6 +234,7 @@ data class ValuationSuggestion(
     val amount: Double,
     val currencyCode: String,
     val explanation: String,
+    val isStale: Boolean = false,
 )
 
 /**

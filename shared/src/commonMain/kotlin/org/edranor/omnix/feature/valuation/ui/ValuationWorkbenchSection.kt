@@ -146,11 +146,12 @@ fun ValuationWorkbenchSection(
         }
 
     val compSummaries =
-        remember(state.marketComps, baseCurrency, ratesToBase) {
+        remember(state.marketComps, baseCurrency, ratesToBase, state.todayIso) {
             ValuationWorkbenchEngine.summarizeCompsByState(
                 comps = state.marketComps,
                 targetCurrency = baseCurrency,
                 ratesToBase = ratesToBase,
+                todayIso = state.todayIso,
             )
         }
 
@@ -422,15 +423,32 @@ private fun ComparableSalesSection(
             verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
             compSummaries.forEach { summary ->
+                val countLabel =
+                    when {
+                        summary.isStale -> "${summary.includedCount} • Stale >24m"
+                        summary.recentCount < summary.includedCount -> "${summary.recentCount} recent / ${summary.includedCount}"
+                        else -> "${summary.includedCount}"
+                    }
                 Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    color =
+                        if (summary.isStale) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        },
                     shape = RoundedCornerShape(8.dp),
                 ) {
                     Text(
                         text = "${MarketStates.displayName(
                             summary.marketState,
-                        )}: ${summary.currencyCode} ${formatTwoDecimals(summary.median)} median (${summary.includedCount})",
+                        )}: ${summary.currencyCode} ${formatTwoDecimals(summary.median)} median ($countLabel)",
                         style = MaterialTheme.typography.labelMedium,
+                        color =
+                            if (summary.isStale) {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            },
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }

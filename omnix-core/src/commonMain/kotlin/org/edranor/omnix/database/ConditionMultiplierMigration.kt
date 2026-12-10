@@ -21,7 +21,8 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 
 /**
- * Adds the `value_multiplier` column (default `1.0`) to `condition_grade` on existing databases.
+ * Adds valuation columns (`value_multiplier` and optional `market_state`) to `condition_grade`
+ * on existing databases.
  */
 internal fun ensureConditionMultiplierColumn(driver: SqlDriver) {
     val cols =
@@ -38,10 +39,19 @@ internal fun ensureConditionMultiplierColumn(driver: SqlDriver) {
             parameters = 0,
             binders = null,
         ).value
-    if (cols.isEmpty() || "value_multiplier" in cols) return
-    driver.execute(
-        null,
-        "ALTER TABLE condition_grade ADD COLUMN value_multiplier REAL NOT NULL DEFAULT 1.0 CHECK (value_multiplier >= 0);",
-        0,
-    )
+    if (cols.isEmpty()) return
+    if ("value_multiplier" !in cols) {
+        driver.execute(
+            null,
+            "ALTER TABLE condition_grade ADD COLUMN value_multiplier REAL NOT NULL DEFAULT 1.0 CHECK (value_multiplier >= 0);",
+            0,
+        )
+    }
+    if ("market_state" !in cols) {
+        driver.execute(
+            null,
+            "ALTER TABLE condition_grade ADD COLUMN market_state TEXT;",
+            0,
+        )
+    }
 }

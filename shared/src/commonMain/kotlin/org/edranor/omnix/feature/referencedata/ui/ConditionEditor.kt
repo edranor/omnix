@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.feature.valuation.domain.MarketStates
+import org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
@@ -87,7 +89,7 @@ fun ConditionEditor(
     onAttemptDelete: (ConditionModel) -> Unit,
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
-    onSave: (code: String, description: String, categoryId: String?, valueMultiplier: Double) -> Unit,
+    onSave: (code: String, description: String, categoryId: String?, valueMultiplier: Double, marketState: String?) -> Unit,
     onClearError: () -> Unit,
 ) {
     var selectedCategoryFilter by remember(categories) { mutableStateOf<String?>(categories.firstOrNull()?.id) }
@@ -102,12 +104,34 @@ fun ConditionEditor(
 
     val columns =
         listOf(
-            CrudColumn<ConditionModel>("Code", 1f) { Text(it.code) },
-            CrudColumn<ConditionModel>("Description", 2f) { Text(it.description ?: "-") },
-            CrudColumn<ConditionModel>("Multiplier", 0.9f) {
+            CrudColumn<ConditionModel>("Code", 0.9f) { Text(it.code) },
+            CrudColumn<ConditionModel>("Description", 1.8f) { Text(it.description ?: "-") },
+            CrudColumn<ConditionModel>("Market State", 1.3f) { condition ->
+                val explicit = condition.marketState?.trim()?.takeIf { s -> s.isNotEmpty() }
+                val inferred =
+                    if (explicit == null) {
+                        ValuationWorkbenchEngine.inferMarketStateFromCondition(condition.code, condition.description)
+                    } else {
+                        null
+                    }
+                when {
+                    explicit != null -> Text(MarketStates.displayName(explicit))
+                    inferred != null ->
+                        Text(
+                            text = "${MarketStates.displayName(inferred)} (auto)",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    else ->
+                        Text(
+                            text = "Unmapped",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                }
+            },
+            CrudColumn<ConditionModel>("Multiplier", 0.8f) {
                 Text("${it.valueMultiplier}×")
             },
-            CrudColumn<ConditionModel>("Category", 1.3f) {
+            CrudColumn<ConditionModel>("Category", 1.2f) {
                 Text(categories.find { cat -> cat.id == it.categoryId }?.name ?: "-")
             },
         )
@@ -202,7 +226,7 @@ private fun ConditionInspectorPane(
     categories: List<CategoryModel>,
     defaultCategoryId: String?,
     onClose: () -> Unit,
-    onSave: (code: String, description: String, categoryId: String?, valueMultiplier: Double) -> Unit,
+    onSave: (code: String, description: String, categoryId: String?, valueMultiplier: Double, marketState: String?) -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
     var code by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.code ?: "") }
@@ -211,6 +235,10 @@ private fun ConditionInspectorPane(
         val mult = editingCondition?.valueMultiplier ?: ConditionModel.DEFAULT_VALUE_MULTIPLIER
         mutableStateOf(mult.toString())
     }
+    var selectedMarketState by remember(isAdding, editingCondition) {
+        mutableStateOf(editingCondition?.marketState?.trim()?.lowercase()?.takeIf { it.isNotEmpty() })
+    }
+    var marketStateExpanded by remember { mutableStateOf(false) }
     val parsedMultiplier = multiplierText.trim().toDoubleOrNull()?.takeIf { it >= 0.0 }
     val isMultiplierError = multiplierText.isNotBlank() && parsedMultiplier == null
     var selectedCategoryId by remember(isAdding, editingCondition, defaultCategoryId) {
@@ -279,6 +307,45 @@ private fun ConditionInspectorPane(
                 placeholder = "e.g. Mint Never Hinged",
             )
 
+            val inferredPreview =
+                remember(code, description) {
+                    ValuationWorkbenchEngine.inferMarketStateFromCondition(code, description)
+                }
+            val autoOptionLabel =
+                if (inferredPreview != null) {
+                    "Auto (${MarketStates.displayName(inferredPreview)})"
+                } else {
+                    "Auto (unmapped)"
+                }
+            DesktopDropdownField(
+                label = "Valuation Market State",
+                value = selectedMarketState?.let { MarketStates.displayName(it) } ?: autoOptionLabel,
+                expanded = marketStateExpanded,
+                onExpandedChange = { marketStateExpanded = it },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(autoOptionLabel) },
+                    onClick = {
+                        selectedMarketState = null
+                        marketStateExpanded = false
+                    },
+                )
+                MarketStates.ALL_PRESETS.forEach { (stateCode, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            selectedMarketState = stateCode
+                            marketStateExpanded = false
+                        },
+                    )
+                }
+            }
+            Text(
+                text = "Maps this condition grade to a canonical market state for catalog baselines, valuation rules, and comparable sales. Leave on Auto or pick an explicit state for custom grades.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             DesktopFormField(
                 label = "Valuation Quality Multiplier (1.0 = 100%)",
                 value = multiplierText,
@@ -302,6 +369,7 @@ private fun ConditionInspectorPane(
                     description,
                     selectedCategoryId,
                     parsedMultiplier ?: ConditionModel.DEFAULT_VALUE_MULTIPLIER,
+                    selectedMarketState,
                 )
             },
             onDelete = onDelete,

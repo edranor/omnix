@@ -32,6 +32,7 @@ import org.edranor.omnix.feature.valuation.domain.ValuationRuleType
 import org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -994,5 +995,148 @@ class ValuationEnginesTest {
         assertEquals(1, links.size)
         assertEquals("ebay_uk", links.first().templateId)
         assertTrue(links.first().url.startsWith("https://www.ebay.co.uk/"))
+    }
+
+    @Test
+    fun summarizeCompsByStatePrioritizesTrailing24MonthsAndFlagsStaleComps() {
+        val mixedComps =
+            listOf(
+                MarketCompModel(
+                    id = "old_1",
+                    referenceItemId = "ref1",
+                    marketState = "used",
+                    salePrice = 200.0,
+                    currencyCode = "GBP",
+                    saleDate = "2022-01-15",
+                    sourceName = "eBay",
+                ),
+                MarketCompModel(
+                    id = "rec_1",
+                    referenceItemId = "ref1",
+                    marketState = "used",
+                    salePrice = 50.0,
+                    currencyCode = "GBP",
+                    saleDate = "2025-06-01",
+                    sourceName = "eBay",
+                ),
+                MarketCompModel(
+                    id = "rec_2",
+                    referenceItemId = "ref1",
+                    marketState = "used",
+                    salePrice = 60.0,
+                    currencyCode = "GBP",
+                    saleDate = "2026-08-01",
+                    sourceName = "Delcampe",
+                ),
+            )
+        val staleOnlyComps =
+            listOf(
+                MarketCompModel(
+                    id = "stale_1",
+                    referenceItemId = "ref1",
+                    marketState = "mint_unhinged",
+                    salePrice = 90.0,
+                    currencyCode = "GBP",
+                    saleDate = "2021-03-10",
+                    sourceName = "eBay",
+                ),
+                MarketCompModel(
+                    id = "stale_2",
+                    referenceItemId = "ref1",
+                    marketState = "mint_unhinged",
+                    salePrice = 110.0,
+                    currencyCode = "GBP",
+                    saleDate = "2022-05-20",
+                    sourceName = "Heritage",
+                ),
+            )
+
+        val summaries =
+            ValuationWorkbenchEngine.summarizeCompsByState(
+                comps = mixedComps + staleOnlyComps,
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                todayIso = "2026-12-10",
+            )
+
+        val used = summaries.first { it.marketState == "used" }
+        assertEquals(3, used.includedCount)
+        assertEquals(2, used.recentCount)
+        assertFalse(used.isStale)
+        assertEquals(55.0, used.median, 0.01)
+        assertEquals(50.0, used.low, 0.01)
+        assertEquals(60.0, used.high, 0.01)
+
+        val mnh = summaries.first { it.marketState == "mint_unhinged" }
+        assertEquals(2, mnh.includedCount)
+        assertEquals(0, mnh.recentCount)
+        assertTrue(mnh.isStale)
+        assertEquals(100.0, mnh.median, 0.01)
+
+        val recentSuggestion =
+            ValuationWorkbenchEngine
+                .buildSuggestions(
+                    targetCurrency = "GBP",
+                    ratesToBase = ratesToBase,
+                    marketState = "used",
+                    categoryId = "stamps",
+                    countryId = "gb",
+                    issueYear = 1937,
+                    comps = mixedComps,
+                    todayIso = "2026-12-10",
+                ).first { it.basis == ValuationBasis.COMPS_MEDIAN }
+        assertFalse(recentSuggestion.isStale)
+        assertEquals(55.0, recentSuggestion.amount, 0.01)
+        assertTrue(recentSuggestion.explanation.contains("2 recent sale(s) (3 total)"))
+
+        val staleSuggestion =
+            ValuationWorkbenchEngine
+                .buildSuggestions(
+                    targetCurrency = "GBP",
+                    ratesToBase = ratesToBase,
+                    marketState = "mint_unhinged",
+                    categoryId = "stamps",
+                    countryId = "gb",
+                    issueYear = 1937,
+                    comps = staleOnlyComps,
+                    todayIso = "2026-12-10",
+                ).first { it.basis == ValuationBasis.COMPS_MEDIAN }
+        assertTrue(staleSuggestion.isStale)
+        assertEquals(100.0, staleSuggestion.amount, 0.01)
+        assertTrue(staleSuggestion.explanation.contains("Stale (>24m)"))
+    }
+
+    @Test
+    fun resolveMarketStatePrefersExplicitMappingAndHandlesCustomConditionNames() {
+        // Explicit marketState always wins even for custom/opaque condition codes
+        assertEquals(
+            "used",
+            ValuationWorkbenchEngine.resolveMarketState(
+                explicitMarketState = " USED ",
+                conditionCode = "SPACEFILLER",
+                conditionDescription = "Mint Never Hinged",
+            ),
+        )
+
+        // Token & phrase inference handles custom compound condition names cleanly
+        assertEquals("mint_unhinged", ValuationWorkbenchEngine.resolveMarketState(conditionCode = "Superb MNH"))
+        assertEquals("used", ValuationWorkbenchEngine.resolveMarketState(conditionCode = "VF Used"))
+        assertEquals("mint_unhinged", ValuationWorkbenchEngine.resolveMarketState(conditionCode = "Postfrisch"))
+        assertEquals("mint_hinged", ValuationWorkbenchEngine.resolveMarketState(conditionCode = "Fine Mint Hinged"))
+        assertEquals("graded_ms_pf", ValuationWorkbenchEngine.resolveMarketState(conditionCode = "NGC MS-65"))
+        assertEquals("unc_raw", ValuationWorkbenchEngine.resolveMarketState(conditionCode = "MS65"))
+        assertEquals(
+            "used",
+            ValuationWorkbenchEngine.resolveMarketState(
+                conditionCode = "GRADE_1",
+                conditionDescription = "Very Fine Used Stamp",
+            ),
+        )
+        assertNull(
+            ValuationWorkbenchEngine.resolveMarketState(
+                conditionCode = "SPACEFILLER",
+                conditionDescription = "Damaged placeholder",
+            ),
+        )
     }
 }

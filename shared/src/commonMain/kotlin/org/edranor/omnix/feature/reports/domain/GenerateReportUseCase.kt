@@ -100,6 +100,7 @@ open class GenerateReportUseCase(
         val categories: List<org.edranor.omnix.feature.referencedata.domain.CategoryModel> = emptyList(),
         val countryDefaultCatalogs: List<org.edranor.omnix.feature.referencedata.domain.CountryDefaultCatalog> = emptyList(),
         val conditionMultipliersById: Map<Long, Double> = emptyMap(),
+        val conditionsById: Map<Long, org.edranor.omnix.feature.referencedata.domain.ConditionModel> = emptyMap(),
     )
 
     private fun loadReplacementSettings(): org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings =
@@ -126,8 +127,9 @@ open class GenerateReportUseCase(
         val pricingPublishers = allPublishers.filter { it.isPricingCatalog }.ifEmpty { allPublishers }
         val categories = categoriesRepository?.getAllCategories()?.firstOrNull().orEmpty()
         val countryDefaults = countriesRepository?.getAllCountryDefaultCatalogs().orEmpty()
-        val conditionMultipliers =
-            conditionsRepository?.getAllConditions()?.firstOrNull().orEmpty().associate { it.id to it.valueMultiplier }
+        val conditionsList = conditionsRepository?.getAllConditions()?.firstOrNull().orEmpty()
+        val conditionMultipliers = conditionsList.associate { it.id to it.valueMultiplier }
+        val conditionsById = conditionsList.associateBy { it.id }
         return ReportValuationContext(
             replacementSettings = replacementSettings,
             baselinesByRefId = baselinesByRefId,
@@ -136,6 +138,7 @@ open class GenerateReportUseCase(
             categories = categories,
             countryDefaultCatalogs = countryDefaults,
             conditionMultipliersById = conditionMultipliers,
+            conditionsById = conditionsById,
         )
     }
 
@@ -1872,9 +1875,14 @@ open class GenerateReportUseCase(
         } else {
             val inv = details.inventoryItem
             val effectiveDefaults = (replacementSettings ?: loadReplacementSettings()).effectiveFor(categoryId)
+            val condModel = inv.conditionId?.let { valuationContext?.conditionsById?.get(it) }
             val inferredMarketState =
                 org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
-                    .inferMarketStateFromCondition(details.conditionCode ?: inv.conditionCode)
+                    .resolveMarketState(
+                        explicitMarketState = condModel?.marketState,
+                        conditionCode = details.conditionCode ?: inv.conditionCode ?: condModel?.code,
+                        conditionDescription = condModel?.description,
+                    )
             val baselines = inv.referenceItemId?.let { valuationContext?.baselinesByRefId?.get(it) }.orEmpty()
             val preferredCatalogNames =
                 if (valuationContext != null) {

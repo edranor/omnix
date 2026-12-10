@@ -734,9 +734,12 @@ fun InventoryAllocationDialog(
                                                         ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
                                                 val inferredMarketState =
                                                     org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
-                                                        .inferMarketStateFromCondition(
-                                                            selectedCondition?.code
-                                                                ?: state.value.editingItem?.conditionCode,
+                                                        .resolveMarketState(
+                                                            explicitMarketState = selectedCondition?.marketState,
+                                                            conditionCode =
+                                                                selectedCondition?.code
+                                                                    ?: state.value.editingItem?.conditionCode,
+                                                            conditionDescription = selectedCondition?.description,
                                                         )
                                                 val replacementDefaults =
                                                     valState?.effectiveReplacementDefaults(itemCategoryId)
@@ -803,14 +806,14 @@ fun InventoryAllocationDialog(
                                                 )
 
                                                 if (resolvedValuationViewModel != null) {
-                                                    val selectedCondCode =
-                                                        conditions.firstOrNull { it.id == selectedConditionId }?.code
                                                     val editingItem = state.value.editingItem ?: state.value.existingItems.firstOrNull { it.id == inventoryItemId }
                                                     org.edranor.omnix.feature.valuation.ui.AssistedValuationPanel(
                                                         referenceItem = state.value.catalogItem,
                                                         referenceItemId = referenceItemId,
                                                         inventoryItemId = inventoryItemId,
-                                                        conditionCode = selectedCondCode ?: editingItem?.conditionCode,
+                                                        conditionCode = selectedCondition?.code ?: editingItem?.conditionCode,
+                                                        conditionDescription = selectedCondition?.description,
+                                                        explicitMarketState = selectedCondition?.marketState,
                                                         conditionMultiplier = selectedConditionMultiplier,
                                                         currency = currency,
                                                         purchasePrice = purchasePriceStr.toDoubleOrNull(),
