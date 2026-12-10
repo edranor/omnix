@@ -186,7 +186,7 @@ fun Inventory_item_view.toDomainModel(): InventoryItemModel {
         conditionCode = this.condition_code,
         primaryImage = this.primary_image_path,
         inventoryImage = this.inventory_image_path,
-        inventoryImages = this.all_inventory_images_string?.split("|||")?.filter { it.isNotBlank() } ?: emptyList(),
+        inventoryImages = this.all_inventory_images_string.split("|||").filter { it.isNotBlank() },
         acquisitionDate = this.acquisition_date,
         acquisitionDateNum = this.acquisition_date_num,
         acquiredFrom = this.acquired_from,

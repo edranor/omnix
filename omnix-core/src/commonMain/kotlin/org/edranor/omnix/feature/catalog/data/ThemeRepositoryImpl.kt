@@ -148,8 +148,8 @@ class ThemeRepositoryImpl(
                             ownedDistinctItems = row.owned_distinct_items,
                             ownedCopyCount = row.owned_copy_count,
                             wantedCopyCount = row.wanted_copy_count,
-                            totalOwnedValue = (row.total_owned_value as? Double) ?: ((row.total_owned_value as? Number)?.toDouble() ?: 0.0),
-                            totalCost = (row.total_cost as? Double) ?: ((row.total_cost as? Number)?.toDouble() ?: 0.0),
+                            totalOwnedValue = row.total_owned_value,
+                            totalCost = row.total_cost,
                         )
                 }
             rollupMetrics(raw, allThemes)
@@ -170,8 +170,8 @@ class ThemeRepositoryImpl(
                                 ownedDistinctItems = row.owned_distinct_items,
                                 ownedCopyCount = row.owned_copy_count,
                                 wantedCopyCount = row.wanted_copy_count,
-                                totalOwnedValue = (row.total_owned_value as? Double) ?: ((row.total_owned_value as? Number)?.toDouble() ?: 0.0),
-                                totalCost = (row.total_cost as? Double) ?: ((row.total_cost as? Number)?.toDouble() ?: 0.0),
+                                totalOwnedValue = row.total_owned_value,
+                                totalCost = row.total_cost,
                             )
                     }
                 rollupMetrics(raw, allThemes)

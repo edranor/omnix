@@ -430,9 +430,7 @@ class InventoryRepositoryImpl(
                     queries.getInventoryItemsTotalQuantities(chunk)
                         .executeAsList()
                         .forEach { record ->
-                            record.inventory_item_id?.let { invId ->
-                                existingTotals[invId] = record.total_quantity
-                            }
+                            existingTotals[record.inventory_item_id] = record.total_quantity
                         }
                 }
 

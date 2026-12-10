@@ -142,7 +142,7 @@ class SetDiscoveryEngine(
                     CommemorativeCandidateGroupKey(
                         categoryId = it.category_id ?: "",
                         countryId = it.country_id,
-                        issueDate = it.issue_date!!.trim(),
+                        issueDate = it.issue_date.trim(),
                         seriesName = it.series_name?.trim()?.takeIf { name -> name.isNotEmpty() },
                     )
                 }

@@ -98,10 +98,10 @@ class NativeVisualSearchUseCase(
     ): VisualSearchPayload {
         val phashes =
             payload.queryPhashes?.takeIf { it.isNotEmpty() }
-                ?: (payload.queryPhash?.let { listOf(it) } ?: emptyList())
+                ?: listOf(payload.queryPhash)
         val dhashes =
             payload.queryDhashes?.takeIf { it.isNotEmpty() }
-                ?: (payload.queryDhash?.let { listOf(it) } ?: emptyList())
+                ?: listOf(payload.queryDhash)
         val colorHistBytes =
             payload.queryColorHistBase64?.let {
                 try {

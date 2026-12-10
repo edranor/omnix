@@ -71,7 +71,7 @@ class CoreSchemaManager(
     }
 
     fun getGlobalSchema(): List<FieldDefinition>? {
-        return settingsRepository.getSetting(SETTINGS_KEY)?.takeIf { it.isNotBlank() }?.let {
+        return settingsRepository.getSetting(SETTINGS_KEY).takeIf { it.isNotBlank() }?.let {
             try {
                 json.decodeFromString<List<FieldDefinition>>(it)
             } catch (e: Exception) {
