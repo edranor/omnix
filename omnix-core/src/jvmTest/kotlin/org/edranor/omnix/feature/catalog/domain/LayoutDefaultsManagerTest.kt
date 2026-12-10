@@ -85,7 +85,8 @@ class LayoutDefaultsManagerTest {
         File(tempDir, "coins_layouts.json").writeText(partialJson)
 
         val loaded = manager.getFactoryLayouts("coins", tempDir.absolutePath)
-        assertTrue(loaded.schemaDefinition!!.contains("Composition") || loaded.schemaDefinition!!.contains("Printers"))
+        assertNotNull(loaded.schemaDefinition)
+        assertTrue(loaded.schemaDefinition.contains("Composition") || loaded.schemaDefinition.contains("Printers"))
         assertTrue(loaded.layouts.size > 1)
         val tableLayout = loaded.layouts.find { it.scope == LayoutScope.CATALOG_LIST_TABLE }
         assertNotNull(tableLayout)
@@ -170,7 +171,7 @@ class LayoutDefaultsManagerTest {
             val loaded = manager.getFactoryLayouts(category, tempDir.absolutePath)
             assertNotNull(loaded.schemaDefinition, "schemaDefinition for $category must not be null")
 
-            val schemaStr = loaded.schemaDefinition!!.trim()
+            val schemaStr = loaded.schemaDefinition.trim()
             assertTrue(
                 schemaStr.startsWith("["),
                 "schemaDefinition for $category must be a JSON array starting with '[', got: $schemaStr",

@@ -161,8 +161,8 @@ class StorefrontSyncOrchestratorTest {
             assertEquals("numis_collector_uk", updatedItem.soldTo)
 
             assertNotNull(updatedItem.financialDetails)
-            assertEquals(470.0, updatedItem.financialDetails!!.soldPrice)
-            assertEquals("GBP", updatedItem.financialDetails!!.currency)
+            assertEquals(470.0, updatedItem.financialDetails.soldPrice)
+            assertEquals("GBP", updatedItem.financialDetails.currency)
 
             // 4. Verify storefront listing status updated to SOLD
             val updatedListing = storefrontRepository.getStorefrontListing("inv_sov_01").first()

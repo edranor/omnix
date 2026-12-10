@@ -192,7 +192,7 @@ class OcfImporterTest {
             assertEquals("George VI", halfCrown.details["Section"])
             assertNotNull(halfCrown.sectionId)
 
-            val section = sectionRepo.getSectionById(halfCrown.sectionId!!).firstOrNull()
+            val section = sectionRepo.getSectionById(halfCrown.sectionId).firstOrNull()
             assertNotNull(section, "Section record for George VI must exist in database")
             assertEquals("George VI", section.name)
             assertEquals(19361211L, section.startDateNum)
@@ -798,7 +798,7 @@ class OcfImporterTest {
             // Recommendation 3: Map Coin Sets / Cased Items to single All-Countries catalog_section (Proof & Mint Sets)
             assertEquals("Proof & Mint Sets", setItem.sectionName)
             assertNotNull(setItem.sectionId)
-            val proofSection = sectionRepo.getSectionById(setItem.sectionId!!).firstOrNull()
+            val proofSection = sectionRepo.getSectionById(setItem.sectionId).firstOrNull()
             assertNotNull(proofSection)
             assertEquals("Proof & Mint Sets", proofSection.name)
             assertEquals("SPECIALTY", proofSection.sectionType)
@@ -808,7 +808,7 @@ class OcfImporterTest {
             // Recommendation 4: Map Bulk Lots / Collections to single All-Countries section and collectible_set with set_type = LOT
             assertEquals("Bulk Lots & Accumulations", bulkGbItem.sectionName)
             assertNotNull(bulkGbItem.sectionId)
-            val bulkSection = sectionRepo.getSectionById(bulkGbItem.sectionId!!).firstOrNull()
+            val bulkSection = sectionRepo.getSectionById(bulkGbItem.sectionId).firstOrNull()
             assertNotNull(bulkSection)
             assertEquals("Bulk Lots & Accumulations", bulkSection.name)
             assertEquals("SPECIALTY", bulkSection.sectionType)

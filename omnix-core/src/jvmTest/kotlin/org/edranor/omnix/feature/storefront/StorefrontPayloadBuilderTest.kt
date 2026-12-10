@@ -128,9 +128,9 @@ class StorefrontPayloadBuilderTest {
         assertEquals("GBP", payload.pricing.currency)
         assertEquals(ListingFormat.BEST_OFFER, payload.pricing.listingFormat)
         assertNotNull(payload.pricing.bestOffer)
-        assertTrue(payload.pricing.bestOffer!!.enabled)
-        assertEquals(465.0, payload.pricing.bestOffer!!.autoAcceptPrice)
-        assertEquals(440.0, payload.pricing.bestOffer!!.minimumOfferPrice)
+        assertTrue(payload.pricing.bestOffer.enabled)
+        assertEquals(465.0, payload.pricing.bestOffer.autoAcceptPrice)
+        assertEquals(440.0, payload.pricing.bestOffer.minimumOfferPrice)
 
         assertEquals("1902 Great Britain Edward VII Gold Sovereign Matte Proof", payload.item.title)
         assertEquals("COINS", payload.item.categoryCode)
@@ -150,17 +150,17 @@ class StorefrontPayloadBuilderTest {
         assertEquals("Crisp edge milling. Slab is scratch-free.", payload.item.sellerNotes)
 
         assertNotNull(payload.item.certification)
-        assertEquals("PCGS", payload.item.certification!!.service)
-        assertEquals("45891203", payload.item.certification!!.certNumber)
-        assertEquals("PR62", payload.item.certification!!.grade)
+        assertEquals("PCGS", payload.item.certification.service)
+        assertEquals("45891203", payload.item.certification.certNumber)
+        assertEquals("PR62", payload.item.certification.grade)
 
         assertEquals(2, payload.item.catalogReferences.size)
         assertEquals("KM", payload.item.catalogReferences[0].publisher)
         assertEquals("805", payload.item.catalogReferences[0].code)
 
         assertNotNull(payload.item.dataSource)
-        assertEquals("COLNECT", payload.item.dataSource!!.provider)
-        assertEquals("149823", payload.item.dataSource!!.externalId)
+        assertEquals("COLNECT", payload.item.dataSource.provider)
+        assertEquals("149823", payload.item.dataSource.externalId)
 
         assertEquals("Gold (.917)", payload.item.attributes["metal"])
         assertEquals("7.988", payload.item.attributes["weightGrams"])
