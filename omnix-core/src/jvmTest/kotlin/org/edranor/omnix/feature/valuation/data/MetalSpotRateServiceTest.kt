@@ -19,6 +19,10 @@ package org.edranor.omnix.feature.valuation.data
 
 import com.russhwolf.settings.MapSettings
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
@@ -203,4 +207,34 @@ class MetalSpotRateServiceTest {
         val fallback = MetalSpotRateService.convertToTargetCurrency(usdGold, "EUR", ratesToBase)
         assertEquals(usdGold, fallback)
     }
+
+    @Test
+    fun testFetchSpotRatesRethrowsCancellationException() =
+        runBlocking {
+            server.createContext("/slow") { exchange ->
+                try {
+                    Thread.sleep(5_000)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                } finally {
+                    exchange.close()
+                }
+            }
+            settingsRepository.updateSpotMetalRatesUrl("http://127.0.0.1:$port/slow")
+
+            var caughtCancellation = false
+            val job =
+                launch {
+                    try {
+                        service.fetchSpotRates()
+                    } catch (ce: CancellationException) {
+                        caughtCancellation = true
+                        throw ce
+                    }
+                }
+            kotlinx.coroutines.delay(50)
+            job.cancel("cancelled by test")
+            job.join()
+            assertTrue(caughtCancellation, "CancellationException should propagate instead of returning Result.failure")
+        }
 }

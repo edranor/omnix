@@ -23,6 +23,7 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Url
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -165,6 +166,8 @@ class MetalSpotRateService(
                     Result.failure(IllegalStateException("Could not parse spot price for $code"))
                 }
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             OmnixLogger.w(TAG, "Failed to fetch spot rate for $code from $url: ${e.message}")
             Result.failure(e)
@@ -190,6 +193,8 @@ class MetalSpotRateService(
             } else {
                 Result.failure(IllegalStateException("No valid metal spot prices found in response"))
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             OmnixLogger.w(TAG, "Failed to fetch batch spot rates from $url: ${e.message}")
             Result.failure(e)
