@@ -387,9 +387,10 @@ fun MobileSyncReceiverDialog(
                                     }
                                 },
                                 supportingText = {
-                                    if (addressError != null) {
+                                    val currentAddressError = addressError
+                                    if (currentAddressError != null) {
                                         Text(
-                                            text = addressError!!,
+                                            text = currentAddressError,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.error,
                                         )

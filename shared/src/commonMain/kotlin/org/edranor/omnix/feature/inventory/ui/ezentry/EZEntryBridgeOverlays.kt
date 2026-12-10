@@ -92,14 +92,14 @@ internal fun QrMatrixBox(
         contentAlignment = Alignment.Center,
     ) {
         val rows = matrix?.size ?: 0
-        val cols = if (rows > 0) matrix!![0].size else 0
-        if (rows > 0 && cols > 0) {
+        val cols = if (matrix != null && rows > 0) matrix[0].size else 0
+        if (matrix != null && rows > 0 && cols > 0) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val cellW = size.width / cols
                 val cellH = size.height / rows
                 for (y in 0 until rows) {
                     for (x in 0 until cols) {
-                        if (matrix!![y][x]) {
+                        if (matrix[y][x]) {
                             drawRect(
                                 color = Color.Black,
                                 topLeft = Offset(x * cellW, y * cellH),

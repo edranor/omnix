@@ -338,10 +338,10 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
             }
         }
 
-        if (lightboxItemIndex != null) {
+        lightboxItemIndex?.let { currentIndex ->
             org.edranor.omnix.feature.catalog.ui.CatalogLightbox(
                 items = items,
-                initialItemIndex = lightboxItemIndex!!,
+                initialItemIndex = currentIndex,
                 onDismissRequest = { lightboxItemIndex = null },
                 onNextPage = onNextPage,
                 onLoadImageBlob = onLoadImageBlob,
