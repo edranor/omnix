@@ -372,6 +372,20 @@ class InventoryListViewModel(
             }
         }
         viewModelScope.launch {
+            repository.getInventoryStatusCounts(null).drop(1).collect {
+                _state.update { it.copy(refreshTrigger = it.refreshTrigger + 1) }
+            }
+        }
+        viewModelScope.launch {
+            settingsRepository.lastActiveCategoryId.drop(1).collect { catId ->
+                val target = catId.trim().takeIf { it.isNotEmpty() } ?: return@collect
+                val current = _state.value
+                if (current.activeCategoryId != target && current.categories.any { it.id == target }) {
+                    processIntent(Intent.SetActiveCategory(target))
+                }
+            }
+        }
+        viewModelScope.launch {
             _state.map { it.activeCategoryId }.distinctUntilChanged().collect { categoryId ->
                 val keys = if (categoryId != null) referenceItemsRepository.getDistinctDetailKeys(categoryId) else emptyList()
                 processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.DynamicDetailsDiscovered(keys))
@@ -603,6 +617,7 @@ class InventoryListViewModel(
         }.distinctUntilChanged().flatMapLatest { (scope, sortQuery, _) ->
             _state.update { it.copy(currentPage = 0) }
             val effectiveQuery = scope.toEffectiveQuery()
+            var accumulated = emptyList<InventoryItemDetailsModel>()
             _state.map { it.currentPage }.distinctUntilChanged().map { page ->
                 val offset = page * pageSize
 
@@ -621,9 +636,8 @@ class InventoryListViewModel(
                         _uiEvents.emit("Error loading inventory: ${e.message}")
                         emptyList<InventoryItemDetailsModel>()
                     }
-                Pair(page, newItems)
-            }.scan(emptyList<InventoryItemDetailsModel>()) { acc, (page, newItems) ->
-                if (page == 0) newItems else acc + newItems
+                accumulated = if (page == 0) newItems else accumulated + newItems
+                accumulated
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

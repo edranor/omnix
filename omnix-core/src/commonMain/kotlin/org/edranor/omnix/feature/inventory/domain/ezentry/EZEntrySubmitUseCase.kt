@@ -172,7 +172,8 @@ class EZEntrySubmitUseCase(
                         assignedSku = assignedSku,
                     )
 
-                appEventBus?.let {
+                appEventBus?.let { bus ->
+                    bus.notifyReferenceItemUpdated(refItemId)
                     OmnixLogger.i("EZEntrySubmitUseCase", "Created inventory item $invId (ref=$refItemId, sku=$assignedSku)")
                 }
 

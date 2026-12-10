@@ -199,6 +199,7 @@ fun InventoryListScreen(
     var isDrawerOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
         viewModel.uiEvents.collect { message ->
             snackbarHostState.showSnackbar(message)
         }
@@ -219,6 +220,8 @@ fun InventoryListScreen(
             viewModel.selectCountry(null)
             viewModel.selectTheme(null)
             viewModel.processIntent(InventoryListViewModel.Intent.SetSearchQuery(initialSearchQuery))
+        } else if (isExactItemIdFilter(viewModel.state.value.searchQuery)) {
+            viewModel.processIntent(InventoryListViewModel.Intent.SetSearchQuery(""))
         }
     }
 
@@ -855,3 +858,7 @@ fun InventoryListScreen(
         }
     }
 }
+
+private val exactItemIdFilterRegex = Regex("""^\s*id\s*[:=]\s*(?:"[^"]+"|'[^']+'|\S+)\s*$""", RegexOption.IGNORE_CASE)
+
+internal fun isExactItemIdFilter(query: String): Boolean = query.isNotBlank() && exactItemIdFilterRegex.matches(query)

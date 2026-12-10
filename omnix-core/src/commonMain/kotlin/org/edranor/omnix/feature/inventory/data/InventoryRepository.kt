@@ -474,6 +474,7 @@ class InventoryRepositoryImpl(
                 ),
             )
         }
+        appEventBus?.notifyReferenceItemUpdated("")
     }
 
     override fun getAllLocations(): Flow<List<LocationModel>> {
@@ -1058,6 +1059,7 @@ class InventoryRepositoryImpl(
                 }
             }
         }
+        appEventBus?.notifyReferenceItemUpdated("")
     }
 
     override suspend fun removeItemsFromLot(itemIds: List<String>) {
@@ -1069,6 +1071,7 @@ class InventoryRepositoryImpl(
                 }
             }
         }
+        appEventBus?.notifyReferenceItemUpdated("")
     }
 }
 

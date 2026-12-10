@@ -790,4 +790,70 @@ class InventoryListScreenTest {
             composeTestRule.onNodeWithText("No inventory items found.").assertDoesNotExist()
             composeTestRule.onNodeWithText("1 Stotinka", substring = true).assertIsDisplayed()
         }
+
+    @Test
+    fun testInventoryListScreen_switchingNormallyAfterViewByIdClearsIdFilterAndShowsNewlyAddedItems() =
+        runTest {
+            categoriesRepository.addCategory(code = "stamps", name = "Stamps", schemaDefinition = "[]", defaultCatalogId = null)
+            advanceUntilIdle()
+            val cat = categoriesRepository.getAllCategories().first().first()
+
+            referenceItemsRepository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "ref-gb-461",
+                    title = "KGVI Coronation",
+                    categoryId = CategoryId(cat.id),
+                    catalogCode = "GB 461",
+                    details = emptyMap(),
+                ),
+            )
+            referenceItemsRepository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "ref-gb-462",
+                    title = "KGVI Halfpenny",
+                    categoryId = CategoryId(cat.id),
+                    catalogCode = "GB 462",
+                    details = emptyMap(),
+                ),
+            )
+            inventoryRepository.insertInventoryItem(
+                InventoryItemModel("inv-gb-461", "ref-gb-461", null, InventoryStatus.OWNED, "{}"),
+            )
+
+            // Simulate prior "View in Inventory" jump leaving an exact-ID search filter in the ViewModel
+            listViewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(cat.id))
+            layoutViewModel.setActiveCategory(cat.id)
+            layoutViewModel.layoutManager.setLayoutMode(LayoutMode.GALLERY)
+            layoutViewModel.layoutManager.setGalleryCaptionFieldId("Title")
+            listViewModel.processIntent(InventoryListViewModel.Intent.SetSearchQuery("id:\"inv-gb-461\""))
+            advanceUntilIdle()
+
+            // Add a second item (as from catalog row menu) while not on Inventory screen
+            inventoryRepository.insertInventoryItem(
+                InventoryItemModel("inv-gb-462", "ref-gb-462", null, InventoryStatus.OWNED, "{}"),
+            )
+
+            // Switch to Inventory normally (initialSearchQuery = null, clearThemeFilter = true)
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryListScreen(
+                        onOpenDrawer = {},
+                        onViewItem = {},
+                        initialSearchQuery = null,
+                        clearThemeFilter = true,
+                        viewModel = listViewModel,
+                        layoutViewModel = layoutViewModel,
+                    )
+                }
+            }
+            composeTestRule.waitForIdle()
+            advanceUntilIdle()
+            composeTestRule.waitForIdle()
+
+            assertEquals("", listViewModel.state.value.searchQuery)
+            assertEquals(setOf("inv-gb-461", "inv-gb-462"), listViewModel.items.value.map { it.id }.toSet())
+            composeTestRule.onNodeWithText("No inventory items found.").assertDoesNotExist()
+            composeTestRule.onNodeWithText("KGVI Coronation", substring = true, useUnmergedTree = true).assertIsDisplayed()
+            composeTestRule.onNodeWithText("KGVI Halfpenny", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        }
 }

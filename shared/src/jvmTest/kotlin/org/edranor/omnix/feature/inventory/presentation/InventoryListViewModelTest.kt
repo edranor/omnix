@@ -1272,4 +1272,87 @@ class InventoryListViewModelTest {
             assertEquals("", viewModel.state.value.selectedCountryId)
             assertEquals("country_id IS NULL", viewModel.getEffectiveSearchQuery())
         }
+
+    @Test
+    fun testInventoryListAutoRefreshesWhenItemsInsertedOutsideViewModelWithoutAppEventBus() =
+        runTest {
+            categoriesRepository.addCategory(code = "stamps", name = "Stamps", schemaDefinition = null)
+            advanceUntilIdle()
+            val catStamps = categoriesRepository.getAllCategories().first().first().id
+
+            referenceItemsRepository.insertReferenceItem(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_live_1",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(catStamps),
+                    catalogCode = "SG 461",
+                    title = "King George VI",
+                ),
+            )
+            referenceItemsRepository.insertReferenceItem(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_live_2",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(catStamps),
+                    catalogCode = "SG 462",
+                    title = "King George VI 1/2d",
+                ),
+            )
+
+            // ViewModel is created and observed before the items are added from Catalog
+            val viewModel = createViewModel()
+            val itemsJob = backgroundScope.launch { viewModel.items.collect {} }
+            val totalJob = backgroundScope.launch { viewModel.totalItems.collect {} }
+            val dbTotalJob = backgroundScope.launch { viewModel.databaseTotalItems.collect {} }
+            advanceUntilIdle()
+            assertEquals(0, viewModel.items.value.size)
+
+            // Simulate adding items from catalog row menu (inventoryRepository has no appEventBus wired here)
+            inventoryRepository.insertInventoryItem(
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_live_1",
+                    referenceItemId = "ref_live_1",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                ),
+            )
+            inventoryRepository.insertInventoryItem(
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_live_2",
+                    referenceItemId = "ref_live_2",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                ),
+            )
+            advanceUntilIdle()
+
+            assertEquals(2, viewModel.items.value.size)
+            assertEquals(2L, viewModel.totalItems.value)
+            assertEquals(2L, viewModel.databaseTotalItems.value)
+            itemsJob.cancel()
+            totalJob.cancel()
+            dbTotalJob.cancel()
+        }
+
+    @Test
+    fun testInventoryListSyncsActiveCategoryWhenCatalogSwitchesCategory() =
+        runTest {
+            categoriesRepository.addCategory(code = "coins", name = "Coins", schemaDefinition = null)
+            categoriesRepository.addCategory(code = "stamps", name = "Stamps", schemaDefinition = null)
+            advanceUntilIdle()
+            val allCats = categoriesRepository.getAllCategories().first()
+            val coinsId = allCats.first { it.code == "coins" }.id
+            val stampsId = allCats.first { it.code == "stamps" }.id
+
+            val viewModel = createViewModel()
+            viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(coinsId))
+            advanceUntilIdle()
+            assertEquals(coinsId, viewModel.state.value.activeCategoryId)
+
+            // Simulate user switching active category to Stamps in Catalog
+            settingsRepository.updateLastActiveCategoryId(stampsId)
+            advanceUntilIdle()
+
+            assertEquals(stampsId, viewModel.state.value.activeCategoryId)
+        }
 }
