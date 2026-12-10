@@ -292,11 +292,8 @@ fun DatasetSelectorChip(
                     },
                     onClick = {
                         showMenu = false
-                        if (setToken != null) {
-                            onSetSearchQuery(setToken)
-                        } else {
-                            onSetSearchQuery("")
-                        }
+                        val composite = combineQueryWithCascadingFilters("", countryToken, sectionToken, setToken)
+                        onSetSearchQuery(composite)
                     },
                 )
             } else if (isFilterActive && currentDataset != null) {

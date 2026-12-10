@@ -62,6 +62,7 @@ import org.edranor.omnix.ui.components.OmnixDropdownMenu
 import org.edranor.omnix.ui.components.SetSelectorChip
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.ViewSwitcherSegmentedControl
+import org.edranor.omnix.ui.components.removeCascadingFilters
 import org.edranor.omnix.ui.components.table.LayoutMode
 
 /**
@@ -209,7 +210,8 @@ fun CatalogTopAppBar(
                 )
             }
 
-            if (savedDatasets.size > 1) {
+            val hasActiveFilter = removeCascadingFilters(searchQuery).isNotBlank()
+            if (savedDatasets.isNotEmpty() || hasActiveFilter) {
                 DatasetSelectorChip(
                     savedDatasets = savedDatasets,
                     searchQuery = searchQuery,
@@ -385,6 +387,37 @@ fun CatalogTopAppBar(
                         onClick = {
                             showMoreActionsMenu = false
                             onExportCsvClick()
+                        },
+                        enabled = activeCategoryId != null,
+                    )
+                    HorizontalDivider()
+                    if (hasActiveFilter) {
+                        DropdownMenuItem(
+                            text = { Text("Save Current Filter...") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.BookmarkAdd,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                showMoreActionsMenu = false
+                                onShowSaveDatasetDialog()
+                            },
+                            enabled = activeCategoryId != null,
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Manage Saved Filters...") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.DisplaySettings,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            showMoreActionsMenu = false
+                            onShowManageDatasetsDialog()
                         },
                         enabled = activeCategoryId != null,
                     )

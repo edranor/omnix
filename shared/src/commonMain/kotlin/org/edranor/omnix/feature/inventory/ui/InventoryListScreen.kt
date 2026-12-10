@@ -564,6 +564,7 @@ fun InventoryListScreen(
                                         )
                                     },
                                     onShowAdvancedSearch = { showAdvancedSearch = true },
+                                    onSaveFilter = { showSaveDatasetDialog = true },
                                     onClose = { showSearchBar = false },
                                 )
                             }

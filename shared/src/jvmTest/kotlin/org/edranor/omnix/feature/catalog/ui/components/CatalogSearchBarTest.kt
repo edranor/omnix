@@ -127,4 +127,45 @@ class CatalogSearchBarTest {
 
         composeTestRule.onNodeWithText("Ctrl+F").assertIsDisplayed()
     }
+
+    @Test
+    fun testCatalogSearchBar_SaveFilterButtonShownAndInvokesCallback_whenNonCascadingQueryActive() {
+        var saveClicked = false
+
+        composeTestRule.setContent {
+            CatalogSearchBar(
+                searchQuery = "year:1937",
+                searchChips = emptyList(),
+                searchModeRawText = true,
+                onSearchModeRawTextChange = {},
+                onSearchQueryChange = {},
+                onShowAdvancedSearch = {},
+                onSaveFilter = { saveClicked = true },
+                onClose = {},
+            )
+        }
+
+        val saveButton = composeTestRule.onNodeWithContentDescription("Save filter")
+        saveButton.assertIsDisplayed()
+        saveButton.performClick()
+        assertTrue(saveClicked)
+    }
+
+    @Test
+    fun testCatalogSearchBar_SaveFilterButtonHidden_whenQueryEmptyOrCascadingOnly() {
+        composeTestRule.setContent {
+            CatalogSearchBar(
+                searchQuery = "country:\"Great Britain\"",
+                searchChips = emptyList(),
+                searchModeRawText = true,
+                onSearchModeRawTextChange = {},
+                onSearchQueryChange = {},
+                onShowAdvancedSearch = {},
+                onSaveFilter = {},
+                onClose = {},
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Save filter").assertDoesNotExist()
+    }
 }

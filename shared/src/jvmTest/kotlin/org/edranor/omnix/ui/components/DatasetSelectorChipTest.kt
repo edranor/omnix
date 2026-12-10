@@ -389,4 +389,27 @@ class DatasetSelectorChipTest {
 
         assertEquals("title:Penny Black AND set:\"Victory\"", querySet)
     }
+
+    @Test
+    fun testDatasetSelectorChip_clearFilterPreservesCountrySectionAndSet() {
+        var querySet = "color:red AND country:\"Great Britain\" AND section:\"KGVI\" AND set:\"Victory\""
+
+        composeTestRule.setContent {
+            DatasetSelectorChip(
+                savedDatasets = emptyList(),
+                searchQuery = querySet,
+                totalCount = 3L,
+                onSetSearchQuery = { querySet = it },
+                onShowSaveDataset = {},
+                onShowManageDatasets = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Filter: Filtered (3)").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Clear Filter").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("country:\"Great Britain\" AND section:\"KGVI\" AND set:\"Victory\"", querySet)
+    }
 }

@@ -167,21 +167,11 @@ class InventoryTopAppBarTest {
 
     @Test
     fun testInventoryTopAppBar_hidesChips_whenEmpty() {
-        val sampleDataset =
-            SavedDatasetModel(
-                id = "ds-1",
-                categoryId = "cat-1",
-                name = "Mint",
-                queryString = "q=1",
-                sortQuery = null,
-                createdAt = null,
-            )
-
         composeTestRule.setContent {
             InventoryTopAppBar(
                 categories = listOf(CategoryModel(id = "cat-1", name = "Stamps")),
                 activeCategoryId = "cat-1",
-                savedDatasets = listOf(sampleDataset),
+                savedDatasets = emptyList(),
                 searchQuery = "",
                 sortQuery = "",
                 totalCount = 10L,
@@ -213,7 +203,136 @@ class InventoryTopAppBarTest {
         composeTestRule.onNodeWithText("All Countries").assertDoesNotExist()
         composeTestRule.onNodeWithText("All Sections").assertDoesNotExist()
         composeTestRule.onNodeWithText("All Sets").assertDoesNotExist()
-        composeTestRule.onNodeWithText("Filter: Mint").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Filter: All Items").assertDoesNotExist()
+    }
+
+    @Test
+    fun testInventoryTopAppBar_displaysDatasetSelectorChip_whenSingleSavedDatasetExists() {
+        var appliedQuery = ""
+        val sampleDataset =
+            SavedDatasetModel(
+                id = "ds-1",
+                categoryId = "cat-1",
+                name = "Mint",
+                queryString = "condition:MNH",
+                sortQuery = null,
+                createdAt = null,
+            )
+
+        composeTestRule.setContent {
+            InventoryTopAppBar(
+                categories = listOf(CategoryModel(id = "cat-1", name = "Stamps")),
+                activeCategoryId = "cat-1",
+                savedDatasets = listOf(sampleDataset),
+                searchQuery = "",
+                sortQuery = "",
+                totalCount = 10L,
+                customTools = emptyList(),
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = { appliedQuery = it },
+                onSetSortQuery = {},
+                onShowManageDatasets = {},
+                onShowSaveDataset = {},
+                onToggleSearchBar = {},
+                onToggleSortBar = {},
+                onToggleSettingsPanel = {},
+                onSetLayoutMode = {},
+                onShowBulkStatus = {},
+                onShowBulkTransferLocation = {},
+                onBulkAddToPageSet = {},
+                onExecuteBulkTool = {},
+                onShowBulkDelete = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Filter: All Items").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Filter: All Items").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Mint").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals("condition:MNH", appliedQuery)
+    }
+
+    @Test
+    fun testInventoryTopAppBar_allowsSavingFilter_whenNoSavedDatasetsAndFilterActive() {
+        var saveClicked = false
+
+        composeTestRule.setContent {
+            InventoryTopAppBar(
+                categories = listOf(CategoryModel(id = "cat-1", name = "Stamps")),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "condition:MNH",
+                sortQuery = "",
+                totalCount = 7L,
+                customTools = emptyList(),
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onShowManageDatasets = {},
+                onShowSaveDataset = { saveClicked = true },
+                onToggleSearchBar = {},
+                onToggleSortBar = {},
+                onToggleSettingsPanel = {},
+                onSetLayoutMode = {},
+                onShowBulkStatus = {},
+                onShowBulkTransferLocation = {},
+                onBulkAddToPageSet = {},
+                onExecuteBulkTool = {},
+                onShowBulkDelete = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Filter: Filtered (7)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Filter: Filtered (7)").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Save as Filter...").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(saveClicked)
+    }
+
+    @Test
+    fun testInventoryTopAppBar_moreOptionsExposesManageSavedFilters_whenEmpty() {
+        var manageClicked = false
+
+        composeTestRule.setContent {
+            InventoryTopAppBar(
+                categories = listOf(CategoryModel(id = "cat-1", name = "Stamps")),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                totalCount = 0L,
+                customTools = emptyList(),
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onShowManageDatasets = { manageClicked = true },
+                onShowSaveDataset = {},
+                onToggleSearchBar = {},
+                onToggleSortBar = {},
+                onToggleSettingsPanel = {},
+                onSetLayoutMode = {},
+                onShowBulkStatus = {},
+                onShowBulkTransferLocation = {},
+                onBulkAddToPageSet = {},
+                onExecuteBulkTool = {},
+                onShowBulkDelete = {},
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Manage Saved Filters...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Manage Saved Filters...").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(manageClicked)
     }
 
     @Test

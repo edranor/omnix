@@ -324,21 +324,12 @@ class CatalogTopAppBarTest {
     fun testCatalogTopAppBar_hidesChips_whenEmpty() {
         val sampleCategory =
             CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null)
-        val sampleDataset =
-            SavedDatasetModel(
-                id = "ds-1",
-                categoryId = "cat-1",
-                name = "Penny Black Study",
-                queryString = "title:Penny Black",
-                sortQuery = null,
-                createdAt = "2026-01-01T00:00:00Z",
-            )
 
         composeTestRule.setContent {
             CatalogTopAppBar(
                 categories = listOf(sampleCategory),
                 activeCategoryId = "cat-1",
-                savedDatasets = listOf(sampleDataset),
+                savedDatasets = emptyList(),
                 searchQuery = "",
                 sortQuery = "",
                 layoutMode = LayoutMode.TABLE,
@@ -373,7 +364,145 @@ class CatalogTopAppBarTest {
         composeTestRule.onNodeWithText("All Countries").assertDoesNotExist()
         composeTestRule.onNodeWithText("All Sections").assertDoesNotExist()
         composeTestRule.onNodeWithText("All Sets").assertDoesNotExist()
-        composeTestRule.onNodeWithText("Filter: Penny Black Study").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Filter: All Items").assertDoesNotExist()
+    }
+
+    @Test
+    fun testCatalogTopAppBar_displaysDatasetSelectorChip_whenSingleSavedDatasetExists() {
+        var appliedQuery = ""
+        val sampleDataset =
+            SavedDatasetModel(
+                id = "ds-1",
+                categoryId = "cat-1",
+                name = "Penny Black Study",
+                queryString = "title:Penny Black",
+                sortQuery = null,
+                createdAt = "2026-01-01T00:00:00Z",
+            )
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories =
+                    listOf(
+                        CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null),
+                    ),
+                activeCategoryId = "cat-1",
+                savedDatasets = listOf(sampleDataset),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 10L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = { appliedQuery = it },
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Filter: All Items").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Filter: All Items").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Penny Black Study").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals("title:Penny Black", appliedQuery)
+    }
+
+    @Test
+    fun testCatalogTopAppBar_allowsSavingFilter_whenNoSavedDatasetsAndFilterActive() {
+        var saveClicked = false
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories =
+                    listOf(
+                        CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null),
+                    ),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "year:1937",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 12L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = { saveClicked = true },
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Filter: Filtered (12)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Filter: Filtered (12)").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Save as Filter...").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(saveClicked)
+    }
+
+    @Test
+    fun testCatalogTopAppBar_moreOptionsExposesManageSavedFilters_whenEmpty() {
+        var manageClicked = false
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories =
+                    listOf(
+                        CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null),
+                    ),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 0L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = { manageClicked = true },
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Manage Saved Filters...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Manage Saved Filters...").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(manageClicked)
     }
 
     @Test

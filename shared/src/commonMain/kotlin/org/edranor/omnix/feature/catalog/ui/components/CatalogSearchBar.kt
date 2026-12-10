@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterAltOff
@@ -54,6 +55,7 @@ import omnix.shared.generated.resources.Res
 import omnix.shared.generated.resources.search_by_title_or_year
 import org.edranor.omnix.domain.query.QueryExpr
 import org.edranor.omnix.feature.catalog.domain.formatSortFieldLabel
+import org.edranor.omnix.ui.components.removeCascadingFilters
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -65,6 +67,7 @@ import org.jetbrains.compose.resources.stringResource
  * @param onSearchModeRawTextChange Callback invoked when toggling between raw text and visual search.
  * @param onSearchQueryChange Callback invoked when the search query text changes.
  * @param onShowAdvancedSearch Callback invoked to display the advanced search builder dialog.
+ * @param onSaveFilter Optional callback invoked to save the current non-cascading search filter.
  * @param onClose Optional callback invoked when closing or clearing the search bar.
  * @param modifier Optional Modifier for positioning and layout.
  */
@@ -77,10 +80,12 @@ fun CatalogSearchBar(
     onSearchModeRawTextChange: (Boolean) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onShowAdvancedSearch: () -> Unit,
+    onSaveFilter: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val hasSaveableFilter = removeCascadingFilters(searchQuery).isNotBlank()
 
     val trailingIcons: @Composable () -> Unit = {
         Row(
@@ -125,6 +130,28 @@ fun CatalogSearchBar(
                         contentDescription = "Toggle Search Mode",
                         modifier = Modifier.size(16.dp),
                     )
+                }
+            }
+
+            if (onSaveFilter != null && hasSaveableFilter) {
+                TooltipBox(
+                    positionProvider =
+                        TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = TooltipAnchorPosition.Above,
+                        ),
+                    tooltip = { PlainTooltip { Text("Save filter") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(
+                        onClick = onSaveFilter,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.BookmarkAdd,
+                            contentDescription = "Save filter",
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
 

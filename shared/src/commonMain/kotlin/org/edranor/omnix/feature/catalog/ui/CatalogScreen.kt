@@ -589,6 +589,7 @@ fun CatalogScreen(
                                         )
                                     },
                                     onShowAdvancedSearch = { showAdvancedSearch = true },
+                                    onSaveFilter = { showSaveDatasetDialog = true },
                                     onClose = { showSearchBar = false },
                                 )
                             }

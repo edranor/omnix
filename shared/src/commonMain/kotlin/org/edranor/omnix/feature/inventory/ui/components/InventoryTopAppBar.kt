@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DisplaySettings
@@ -80,6 +81,7 @@ import org.edranor.omnix.ui.components.OmnixDropdownMenu
 import org.edranor.omnix.ui.components.SetSelectorChip
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.ViewSwitcherSegmentedControl
+import org.edranor.omnix.ui.components.removeCascadingFilters
 import org.edranor.omnix.ui.components.table.LayoutMode
 
 /**
@@ -226,7 +228,8 @@ fun InventoryTopAppBar(
             }
         },
         actions = {
-            if (savedDatasets.size > 1) {
+            val hasActiveFilter = removeCascadingFilters(searchQuery).isNotBlank()
+            if (savedDatasets.isNotEmpty() || hasActiveFilter) {
                 DatasetSelectorChip(
                     savedDatasets = savedDatasets,
                     searchQuery = searchQuery,
@@ -339,7 +342,28 @@ fun InventoryTopAppBar(
                     expanded = showMoreActionsMenu,
                     onDismissRequest = { showMoreActionsMenu = false },
                 ) {
+                    if (hasActiveFilter) {
+                        DropdownMenuItem(
+                            text = { Text("Save Current Filter...") },
+                            leadingIcon = { Icon(Icons.Outlined.BookmarkAdd, contentDescription = null) },
+                            onClick = {
+                                showMoreActionsMenu = false
+                                onShowSaveDataset()
+                            },
+                            enabled = activeCategoryId != null,
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Manage Saved Filters...") },
+                        leadingIcon = { Icon(Icons.Outlined.DisplaySettings, contentDescription = null) },
+                        onClick = {
+                            showMoreActionsMenu = false
+                            onShowManageDatasets()
+                        },
+                        enabled = activeCategoryId != null,
+                    )
                     if (totalCount > 0) {
+                        HorizontalDivider()
                         val acquireLotLabel =
                             if (selectedSetId != null) "Purchase Set as Lot..." else "Purchase as Lot..."
                         DropdownMenuItem(
