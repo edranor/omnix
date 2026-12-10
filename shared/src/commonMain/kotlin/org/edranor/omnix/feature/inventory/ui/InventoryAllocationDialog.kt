@@ -595,237 +595,255 @@ fun InventoryAllocationDialog(
                                 )
                             } else if (isSellingTab) {
                                 val itemPhotoHashes = state.value.itemImages.mapNotNull { it.imageHash }
-                                org.edranor.omnix.feature.storefront.ui.StorefrontInventoryPanel(
-                                    inventoryItemId = inventoryItemId,
-                                    referenceItemId = referenceItemId,
-                                    currentValue = currentValueStr.toDoubleOrNull(),
-                                    purchasePrice = purchasePriceStr.toDoubleOrNull(),
-                                    baseCurrency = currency,
-                                    itemPhotoHashes = itemPhotoHashes,
-                                    inventoryStatus = selectedStatus,
-                                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                                )
+                                val sellingScrollState = rememberScrollState()
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    org.edranor.omnix.feature.storefront.ui.StorefrontInventoryPanel(
+                                        inventoryItemId = inventoryItemId,
+                                        referenceItemId = referenceItemId,
+                                        currentValue = currentValueStr.toDoubleOrNull(),
+                                        purchasePrice = purchasePriceStr.toDoubleOrNull(),
+                                        baseCurrency = currency,
+                                        itemPhotoHashes = itemPhotoHashes,
+                                        inventoryStatus = selectedStatus,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .verticalScroll(sellingScrollState)
+                                                .padding(end = 12.dp),
+                                    )
+                                    org.edranor.omnix.ui.components.OmnixVerticalScrollbar(
+                                        scrollState = sellingScrollState,
+                                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                                    )
+                                }
                             } else {
                                 val scrollState = rememberScrollState()
-                                Column(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .verticalScroll(scrollState),
-                                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-                                ) {
-                                    when (selectedTabIndex) {
-                                        0 -> {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-                                            ) {
-                                                InventoryStatusDropdown(
-                                                    selectedStatus = selectedStatus,
-                                                    onStatusSelected = { newStatus ->
-                                                        selectedStatus = newStatus
-                                                        if ((newStatus == InventoryStatus.SOLD || newStatus == InventoryStatus.TRADED) && selectedLocationId == null) {
-                                                            quantityStr = "0"
-                                                        } else if (newStatus != InventoryStatus.SOLD && newStatus != InventoryStatus.TRADED && quantityStr == "0") {
-                                                            quantityStr = "1"
-                                                        }
-                                                    },
-                                                    modifier = Modifier.weight(1f),
-                                                )
-
-                                                InventoryConditionDropdown(
-                                                    conditions = conditions,
-                                                    selectedConditionId = selectedConditionId,
-                                                    onConditionSelected = { selectedConditionId = it },
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                            }
-
-                                            InventoryDynamicAttributesSection(
-                                                inventorySchema = state.value.inventorySchema,
-                                                dynamicValues = dynamicValues,
-                                            )
-
-                                            if (selectedStatus != InventoryStatus.WANTED) {
-                                                InventoryLocationQuantitySection(
-                                                    locations = locations,
-                                                    selectedLocationId = selectedLocationId,
-                                                    onLocationSelected = { locId ->
-                                                        selectedLocationId = locId
-                                                        if (locId != null && (quantityStr == "0" || quantityStr.isBlank())) {
-                                                            quantityStr = "1"
-                                                        } else if (locId == null && isDisposed) {
-                                                            quantityStr = "0"
-                                                        }
-                                                    },
-                                                    isLocationRequired = isLocationRequired,
-                                                    isLocationSelected = isLocationSelected,
-                                                    quantityStr = quantityStr,
-                                                    onQuantityChange = { quantityStr = it },
-                                                    isQuantityValid = isQuantityValid,
-                                                    isQuantityEnabled = !isDisposed || isLocationSelected,
-                                                )
-                                            }
-                                        }
-                                        1 -> {
-                                            val valState = resolvedValuationViewModel?.state?.collectAsState()?.value
-                                            val selectedCondition = conditions.firstOrNull { it.id == selectedConditionId }
-                                            val selectedConditionMultiplier =
-                                                selectedCondition?.valueMultiplier
-                                                    ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
-                                            val inferredMarketState =
-                                                org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
-                                                    .inferMarketStateFromCondition(
-                                                        selectedCondition?.code
-                                                            ?: state.value.editingItem?.conditionCode,
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    Column(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .verticalScroll(scrollState)
+                                                .padding(end = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                                    ) {
+                                        when (selectedTabIndex) {
+                                            0 -> {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                                                ) {
+                                                    InventoryStatusDropdown(
+                                                        selectedStatus = selectedStatus,
+                                                        onStatusSelected = { newStatus ->
+                                                            selectedStatus = newStatus
+                                                            if ((newStatus == InventoryStatus.SOLD || newStatus == InventoryStatus.TRADED) && selectedLocationId == null) {
+                                                                quantityStr = "0"
+                                                            } else if (newStatus != InventoryStatus.SOLD && newStatus != InventoryStatus.TRADED && quantityStr == "0") {
+                                                                quantityStr = "1"
+                                                            }
+                                                        },
+                                                        modifier = Modifier.weight(1f),
                                                     )
-                                            val replacementDefaults =
-                                                valState?.effectiveReplacementDefaults(itemCategoryId)
-                                            val derivedReplacement =
-                                                org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
-                                                    .resolveReplacementValue(
-                                                        targetCurrency = currency,
-                                                        ratesToBase = valState?.ratesToBase ?: emptyMap(),
-                                                        itemCurrency = currency,
-                                                        replacementValueOverride = null,
-                                                        currentValue = currentValueStr.toDoubleOrNull(),
-                                                        marketState = inferredMarketState,
-                                                        baselines = valState?.catalogBaselines.orEmpty(),
-                                                        replacementMultiplier =
-                                                            replacementDefaults?.multiplier
-                                                                ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
-                                                        replacementFloor =
-                                                            replacementDefaults?.floor
-                                                                ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
-                                                        useCatalogBaseline =
-                                                            replacementDefaults?.useCatalogBaseline
-                                                                ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
-                                                        catalogReplacementPercent =
-                                                            replacementDefaults?.catalogPercent
-                                                                ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
-                                                        applyFloorToCatalogBaseline =
-                                                            replacementDefaults?.applyFloorToCatalogBaseline
-                                                                ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
-                                                        roundingStep =
-                                                            replacementDefaults?.roundingStep
-                                                                ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
-                                                        preferredCatalogNames =
-                                                            valState?.preferredCatalogNames(
-                                                                itemCategoryId,
-                                                                state.value.catalogItem?.countryId?.value,
-                                                            ).orEmpty(),
-                                                        conditionMultiplier = selectedConditionMultiplier,
+
+                                                    InventoryConditionDropdown(
+                                                        conditions = conditions,
+                                                        selectedConditionId = selectedConditionId,
+                                                        onConditionSelected = { selectedConditionId = it },
+                                                        modifier = Modifier.weight(1f),
                                                     )
-                                            val derivedHint =
-                                                derivedReplacement?.let {
-                                                    "Auto: ${it.currencyCode} ${org.edranor.omnix.feature.valuation.ui.formatTwoDecimals(it.amount)} (${it.source.displayLabel})"
-                                                } ?: "Auto from catalog or resale"
-                                            InventoryFinancialsSection(
-                                                selectedStatus = selectedStatus,
-                                                purchasePriceStr = purchasePriceStr,
-                                                onPurchasePriceChange = { purchasePriceStr = it },
-                                                currentValueStr = currentValueStr,
-                                                onCurrentValueChange = {
-                                                    currentValueStr = it
-                                                    val currentBasis =
-                                                        pendingValuationBasis?.name ?: state.value.editingItem?.valuationBasis
-                                                    if (currentBasis != null &&
-                                                        currentBasis != org.edranor.omnix.feature.valuation.domain.ValuationBasis.MANUAL.name
-                                                    ) {
-                                                        pendingValuationBasis =
-                                                            org.edranor.omnix.feature.valuation.domain.ValuationBasis.MANUAL
-                                                        pendingValuationNotes = null
-                                                    }
-                                                },
-                                                replacementValueStr = replacementValueStr,
-                                                onReplacementValueChange = { replacementValueStr = it },
-                                                derivedReplacementHint = derivedHint,
-                                                acquiredFromStr = acquiredFromStr,
-                                                onAcquiredFromChange = { acquiredFromStr = it },
-                                                isDisposed = isDisposed,
-                                                currency = currency,
-                                                onCurrencyChange = {
-                                                    currency = it
-                                                    userModifiedCurrency = true
-                                                },
-                                                currencies = state.value.currencies,
-                                                costAdditionalStr = costAdditionalStr,
-                                                onCostAdditionalChange = { costAdditionalStr = it },
-                                                originalPurchasePriceStr = originalPurchasePriceStr,
-                                                onOriginalPurchasePriceChange = { originalPurchasePriceStr = it },
-                                                originalCurrencyStr = originalCurrencyStr,
-                                                onOriginalCurrencyChange = { originalCurrencyStr = it },
-                                                acquisitionDateStr = acquisitionDateStr,
-                                                onAcquisitionDateChange = { acquisitionDateStr = it },
-                                            )
+                                                }
 
-                                            if (resolvedValuationViewModel != null) {
-                                                val selectedCondCode =
-                                                    conditions.firstOrNull { it.id == selectedConditionId }?.code
-                                                val editingItem = state.value.editingItem ?: state.value.existingItems.firstOrNull { it.id == inventoryItemId }
-                                                org.edranor.omnix.feature.valuation.ui.AssistedValuationPanel(
-                                                    referenceItem = state.value.catalogItem,
-                                                    referenceItemId = referenceItemId,
-                                                    inventoryItemId = inventoryItemId,
-                                                    conditionCode = selectedCondCode ?: editingItem?.conditionCode,
-                                                    conditionMultiplier = selectedConditionMultiplier,
-                                                    currency = currency,
-                                                    purchasePrice = purchasePriceStr.toDoubleOrNull(),
-                                                    initialValuationBasis = pendingValuationBasis?.name ?: editingItem?.valuationBasis ?: "MANUAL",
-                                                    initialReviewedAt = editingItem?.valuationReviewedAt,
-                                                    initialLocked = pendingValuationLocked ?: editingItem?.valuationLocked ?: false,
-                                                    onApplySuggestion = { suggestion ->
-                                                        currentValueStr =
-                                                            org.edranor.omnix.feature.valuation.ui.formatTwoDecimals(suggestion.amount)
-                                                        pendingValuationBasis = suggestion.basis
-                                                        pendingValuationNotes = suggestion.explanation
-                                                    },
-                                                    onLockChanged = { locked ->
-                                                        pendingValuationLocked = locked
-                                                    },
-                                                    viewModel = resolvedValuationViewModel,
+                                                InventoryDynamicAttributesSection(
+                                                    inventorySchema = state.value.inventorySchema,
+                                                    dynamicValues = dynamicValues,
                                                 )
-                                            }
 
-                                            if (isDisposed) {
-                                                InventoryDispositionSection(
+                                                if (selectedStatus != InventoryStatus.WANTED) {
+                                                    InventoryLocationQuantitySection(
+                                                        locations = locations,
+                                                        selectedLocationId = selectedLocationId,
+                                                        onLocationSelected = { locId ->
+                                                            selectedLocationId = locId
+                                                            if (locId != null && (quantityStr == "0" || quantityStr.isBlank())) {
+                                                                quantityStr = "1"
+                                                            } else if (locId == null && isDisposed) {
+                                                                quantityStr = "0"
+                                                            }
+                                                        },
+                                                        isLocationRequired = isLocationRequired,
+                                                        isLocationSelected = isLocationSelected,
+                                                        quantityStr = quantityStr,
+                                                        onQuantityChange = { quantityStr = it },
+                                                        isQuantityValid = isQuantityValid,
+                                                        isQuantityEnabled = !isDisposed || isLocationSelected,
+                                                    )
+                                                }
+                                            }
+                                            1 -> {
+                                                val valState = resolvedValuationViewModel?.state?.collectAsState()?.value
+                                                val selectedCondition = conditions.firstOrNull { it.id == selectedConditionId }
+                                                val selectedConditionMultiplier =
+                                                    selectedCondition?.valueMultiplier
+                                                        ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
+                                                val inferredMarketState =
+                                                    org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
+                                                        .inferMarketStateFromCondition(
+                                                            selectedCondition?.code
+                                                                ?: state.value.editingItem?.conditionCode,
+                                                        )
+                                                val replacementDefaults =
+                                                    valState?.effectiveReplacementDefaults(itemCategoryId)
+                                                val derivedReplacement =
+                                                    org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
+                                                        .resolveReplacementValue(
+                                                            targetCurrency = currency,
+                                                            ratesToBase = valState?.ratesToBase ?: emptyMap(),
+                                                            itemCurrency = currency,
+                                                            replacementValueOverride = null,
+                                                            currentValue = currentValueStr.toDoubleOrNull(),
+                                                            marketState = inferredMarketState,
+                                                            baselines = valState?.catalogBaselines.orEmpty(),
+                                                            replacementMultiplier =
+                                                                replacementDefaults?.multiplier
+                                                                    ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
+                                                            replacementFloor =
+                                                                replacementDefaults?.floor
+                                                                    ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+                                                            useCatalogBaseline =
+                                                                replacementDefaults?.useCatalogBaseline
+                                                                    ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+                                                            catalogReplacementPercent =
+                                                                replacementDefaults?.catalogPercent
+                                                                    ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
+                                                            applyFloorToCatalogBaseline =
+                                                                replacementDefaults?.applyFloorToCatalogBaseline
+                                                                    ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
+                                                            roundingStep =
+                                                                replacementDefaults?.roundingStep
+                                                                    ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
+                                                            preferredCatalogNames =
+                                                                valState?.preferredCatalogNames(
+                                                                    itemCategoryId,
+                                                                    state.value.catalogItem?.countryId?.value,
+                                                                ).orEmpty(),
+                                                            conditionMultiplier = selectedConditionMultiplier,
+                                                        )
+                                                val derivedHint =
+                                                    derivedReplacement?.let {
+                                                        "Auto: ${it.currencyCode} ${org.edranor.omnix.feature.valuation.ui.formatTwoDecimals(it.amount)} (${it.source.displayLabel})"
+                                                    } ?: "Auto from catalog or resale"
+                                                InventoryFinancialsSection(
                                                     selectedStatus = selectedStatus,
                                                     purchasePriceStr = purchasePriceStr,
-                                                    soldPriceStr = soldPriceStr,
-                                                    onSoldPriceChange = { soldPriceStr = it },
-                                                    soldDateStr = soldDateStr,
-                                                    onSoldDateChange = { soldDateStr = it },
-                                                    dispositionNotesStr = dispositionNotesStr,
-                                                    onDispositionNotesChange = { dispositionNotesStr = it },
-                                                    costAdditionalStr = costAdditionalStr,
-                                                    soldToStr = soldToStr,
-                                                    onSoldToChange = { soldToStr = it },
+                                                    onPurchasePriceChange = { purchasePriceStr = it },
+                                                    currentValueStr = currentValueStr,
+                                                    onCurrentValueChange = {
+                                                        currentValueStr = it
+                                                        val currentBasis =
+                                                            pendingValuationBasis?.name ?: state.value.editingItem?.valuationBasis
+                                                        if (currentBasis != null &&
+                                                            currentBasis != org.edranor.omnix.feature.valuation.domain.ValuationBasis.MANUAL.name
+                                                        ) {
+                                                            pendingValuationBasis =
+                                                                org.edranor.omnix.feature.valuation.domain.ValuationBasis.MANUAL
+                                                            pendingValuationNotes = null
+                                                        }
+                                                    },
+                                                    replacementValueStr = replacementValueStr,
+                                                    onReplacementValueChange = { replacementValueStr = it },
+                                                    derivedReplacementHint = derivedHint,
+                                                    acquiredFromStr = acquiredFromStr,
+                                                    onAcquiredFromChange = { acquiredFromStr = it },
+                                                    isDisposed = isDisposed,
                                                     currency = currency,
+                                                    onCurrencyChange = {
+                                                        currency = it
+                                                        userModifiedCurrency = true
+                                                    },
+                                                    currencies = state.value.currencies,
+                                                    costAdditionalStr = costAdditionalStr,
+                                                    onCostAdditionalChange = { costAdditionalStr = it },
+                                                    originalPurchasePriceStr = originalPurchasePriceStr,
+                                                    onOriginalPurchasePriceChange = { originalPurchasePriceStr = it },
+                                                    originalCurrencyStr = originalCurrencyStr,
+                                                    onOriginalCurrencyChange = { originalCurrencyStr = it },
+                                                    acquisitionDateStr = acquisitionDateStr,
+                                                    onAcquisitionDateChange = { acquisitionDateStr = it },
+                                                )
+
+                                                if (resolvedValuationViewModel != null) {
+                                                    val selectedCondCode =
+                                                        conditions.firstOrNull { it.id == selectedConditionId }?.code
+                                                    val editingItem = state.value.editingItem ?: state.value.existingItems.firstOrNull { it.id == inventoryItemId }
+                                                    org.edranor.omnix.feature.valuation.ui.AssistedValuationPanel(
+                                                        referenceItem = state.value.catalogItem,
+                                                        referenceItemId = referenceItemId,
+                                                        inventoryItemId = inventoryItemId,
+                                                        conditionCode = selectedCondCode ?: editingItem?.conditionCode,
+                                                        conditionMultiplier = selectedConditionMultiplier,
+                                                        currency = currency,
+                                                        purchasePrice = purchasePriceStr.toDoubleOrNull(),
+                                                        initialValuationBasis = pendingValuationBasis?.name ?: editingItem?.valuationBasis ?: "MANUAL",
+                                                        initialReviewedAt = editingItem?.valuationReviewedAt,
+                                                        initialLocked = pendingValuationLocked ?: editingItem?.valuationLocked ?: false,
+                                                        onApplySuggestion = { suggestion ->
+                                                            currentValueStr =
+                                                                org.edranor.omnix.feature.valuation.ui.formatTwoDecimals(suggestion.amount)
+                                                            pendingValuationBasis = suggestion.basis
+                                                            pendingValuationNotes = suggestion.explanation
+                                                        },
+                                                        onLockChanged = { locked ->
+                                                            pendingValuationLocked = locked
+                                                        },
+                                                        viewModel = resolvedValuationViewModel,
+                                                    )
+                                                }
+
+                                                if (isDisposed) {
+                                                    InventoryDispositionSection(
+                                                        selectedStatus = selectedStatus,
+                                                        purchasePriceStr = purchasePriceStr,
+                                                        soldPriceStr = soldPriceStr,
+                                                        onSoldPriceChange = { soldPriceStr = it },
+                                                        soldDateStr = soldDateStr,
+                                                        onSoldDateChange = { soldDateStr = it },
+                                                        dispositionNotesStr = dispositionNotesStr,
+                                                        onDispositionNotesChange = { dispositionNotesStr = it },
+                                                        costAdditionalStr = costAdditionalStr,
+                                                        soldToStr = soldToStr,
+                                                        onSoldToChange = { soldToStr = it },
+                                                        currency = currency,
+                                                    )
+                                                }
+                                            }
+                                            2 -> {
+                                                InventoryCertificationSection(
+                                                    certService = certServiceStr,
+                                                    onCertServiceChange = { certServiceStr = it },
+                                                    certNumber = certNumberStr,
+                                                    onCertNumberChange = { certNumberStr = it },
+                                                    certGrade = certGradeStr,
+                                                    onCertGradeChange = { certGradeStr = it },
+                                                    certUrl = certUrlStr,
+                                                    onCertUrlChange = { certUrlStr = it },
+                                                    certificationServices = state.value.certificationServices,
                                                 )
                                             }
                                         }
-                                        2 -> {
-                                            InventoryCertificationSection(
-                                                certService = certServiceStr,
-                                                onCertServiceChange = { certServiceStr = it },
-                                                certNumber = certNumberStr,
-                                                onCertNumberChange = { certNumberStr = it },
-                                                certGrade = certGradeStr,
-                                                onCertGradeChange = { certGradeStr = it },
-                                                certUrl = certUrlStr,
-                                                onCertUrlChange = { certUrlStr = it },
-                                                certificationServices = state.value.certificationServices,
+
+                                        state.value.errorMessage?.let { errorMsg ->
+                                            Text(
+                                                text = errorMsg,
+                                                color = MaterialTheme.colorScheme.error,
+                                                style = MaterialTheme.typography.bodySmall,
                                             )
                                         }
                                     }
-
-                                    state.value.errorMessage?.let { errorMsg ->
-                                        Text(
-                                            text = errorMsg,
-                                            color = MaterialTheme.colorScheme.error,
-                                            style = MaterialTheme.typography.bodySmall,
-                                        )
-                                    }
+                                    org.edranor.omnix.ui.components.OmnixVerticalScrollbar(
+                                        scrollState = scrollState,
+                                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                                    )
                                 }
                             }
                         }
