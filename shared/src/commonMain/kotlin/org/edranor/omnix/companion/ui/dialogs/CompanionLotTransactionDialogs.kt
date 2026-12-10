@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
@@ -317,7 +318,7 @@ fun CompanionAcquireLotDialog(
                                 readOnly = true,
                                 label = { Text("Default Condition Grade") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = conditionDropdownExpanded) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(),
+                                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                             )
                             ExposedDropdownMenu(
                                 expanded = conditionDropdownExpanded,
@@ -433,7 +434,7 @@ fun CompanionAcquireLotDialog(
                                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationDropdownExpanded)
                                 }
                             },
-                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth(),
                         )
 
                         if (locations.isNotEmpty()) {
