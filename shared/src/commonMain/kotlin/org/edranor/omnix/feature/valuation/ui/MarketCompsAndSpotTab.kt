@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,10 +84,12 @@ internal fun MarketCompsAndSpotTab(
     onFetchSpotRatesOnline: () -> Unit,
     onApplyCompMedian: (CompValuationDriftItem) -> Unit,
     onOpenReferenceItem: (String) -> Unit,
+    omcImportCallbacks: OmcImportDialogCallbacks? = null,
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var driftOnly by remember { mutableStateOf(false) }
     var staleOnly by remember { mutableStateOf(false) }
+    var showOmcDialog by remember { mutableStateOf(false) }
 
     val driftCount = remember(state.compSummaries) { state.compSummaries.count { it.disagreesWithValuation } }
     val staleCount = remember(state.compSummaries) { state.compSummaries.count { it.isStaleComps } }
@@ -146,6 +149,13 @@ internal fun MarketCompsAndSpotTab(
                 singleLine = true,
                 modifier = Modifier.width(240.dp),
             )
+            if (omcImportCallbacks != null) {
+                FilledTonalButton(onClick = { showOmcDialog = true }) {
+                    Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Import OMC / Auction Results")
+                }
+            }
         }
 
         if (filteredComps.isEmpty()) {
@@ -181,6 +191,13 @@ internal fun MarketCompsAndSpotTab(
                 )
             }
         }
+    }
+
+    if (showOmcDialog && omcImportCallbacks != null) {
+        OmcImportDialog(
+            state = state,
+            callbacks = omcImportCallbacks.copy(onDismiss = { showOmcDialog = false }),
+        )
     }
 }
 

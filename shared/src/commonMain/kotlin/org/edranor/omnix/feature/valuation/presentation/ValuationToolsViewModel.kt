@@ -813,24 +813,28 @@ class ValuationToolsViewModel(
     /** Commits approved [rows] from a CSV/JSON baseline import preview and refreshes in place. */
     fun commitBaselineImport(rows: List<BaselineImportPreviewRow>) {
         if (rows.isEmpty()) return
-        val existingByRef = _state.value.baselinesByRefId
-        val baselines =
-            rows.map { row ->
-                val existing =
-                    existingByRef[row.referenceItemId].orEmpty().firstOrNull { b ->
-                        b.marketState.equals(row.marketState, ignoreCase = true) &&
-                            b.catalogSource.equals(row.catalogSource, ignoreCase = true)
-                    }
-                CatalogBaselineModel(
-                    id = existing?.id ?: "",
-                    referenceItemId = row.referenceItemId,
-                    marketState = row.marketState,
-                    catalogValue = row.newValue,
-                    currencyCode = row.currencyCode,
-                    catalogSource = row.catalogSource,
-                )
-            }
-        saveQuickBaselinesBatch(baselines)
+        saveQuickBaselinesBatch(mapPreviewRowsToBaselines(rows, _state.value.baselinesByRefId))
+    }
+
+    /** Delegate handling Omnix Market Comps (OMC) preprocessing, matching, and inventory apply. */
+    val omcImport: OmcImportHandler by lazy {
+        OmcImportHandler(
+            viewModelScope,
+            { _state.value },
+            { cachedInventory },
+            { cachedComps },
+            { cachedConditionsById },
+            { cachedProtectedIds },
+            valuationRepository,
+            collectibleSetRepository,
+            externalToolsLauncher,
+            bundledPluginsManager,
+            customToolsManager,
+            settingsRepository,
+        ) { msg ->
+            cachedComps = valuationRepository.getAllMarketComps().firstOrNull().orEmpty()
+            refreshInventoryMetricsInPlace(msg, PortfolioSnapshotTrigger.BATCH_APPLY)
+        }
     }
 
     /** Loads an image blob from local/database storage for reference item thumbnails. */
@@ -1051,6 +1055,26 @@ class ValuationToolsViewModel(
             )
     }
 }
+
+private fun mapPreviewRowsToBaselines(
+    rows: List<BaselineImportPreviewRow>,
+    existingByRef: Map<String, List<CatalogBaselineModel>>,
+): List<CatalogBaselineModel> =
+    rows.map { row ->
+        val existing =
+            existingByRef[row.referenceItemId].orEmpty().firstOrNull { b ->
+                b.marketState.equals(row.marketState, ignoreCase = true) &&
+                    b.catalogSource.equals(row.catalogSource, ignoreCase = true)
+            }
+        CatalogBaselineModel(
+            id = existing?.id ?: "",
+            referenceItemId = row.referenceItemId,
+            marketState = row.marketState,
+            catalogValue = row.newValue,
+            currencyCode = row.currencyCode,
+            catalogSource = row.catalogSource,
+        )
+    }
 
 private data class RefreshLoadedInputs(
     val categories: List<CategoryModel>,

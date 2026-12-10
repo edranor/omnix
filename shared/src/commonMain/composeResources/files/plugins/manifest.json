@@ -116,5 +116,19 @@
     "files": [
       "catalog_page_extractor.py"
     ]
+  },
+  {
+    "id": "builtin_upa_to_omc",
+    "name": "UPA Auction PDF to OMC Preprocessor",
+    "description": "Converts Universal Philatelic Auctions (UPA) Catalogue and Prices Realised PDFs into an Omnix Market Comps (.omc.json) feed.",
+    "executable": "python3",
+    "arguments": "upa_to_omc.py --ipc",
+    "hook": "OMC_EXTRACTOR",
+    "showInRowMenu": false,
+    "showInTableContext": false,
+    "showInDetailContext": false,
+    "files": [
+      "upa_to_omc.py"
+    ]
   }
 ]

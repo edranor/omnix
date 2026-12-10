@@ -50,6 +50,9 @@ enum class ToolHook {
 
     /** Invoked to extract catalog valuation baselines from a catalog page image via CLI IPC. */
     BASELINE_EXTRACTOR,
+
+    /** Invoked to preprocess auction/marketplace files into an Omnix Market Comps (OMC) JSON feed via CLI IPC. */
+    OMC_EXTRACTOR,
 }
 
 /**
@@ -91,6 +94,9 @@ data class CustomTool(
 
     /** True if this tool serves as a catalog page baseline extractor plugin. */
     val isBaselineExtractor: Boolean get() = hook == ToolHook.BASELINE_EXTRACTOR
+
+    /** True if this tool serves as an Omnix Market Comps (OMC) preprocessor/extractor plugin. */
+    val isOmcExtractor: Boolean get() = hook == ToolHook.OMC_EXTRACTOR
 
     companion object {
         /**

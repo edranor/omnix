@@ -133,5 +133,10 @@ object LifecycleHookRegistry {
                 "Catalog Baseline Extractor Plugin",
                 "Cleans catalog page images and extracts state catalog baselines as CSV or JSON via CLI IPC.",
             ),
+            LifecycleHookDefinition(
+                "OMC_EXTRACTOR",
+                "Market Comps (OMC) Preprocessor Plugin",
+                "Preprocesses auction catalogues and results into Omnix Market Comps (.omc.json) feeds via CLI IPC.",
+            ),
         )
 }

@@ -224,6 +224,20 @@ fun ValuationWorkbenchScreen(
                             onFetchSpotRatesOnline = { viewModel.fetchSpotRatesOnline() },
                             onApplyCompMedian = { viewModel.applyCompMedianToItem(it) },
                             onOpenReferenceItem = onOpenReferenceItem,
+                            omcImportCallbacks =
+                                OmcImportDialogCallbacks(
+                                    onSelectFile = onSelectFile,
+                                    onReadFile = { path -> viewModel.readImportTextFile(path) },
+                                    onExtractFromPdfs = { req -> viewModel.omcImport.extractFromAuctionPdfs(req) },
+                                    onPreviewOmc = { raw, opts -> viewModel.omcImport.previewImport(raw, opts) },
+                                    onPreviewInventoryApply = { singles, sets ->
+                                        viewModel.omcImport.previewInventoryApply(singles, sets)
+                                    },
+                                    onCommitAndApply = { singles, sets, applyItems ->
+                                        viewModel.omcImport.commitAndApply(singles, sets, applyItems)
+                                    },
+                                    onDismiss = {},
+                                ),
                         )
                 }
             }

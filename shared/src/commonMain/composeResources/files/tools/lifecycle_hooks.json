@@ -40,5 +40,17 @@
     "name": "Report Exporter Plugin",
     "description": "Exports report AST and items into a specialized output format via CLI IPC.",
     "event": null
+  },
+  {
+    "id": "BASELINE_EXTRACTOR",
+    "name": "Catalog Baseline Extractor Plugin",
+    "description": "Cleans catalog page images and extracts state catalog baselines as CSV or JSON via CLI IPC.",
+    "event": null
+  },
+  {
+    "id": "OMC_EXTRACTOR",
+    "name": "Market Comps (OMC) Preprocessor Plugin",
+    "description": "Preprocesses auction catalogues and results into Omnix Market Comps (.omc.json) feeds via CLI IPC.",
+    "event": null
   }
 ]
