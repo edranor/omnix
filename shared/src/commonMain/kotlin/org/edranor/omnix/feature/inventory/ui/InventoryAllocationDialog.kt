@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.PriceCheck
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Verified
@@ -307,6 +308,7 @@ fun InventoryAllocationDialog(
         buildList {
             add("Details")
             add("Financials")
+            add("Valuation")
             add("Certification")
             add("Item Photos ($effectivePhotoCount)")
             if (inventoryItemId != null) {
@@ -681,6 +683,50 @@ fun InventoryAllocationDialog(
                                                 }
                                             }
                                             1 -> {
+                                                InventoryFinancialsSection(
+                                                    selectedStatus = selectedStatus,
+                                                    purchasePriceStr = purchasePriceStr,
+                                                    onPurchasePriceChange = { purchasePriceStr = it },
+                                                    currentValueStr = currentValueStr,
+                                                    onCurrentValueChange = { currentValueStr = it },
+                                                    acquiredFromStr = acquiredFromStr,
+                                                    onAcquiredFromChange = { acquiredFromStr = it },
+                                                    isDisposed = isDisposed,
+                                                    currency = currency,
+                                                    onCurrencyChange = {
+                                                        currency = it
+                                                        userModifiedCurrency = true
+                                                    },
+                                                    currencies = state.value.currencies,
+                                                    costAdditionalStr = costAdditionalStr,
+                                                    onCostAdditionalChange = { costAdditionalStr = it },
+                                                    originalPurchasePriceStr = originalPurchasePriceStr,
+                                                    onOriginalPurchasePriceChange = { originalPurchasePriceStr = it },
+                                                    originalCurrencyStr = originalCurrencyStr,
+                                                    onOriginalCurrencyChange = { originalCurrencyStr = it },
+                                                    acquisitionDateStr = acquisitionDateStr,
+                                                    onAcquisitionDateChange = { acquisitionDateStr = it },
+                                                    showValuationFields = false,
+                                                )
+
+                                                if (isDisposed) {
+                                                    InventoryDispositionSection(
+                                                        selectedStatus = selectedStatus,
+                                                        purchasePriceStr = purchasePriceStr,
+                                                        soldPriceStr = soldPriceStr,
+                                                        onSoldPriceChange = { soldPriceStr = it },
+                                                        soldDateStr = soldDateStr,
+                                                        onSoldDateChange = { soldDateStr = it },
+                                                        dispositionNotesStr = dispositionNotesStr,
+                                                        onDispositionNotesChange = { dispositionNotesStr = it },
+                                                        costAdditionalStr = costAdditionalStr,
+                                                        soldToStr = soldToStr,
+                                                        onSoldToChange = { soldToStr = it },
+                                                        currency = currency,
+                                                    )
+                                                }
+                                            }
+                                            2 -> {
                                                 val valState = resolvedValuationViewModel?.state?.collectAsState()?.value
                                                 val selectedCondition = conditions.firstOrNull { it.id == selectedConditionId }
                                                 val selectedConditionMultiplier =
@@ -733,10 +779,7 @@ fun InventoryAllocationDialog(
                                                     derivedReplacement?.let {
                                                         "Auto: ${it.currencyCode} ${org.edranor.omnix.feature.valuation.ui.formatTwoDecimals(it.amount)} (${it.source.displayLabel})"
                                                     } ?: "Auto from catalog or resale"
-                                                InventoryFinancialsSection(
-                                                    selectedStatus = selectedStatus,
-                                                    purchasePriceStr = purchasePriceStr,
-                                                    onPurchasePriceChange = { purchasePriceStr = it },
+                                                InventoryValuationFieldsSection(
                                                     currentValueStr = currentValueStr,
                                                     onCurrentValueChange = {
                                                         currentValueStr = it
@@ -753,23 +796,10 @@ fun InventoryAllocationDialog(
                                                     replacementValueStr = replacementValueStr,
                                                     onReplacementValueChange = { replacementValueStr = it },
                                                     derivedReplacementHint = derivedHint,
-                                                    acquiredFromStr = acquiredFromStr,
-                                                    onAcquiredFromChange = { acquiredFromStr = it },
+                                                    purchasePriceStr = purchasePriceStr,
+                                                    costAdditionalStr = costAdditionalStr,
                                                     isDisposed = isDisposed,
                                                     currency = currency,
-                                                    onCurrencyChange = {
-                                                        currency = it
-                                                        userModifiedCurrency = true
-                                                    },
-                                                    currencies = state.value.currencies,
-                                                    costAdditionalStr = costAdditionalStr,
-                                                    onCostAdditionalChange = { costAdditionalStr = it },
-                                                    originalPurchasePriceStr = originalPurchasePriceStr,
-                                                    onOriginalPurchasePriceChange = { originalPurchasePriceStr = it },
-                                                    originalCurrencyStr = originalCurrencyStr,
-                                                    onOriginalCurrencyChange = { originalCurrencyStr = it },
-                                                    acquisitionDateStr = acquisitionDateStr,
-                                                    onAcquisitionDateChange = { acquisitionDateStr = it },
                                                 )
 
                                                 if (resolvedValuationViewModel != null) {
@@ -799,25 +829,8 @@ fun InventoryAllocationDialog(
                                                         viewModel = resolvedValuationViewModel,
                                                     )
                                                 }
-
-                                                if (isDisposed) {
-                                                    InventoryDispositionSection(
-                                                        selectedStatus = selectedStatus,
-                                                        purchasePriceStr = purchasePriceStr,
-                                                        soldPriceStr = soldPriceStr,
-                                                        onSoldPriceChange = { soldPriceStr = it },
-                                                        soldDateStr = soldDateStr,
-                                                        onSoldDateChange = { soldDateStr = it },
-                                                        dispositionNotesStr = dispositionNotesStr,
-                                                        onDispositionNotesChange = { dispositionNotesStr = it },
-                                                        costAdditionalStr = costAdditionalStr,
-                                                        soldToStr = soldToStr,
-                                                        onSoldToChange = { soldToStr = it },
-                                                        currency = currency,
-                                                    )
-                                                }
                                             }
-                                            2 -> {
+                                            3 -> {
                                                 InventoryCertificationSection(
                                                     certService = certServiceStr,
                                                     onCertServiceChange = { certServiceStr = it },
@@ -1057,6 +1070,7 @@ private fun getInventoryTabIcon(tabTitle: String): ImageVector =
     when {
         tabTitle.startsWith("Details") -> Icons.Outlined.Info
         tabTitle.startsWith("Financials") -> Icons.Outlined.Payments
+        tabTitle.startsWith("Valuation") -> Icons.Outlined.PriceCheck
         tabTitle.startsWith("Certification") -> Icons.Outlined.Verified
         tabTitle.startsWith("Item Photos") -> Icons.Outlined.Image
         tabTitle.startsWith("Notes") -> Icons.Outlined.EditNote

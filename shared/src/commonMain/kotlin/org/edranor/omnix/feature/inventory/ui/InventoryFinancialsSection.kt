@@ -75,6 +75,7 @@ fun InventoryFinancialsSection(
     onOriginalCurrencyChange: (String) -> Unit = {},
     acquisitionDateStr: String = "",
     onAcquisitionDateChange: (String) -> Unit = {},
+    showValuationFields: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     var currencyExpanded by remember { mutableStateOf(false) }
@@ -205,15 +206,55 @@ fun InventoryFinancialsSection(
             )
         }
 
+        if (showValuationFields) {
+            InventoryValuationFieldsSection(
+                currentValueStr = currentValueStr,
+                onCurrentValueChange = onCurrentValueChange,
+                replacementValueStr = replacementValueStr,
+                onReplacementValueChange = onReplacementValueChange,
+                derivedReplacementHint = derivedReplacementHint,
+                purchasePriceStr = purchasePriceStr,
+                costAdditionalStr = costAdditionalStr,
+                isDisposed = isDisposed,
+                currency = currency,
+            )
+        }
+    }
+}
+
+/**
+ * Renders the specimen valuation inputs (Resale / Market Value, Replacement / Insurance Override)
+ * and the Unrealized Gain / Loss summary badge.
+ */
+@Composable
+fun InventoryValuationFieldsSection(
+    currentValueStr: String,
+    onCurrentValueChange: (String) -> Unit,
+    replacementValueStr: String = "",
+    onReplacementValueChange: (String) -> Unit = {},
+    derivedReplacementHint: String? = null,
+    purchasePriceStr: String = "",
+    costAdditionalStr: String = "",
+    isDisposed: Boolean = false,
+    currency: String = "USD",
+    modifier: Modifier = Modifier,
+) {
+    val currencySymbol = remember(currency) { getCurrencySymbol(currency) }
+    val purchaseVal = purchasePriceStr.toDoubleOrNull()
+    val costAddVal = costAdditionalStr.toDoubleOrNull() ?: 0.0
+    val currentVal = currentValueStr.toDoubleOrNull()
+    val hasCost = purchaseVal != null || costAddVal > 0.0
+    val showUnrealized = !isDisposed && currentVal != null && hasCost
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+    ) {
         Text(
             "Valuation",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
         )
-
-        val currentVal = currentValueStr.toDoubleOrNull()
-        val hasCost = purchaseVal != null || costAddVal > 0.0
-        val showUnrealized = !isDisposed && currentVal != null && hasCost
 
         Row(
             modifier = Modifier.fillMaxWidth(),

@@ -143,7 +143,7 @@ class InventoryAllocationDialogTest {
 
             // Switch to Financials tab to verify Purchase Price is not duplicated
             composeTestRule.onNodeWithText("Financials").performClick()
-            composeTestRule.onAllNodesWithText("Purchase Price").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("Purchase Price ($)").assertCountEquals(1)
         }
 
     @Test
@@ -395,7 +395,7 @@ class InventoryAllocationDialogTest {
             // Switch to Financials tab to see disposition fields
             composeTestRule.onNodeWithText("Financials").performClick()
             composeTestRule.onAllNodesWithText("Sale Disposition").assertCountEquals(1)
-            composeTestRule.onAllNodesWithText("Sold Price").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("Sold Price ($)").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("Sold Date (YYYY-MM-DD)").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("Sold To (Buyer)").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("Buyer / Disposition Notes").assertCountEquals(1)
@@ -409,7 +409,7 @@ class InventoryAllocationDialogTest {
             // Switch back to Financials tab
             composeTestRule.onNodeWithText("Financials").performClick()
             composeTestRule.onAllNodesWithText("Trade Disposition").assertCountEquals(1)
-            composeTestRule.onAllNodesWithText("Trade Credit / Realized Value").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("Trade Credit / Realized Value ($)").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("Trade Date (YYYY-MM-DD)").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("Trade Details / Counterparty").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("Trade Notes").assertCountEquals(1)
@@ -443,17 +443,18 @@ class InventoryAllocationDialogTest {
                 }
             }
 
-            // Switch to Financials tab
+            // Switch to Financials tab and enter purchase price
             composeTestRule.onNodeWithText("Financials").performClick()
+            composeTestRule.onNodeWithText("Purchase Price ($)").performTextInput("100")
 
-            // Enter purchase price and resale / market value
-            composeTestRule.onNodeWithText("Purchase Price").performTextInput("100")
-            composeTestRule.onNodeWithText("Resale / Market Value").performTextInput("150")
-            composeTestRule.onAllNodesWithText("Replacement / Insurance Override").assertCountEquals(1)
+            // Switch to Valuation tab and enter resale / market value
+            composeTestRule.onNodeWithText("Valuation").performClick()
+            composeTestRule.onNodeWithText("Resale / Market Value ($)").performTextInput("150")
+            composeTestRule.onAllNodesWithText("Replacement / Insurance Override ($)").assertCountEquals(1)
 
-            // Unrealized gain badge should appear (+50.0)
+            // Unrealized gain badge should appear (+$50.00)
             composeTestRule.onAllNodesWithText("Unrealized Gain / Loss:").assertCountEquals(1)
-            composeTestRule.onAllNodesWithText("+50.0").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("+$50.00").assertCountEquals(1)
 
             // Switch back to Details tab to change status to SOLD
             composeTestRule.onNodeWithText("Details").performClick()
@@ -464,11 +465,11 @@ class InventoryAllocationDialogTest {
             composeTestRule.onNodeWithText("Financials").performClick()
 
             // Enter sold price
-            composeTestRule.onNodeWithText("Sold Price").performTextInput("180")
+            composeTestRule.onNodeWithText("Sold Price ($)").performTextInput("180")
 
-            // Realized gain badge should appear (+80.0)
+            // Realized gain badge should appear (+$80.00)
             composeTestRule.onAllNodesWithText("Realized Gain / Loss:").assertCountEquals(1)
-            composeTestRule.onAllNodesWithText("+80.0").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("+$80.00").assertCountEquals(1)
         }
 
     @Test
@@ -608,18 +609,23 @@ class InventoryAllocationDialogTest {
                 }
             }
 
-            // Verify all 4 tabs are present when editing existing item
+            // Verify tabs are present when editing existing item
             composeTestRule.onNodeWithText("Details").assertIsDisplayed()
             composeTestRule.onNodeWithText("Financials").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Valuation").assertIsDisplayed()
             composeTestRule.onNodeWithText("Certification").assertIsDisplayed()
             composeTestRule.onNodeWithText("Item Photos (0)").assertIsDisplayed()
 
             // Navigate to Financials tab and verify pre-populated values
             composeTestRule.onNodeWithText("Financials").performClick()
-            composeTestRule.onNodeWithText("12.5").assertIsDisplayed()
-            composeTestRule.onNodeWithText("70.0").assertIsDisplayed()
+            composeTestRule.onNodeWithText("12.50").assertIsDisplayed()
+            composeTestRule.onNodeWithText("70.00").assertIsDisplayed()
             composeTestRule.onNodeWithText("GBP").assertIsDisplayed()
             composeTestRule.onNodeWithText("2024-04-10").assertIsDisplayed()
+
+            // Navigate to Valuation tab and verify pre-populated market value
+            composeTestRule.onNodeWithText("Valuation").performClick()
+            composeTestRule.onNodeWithText("120.00").assertIsDisplayed()
 
             // Navigate to Certification tab and verify pre-populated values
             composeTestRule.onNodeWithText("Certification").performClick()
@@ -681,7 +687,7 @@ class InventoryAllocationDialogTest {
             composeTestRule.onNodeWithText("GBP").assertIsDisplayed()
 
             // Enter a purchase price (Max Price for WANTED)
-            composeTestRule.onNodeWithText("Max Price").performTextInput("45.0")
+            composeTestRule.onNodeWithText("Max Price (£)").performTextInput("45.0")
 
             // Save item
             composeTestRule.onNodeWithText("Save").performClick()
@@ -743,7 +749,7 @@ class InventoryAllocationDialogTest {
             composeTestRule.onNodeWithText("USD").assertIsDisplayed()
 
             // Enter a purchase price (Max Price for WANTED)
-            composeTestRule.onNodeWithText("Max Price").performTextInput("75.0")
+            composeTestRule.onNodeWithText("Max Price ($)").performTextInput("75.0")
 
             // Save item
             composeTestRule.onNodeWithText("Save").performClick()
@@ -1087,5 +1093,46 @@ class InventoryAllocationDialogTest {
 
             // Save should be enabled because location is optional for SOLD items
             composeTestRule.onNodeWithText("Save").assertIsEnabled()
+        }
+
+    @Test
+    fun testInventoryAllocationDialog_valuationTab_separatesAcquisitionFromValuation() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_val_tab", "VTB", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertLocation("loc_val_1", "cat_val_tab", null, "ALBUM", "Album 1")
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_val_tab",
+                    categoryId = CategoryId("cat_val_tab"),
+                    title = "Valuation Tab Stamp",
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem("ref_val_tab"))
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_val_tab",
+                        initialStatus = InventoryStatus.OWNED,
+                        onDismiss = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+            advanceUntilIdle()
+
+            // Financials tab shows Acquisition & Cost fields, not Valuation fields
+            composeTestRule.onNodeWithText("Financials").performClick()
+            composeTestRule.onNodeWithText("Acquisition & Cost").assertIsDisplayed()
+            composeTestRule.onAllNodesWithText("Resale / Market Value ($)").assertCountEquals(0)
+
+            // Valuation tab shows Resale / Market Value and Replacement / Insurance Override
+            composeTestRule.onNodeWithText("Valuation").performClick()
+            composeTestRule.onNodeWithText("Resale / Market Value ($)").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Replacement / Insurance Override ($)").assertIsDisplayed()
+            composeTestRule.onAllNodesWithText("Acquisition & Cost").assertCountEquals(0)
         }
 }
