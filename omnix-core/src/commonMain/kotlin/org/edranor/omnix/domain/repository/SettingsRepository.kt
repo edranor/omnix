@@ -75,7 +75,19 @@ interface SettingsRepository {
     /** Updates the minimum retail floor used when deriving replacement/insurance value from resale. */
     fun updateReplacementValueFloor(floor: Double)
 
-    /** Resets replacement/insurance valuation defaults (multiplier and floor) to built-in values. */
+    /** Observable flag indicating whether matching catalog baselines should be used for replacement/insurance value. */
+    val replacementUseCatalogBaseline: StateFlow<Boolean>
+
+    /** Updates whether matching catalog baselines should be used for replacement/insurance value. */
+    fun updateReplacementUseCatalogBaseline(enabled: Boolean)
+
+    /** Observable percentage of catalog baseline applied when computing replacement/insurance value (e.g. 30.0 = 30%). */
+    val replacementCatalogPercent: StateFlow<Double>
+
+    /** Updates the percentage of catalog baseline applied when computing replacement/insurance value. */
+    fun updateReplacementCatalogPercent(percent: Double)
+
+    /** Resets replacement/insurance valuation defaults to built-in values. */
     fun resetReplacementValueDefaults()
 
     companion object {
@@ -87,6 +99,10 @@ interface SettingsRepository {
             org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_MULTIPLIER
         const val DEFAULT_REPLACEMENT_VALUE_FLOOR =
             org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR
+        const val DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE =
+            org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE
+        const val DEFAULT_REPLACEMENT_CATALOG_PERCENT =
+            org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_CATALOG_PERCENT
     }
 
     /** Observable state of the default storage location name for newly acquired items (e.g. "New Acquisitions"). */

@@ -298,12 +298,13 @@ internal fun ValuationRulesBatchTab(
         }
 
         val dbDef = state.replacementSettings.databaseDefault
+        val dbSummary = dbDef.formatSummary(state.baseCurrency, formatTwoDecimals(dbDef.floor))
         val overrideCount = state.replacementSettings.categoryOverrides.size
         val overrideNote =
             if (overrideCount > 0) " • $overrideCount category override${if (overrideCount == 1) "" else "s"}" else ""
         Text(
             text =
-                "Replacement fallback: ${dbDef.multiplier}× / ${formatTwoDecimals(dbDef.floor)} ${state.baseCurrency}$overrideNote " +
+                "Replacement defaults: $dbSummary$overrideNote " +
                     "(Reference Data → Valuation Defaults). Batch rules update Resale values and keep manual Replacement overrides intact.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

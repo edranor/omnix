@@ -223,6 +223,8 @@ val appModule =
                 settingsRepository = getOrNull(),
                 databaseSettingsRepository = getOrNull(),
                 categoriesRepository = getOrNull(),
+                publishersRepository = getOrNull(),
+                countriesRepository = getOrNull(),
             )
         }
         factory {

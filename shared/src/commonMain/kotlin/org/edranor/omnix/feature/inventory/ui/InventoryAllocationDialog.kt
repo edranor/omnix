@@ -212,15 +212,20 @@ fun InventoryAllocationDialog(
             selectedStatus = if (initialStatus != item.status) initialStatus else item.status
             selectedConditionId = item.conditionId
             currency = item.financialDetails?.currency ?: state.value.baseCurrency
-            purchasePriceStr = item.financialDetails?.purchasePrice?.toString() ?: ""
-            costAdditionalStr = item.financialDetails?.costAdditional?.takeIf { it > 0.0 }?.toString() ?: ""
-            originalPurchasePriceStr = item.financialDetails?.originalPurchasePrice?.toString() ?: ""
+            purchasePriceStr = item.financialDetails?.purchasePrice?.let { org.edranor.omnix.core.utils.formatTwoDecimals(it) } ?: ""
+            costAdditionalStr =
+                item.financialDetails
+                    ?.costAdditional
+                    ?.takeIf { it > 0.0 }
+                    ?.let { org.edranor.omnix.core.utils.formatTwoDecimals(it) } ?: ""
+            originalPurchasePriceStr =
+                item.financialDetails?.originalPurchasePrice?.let { org.edranor.omnix.core.utils.formatTwoDecimals(it) } ?: ""
             originalCurrencyStr = item.financialDetails?.originalCurrency ?: ""
             acquisitionDateStr = item.acquisitionDate ?: ""
-            currentValueStr = item.financialDetails?.currentValue?.toString() ?: ""
-            replacementValueStr = item.financialDetails?.replacementValue?.toString() ?: ""
+            currentValueStr = item.financialDetails?.currentValue?.let { org.edranor.omnix.core.utils.formatTwoDecimals(it) } ?: ""
+            replacementValueStr = item.financialDetails?.replacementValue?.let { org.edranor.omnix.core.utils.formatTwoDecimals(it) } ?: ""
             acquiredFromStr = item.acquiredFrom ?: ""
-            soldPriceStr = item.financialDetails?.soldPrice?.toString() ?: ""
+            soldPriceStr = item.financialDetails?.soldPrice?.let { org.edranor.omnix.core.utils.formatTwoDecimals(it) } ?: ""
             soldDateStr = item.soldDate ?: ""
             soldToStr = item.soldTo ?: ""
             dispositionNotesStr = item.dispositionNotes ?: ""
@@ -413,9 +418,19 @@ fun InventoryAllocationDialog(
                                 }
                             }
                         }
-                        if (storefrontTitle != null) {
+                        val catalogCode = catalogItem?.catalogCode?.trim()?.takeIf { it.isNotEmpty() }
+                        val headerItemLine =
+                            when {
+                                catalogCode != null && storefrontTitle != null &&
+                                    !storefrontTitle.contains(catalogCode, ignoreCase = true) ->
+                                    "$catalogCode - $storefrontTitle"
+                                storefrontTitle != null -> storefrontTitle
+                                catalogCode != null -> catalogCode
+                                else -> null
+                            }
+                        if (headerItemLine != null) {
                             Text(
-                                text = storefrontTitle,
+                                text = headerItemLine,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -678,6 +693,12 @@ fun InventoryAllocationDialog(
                                                         replacementFloor =
                                                             replacementDefaults?.floor
                                                                 ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+                                                        useCatalogBaseline =
+                                                            replacementDefaults?.useCatalogBaseline
+                                                                ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+                                                        catalogReplacementPercent =
+                                                            replacementDefaults?.catalogPercent
+                                                                ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
                                                     )
                                             val derivedHint =
                                                 derivedReplacement?.let {
@@ -762,6 +783,7 @@ fun InventoryAllocationDialog(
                                                     costAdditionalStr = costAdditionalStr,
                                                     soldToStr = soldToStr,
                                                     onSoldToChange = { soldToStr = it },
+                                                    currency = currency,
                                                 )
                                             }
                                         }

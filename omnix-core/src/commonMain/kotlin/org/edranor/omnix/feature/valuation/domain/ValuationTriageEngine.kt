@@ -227,6 +227,8 @@ object ValuationTriageEngine {
         baselinesByRefId: Map<String, List<CatalogBaselineModel>> = emptyMap(),
         replacementMultiplier: Double = ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_MULTIPLIER,
         replacementFloor: Double = ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR,
+        replacementUseCatalogBaseline: Boolean = ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+        replacementCatalogPercent: Double = ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
         referenceItemsById: Map<String, ReferenceItemModel> = emptyMap(),
         categoryReplacementOverrides: Map<String, ReplacementDefaults> = emptyMap(),
     ): ValuationPortfolioSummary {
@@ -261,6 +263,8 @@ object ValuationTriageEngine {
                     baselines = item.referenceItemId?.let { baselinesByRefId[it] }.orEmpty(),
                     replacementMultiplier = catDefaults?.multiplier ?: replacementMultiplier,
                     replacementFloor = catDefaults?.floor ?: replacementFloor,
+                    useCatalogBaseline = catDefaults?.useCatalogBaseline ?: replacementUseCatalogBaseline,
+                    catalogReplacementPercent = catDefaults?.catalogPercent ?: replacementCatalogPercent,
                 )
             if (resolvedReplacement != null) {
                 totalReplacement += resolvedReplacement.amount
@@ -526,10 +530,10 @@ object ValuationTriageEngine {
                     currentValue = suggestion.amount,
                     marketState = inferredState,
                     baselines = baselines,
-                    replacementMultiplier =
-                        effectiveDefaults?.multiplier ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_MULTIPLIER,
-                    replacementFloor =
-                        effectiveDefaults?.floor ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR,
+                    replacementMultiplier = effectiveDefaults?.multiplier ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_MULTIPLIER,
+                    replacementFloor = effectiveDefaults?.floor ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR,
+                    useCatalogBaseline = effectiveDefaults?.useCatalogBaseline ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+                    catalogReplacementPercent = effectiveDefaults?.catalogPercent ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
                 )?.amount
 
             BatchRulePreviewItem(

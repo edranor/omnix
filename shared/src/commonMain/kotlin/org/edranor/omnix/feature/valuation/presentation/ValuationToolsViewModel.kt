@@ -319,6 +319,8 @@ class ValuationToolsViewModel(
                     baselinesByRefId = baselinesByRef,
                     replacementMultiplier = replacementSettings.databaseDefault.multiplier,
                     replacementFloor = replacementSettings.databaseDefault.floor,
+                    replacementUseCatalogBaseline = replacementSettings.databaseDefault.useCatalogBaseline,
+                    replacementCatalogPercent = replacementSettings.databaseDefault.catalogPercent,
                     referenceItemsById = refMap,
                     categoryReplacementOverrides = replacementSettings.categoryOverrides,
                 )
@@ -647,12 +649,12 @@ class ValuationToolsViewModel(
                 ratesToBase = ratesToBase,
                 baseCurrency = currentState.baseCurrency,
                 baselinesByRefId = currentState.baselinesByRefId,
-                replacementMultiplier =
-                    settingsRepository?.replacementValueMultiplier?.value
-                        ?: SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
-                replacementFloor =
-                    settingsRepository?.replacementValueFloor?.value
-                        ?: SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+                replacementMultiplier = currentState.replacementSettings.databaseDefault.multiplier,
+                replacementFloor = currentState.replacementSettings.databaseDefault.floor,
+                replacementUseCatalogBaseline = currentState.replacementSettings.databaseDefault.useCatalogBaseline,
+                replacementCatalogPercent = currentState.replacementSettings.databaseDefault.catalogPercent,
+                referenceItemsById = refMap,
+                categoryReplacementOverrides = currentState.replacementSettings.categoryOverrides,
             )
         val preview =
             computeBatchPreview(
@@ -910,6 +912,8 @@ class ValuationToolsViewModel(
                 baselinesByRefId = updatedByRef,
                 replacementMultiplier = currentState.replacementSettings.databaseDefault.multiplier,
                 replacementFloor = currentState.replacementSettings.databaseDefault.floor,
+                replacementUseCatalogBaseline = currentState.replacementSettings.databaseDefault.useCatalogBaseline,
+                replacementCatalogPercent = currentState.replacementSettings.databaseDefault.catalogPercent,
                 referenceItemsById = refMap,
                 categoryReplacementOverrides = currentState.replacementSettings.categoryOverrides,
             )

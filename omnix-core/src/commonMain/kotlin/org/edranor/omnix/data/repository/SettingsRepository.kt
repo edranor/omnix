@@ -141,9 +141,49 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _replacementValueFloor.value = safe
     }
 
+    private val _replacementUseCatalogBaseline =
+        MutableStateFlow(
+            org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseBoolean(
+                getSetting(
+                    org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_USE_CATALOG_BASELINE,
+                    SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE.toString(),
+                ),
+            ) ?: SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+        )
+    override val replacementUseCatalogBaseline: StateFlow<Boolean> = _replacementUseCatalogBaseline.asStateFlow()
+
+    override fun updateReplacementUseCatalogBaseline(enabled: Boolean) {
+        upsertSetting(
+            org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_USE_CATALOG_BASELINE,
+            enabled.toString(),
+        )
+        _replacementUseCatalogBaseline.value = enabled
+    }
+
+    private val _replacementCatalogPercent =
+        MutableStateFlow(
+            getSetting(
+                org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_CATALOG_PERCENT,
+                SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT.toString(),
+            ).toDoubleOrNull()?.takeIf { it >= 0.0 }
+                ?: SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
+        )
+    override val replacementCatalogPercent: StateFlow<Double> = _replacementCatalogPercent.asStateFlow()
+
+    override fun updateReplacementCatalogPercent(percent: Double) {
+        val safe = percent.coerceAtLeast(0.0)
+        upsertSetting(
+            org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_CATALOG_PERCENT,
+            safe.toString(),
+        )
+        _replacementCatalogPercent.value = safe
+    }
+
     override fun resetReplacementValueDefaults() {
         updateReplacementValueMultiplier(SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER)
         updateReplacementValueFloor(SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR)
+        updateReplacementUseCatalogBaseline(SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE)
+        updateReplacementCatalogPercent(SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT)
     }
 
     override fun updateActiveDatabaseName(name: String) {

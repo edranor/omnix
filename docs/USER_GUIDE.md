@@ -342,8 +342,8 @@ Omnix includes an offline-first **Valuation Assistant** that helps you research,
 - **Inventory Items (Your Physical Copies)** hold your **actual appraisals**:
   - **Resale / Market Value** (`current_value`): What you could realistically sell the copy for—used for portfolio totals and unrealized gain/loss.
   - **Replacement / Insurance Override** (`replacement_value`, optional): An exact insured/retail figure for key pieces. When left blank, Omnix derives replacement value automatically using:
-    1. **100% of the matching State Catalog Baseline** (if logged), otherwise
-    2. **`max(Resale Value × Multiplier, Minimum Retail Floor)`** (built-in defaults `1.5×` and `0.10`; configure app-wide defaults in **Settings > Financial**, database-wide overrides—plus a read-only overview of all categories with 1-click **Edit** links—in **Reference Data → Valuation Defaults**, and per-category overrides in **Reference Data → Categories**).
+    1. **Configurable % of the matching State Catalog Baseline** (when *Use % of Catalog Baseline* is enabled and a baseline is logged; e.g., `30%` for stamps or `100%` by default), otherwise
+    2. **`max(Resale Value × Multiplier, Minimum Retail Floor)`** (also used directly whenever *Use % of Catalog Baseline* is disabled; built-in defaults `100%` catalog / `1.5×` resale / `0.10` floor; configure app-wide defaults in **Settings > Financial**, database-wide overrides—plus a read-only overview of all categories with 1-click **Edit** links—in **Reference Data → Valuation Defaults**, and per-category overrides in **Reference Data → Categories**).
 
 #### The Three Valuation Surfaces
 1. **Reference Item Market Research (`Catalogs` tab — or inline in `Details` — → Market Data & Comparable Sales):**

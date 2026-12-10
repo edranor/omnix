@@ -17,6 +17,9 @@
 
 package org.edranor.omnix.core.utils
 
+import kotlin.math.abs
+import kotlin.math.roundToLong
+
 /**
  * Returns the 3-letter currency code (e.g. "GBP", "USD", "EUR") matching the device's host system locale.
  *
@@ -43,4 +46,14 @@ fun getCurrencySymbol(currency: String): String {
         "ZAR" -> "R"
         else -> if (clean.isBlank()) "$" else clean
     }
+}
+
+/**
+ * Formats a decimal currency amount with exactly two decimal places (e.g. `0.1` -> `"0.10"`).
+ */
+fun formatTwoDecimals(value: Double): String {
+    val cents = (value * 100.0).roundToLong()
+    val sign = if (cents < 0) "-" else ""
+    val absCents = abs(cents)
+    return "$sign${absCents / 100}.${(absCents % 100).toString().padStart(2, '0')}"
 }

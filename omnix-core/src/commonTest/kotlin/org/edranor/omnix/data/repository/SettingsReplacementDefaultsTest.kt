@@ -238,4 +238,58 @@ class SettingsReplacementDefaultsTest {
         assertEquals(0.05, stampDefaults.deriveFromResale(0.01), 0.0001)
         assertEquals(1.00, stampDefaults.deriveFromResale(0.50), 0.0001)
     }
+
+    @Test
+    fun catalogBaselineToggleAndPercentResolveAcrossAppDbAndCategoryHierarchy() {
+        val appSettings = SettingsRepository(MapSettings())
+        val db = InMemoryDatabaseSettingsRepository()
+
+        // App-wide defaults
+        appSettings.updateReplacementUseCatalogBaseline(true)
+        appSettings.updateReplacementCatalogPercent(50.0)
+        val snapApp = ReplacementValuationSettings.load(db, appSettings)
+        assertEquals(true, snapApp.databaseDefault.useCatalogBaseline)
+        assertEquals(50.0, snapApp.databaseDefault.catalogPercent, 0.0001)
+
+        // DB-wide override (30% of catalog)
+        ReplacementValuationSettings.saveDatabaseOverrides(
+            db,
+            multiplier = 1.5,
+            floor = 0.10,
+            useCatalogBaseline = true,
+            catalogPercent = 30.0,
+        )
+        val snapDb = ReplacementValuationSettings.load(db, appSettings)
+        assertEquals(true, snapDb.databaseDefault.useCatalogBaseline)
+        assertEquals(30.0, snapDb.databaseDefault.catalogPercent, 0.0001)
+
+        // Category override: coins disable catalog baseline (Resale × Multiplier only)
+        ReplacementValuationSettings.saveCategoryOverrides(
+            db,
+            categoryId = "cat_coins",
+            multiplier = null,
+            floor = null,
+            useCatalogBaseline = false,
+            catalogPercent = null,
+        )
+        // Category override: stamps use 25% of catalog while inheriting multiplier/floor
+        ReplacementValuationSettings.saveCategoryOverrides(
+            db,
+            categoryId = "cat_stamps",
+            multiplier = null,
+            floor = null,
+            useCatalogBaseline = true,
+            catalogPercent = 25.0,
+        )
+        val snapCat = ReplacementValuationSettings.load(db, appSettings)
+        assertEquals(false, snapCat.effectiveFor("cat_coins").useCatalogBaseline)
+        assertEquals(30.0, snapCat.effectiveFor("cat_coins").catalogPercent, 0.0001)
+        assertEquals(true, snapCat.effectiveFor("cat_stamps").useCatalogBaseline)
+        assertEquals(25.0, snapCat.effectiveFor("cat_stamps").catalogPercent, 0.0001)
+
+        // Resetting app defaults restores built-in 100% / true
+        appSettings.resetReplacementValueDefaults()
+        assertEquals(SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE, appSettings.replacementUseCatalogBaseline.value)
+        assertEquals(SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT, appSettings.replacementCatalogPercent.value, 0.0001)
+    }
 }

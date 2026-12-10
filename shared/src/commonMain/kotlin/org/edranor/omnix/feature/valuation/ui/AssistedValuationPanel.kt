@@ -237,6 +237,16 @@ fun AssistedValuationPanel(
         referenceItemId = referenceItemId,
         defaultCurrency = currency.ifBlank { state.baseCurrency },
         initialMarketState = inferredState ?: ValuationTriageEngine.DEFAULT_MARKET_STATE,
+        catalogDefaults =
+            BaselineCatalogDefaultsContext(
+                publishers = state.publishers,
+                categories = state.categories,
+                countryDefaultCatalogs = state.countryDefaultCatalogs,
+                categoryId = referenceItem?.categoryId?.value,
+                countryId = referenceItem?.countryId?.value,
+                settingsDefaultEditionYear = state.defaultCatalogEditionYear,
+                currentYear = state.currentYear,
+            ),
         showAddCompDialog = showAddCompDialog,
         showAddBaselineDialog = showAddBaselineDialog,
         onDismissCompDialog = { showAddCompDialog = false },

@@ -35,10 +35,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.utils.formatTwoDecimals
+import org.edranor.omnix.core.utils.getCurrencySymbol
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopFormField
-import kotlin.math.roundToInt
+import kotlin.math.abs
 
 /**
  * Renders disposition tracking fields for sold or traded inventory items.
@@ -54,6 +56,7 @@ import kotlin.math.roundToInt
  * @param costAdditionalStr Additional acquisition costs used in calculating net gain/loss.
  * @param soldToStr Buyer or counterparty identifier.
  * @param onSoldToChange Callback invoked when sold to text changes.
+ * @param currency 3-letter currency code used to display the currency symbol in labels and gain/loss.
  */
 @Composable
 fun InventoryDispositionSection(
@@ -68,7 +71,9 @@ fun InventoryDispositionSection(
     costAdditionalStr: String = "",
     soldToStr: String = "",
     onSoldToChange: (String) -> Unit = {},
+    currency: String = "USD",
 ) {
+    val currencySymbol = getCurrencySymbol(currency)
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
@@ -88,7 +93,12 @@ fun InventoryDispositionSection(
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
             DesktopFormField(
-                label = if (selectedStatus == InventoryStatus.TRADED) "Trade Credit / Realized Value" else "Sold Price",
+                label =
+                    if (selectedStatus == InventoryStatus.TRADED) {
+                        "Trade Credit / Realized Value ($currencySymbol)"
+                    } else {
+                        "Sold Price ($currencySymbol)"
+                    },
                 value = soldPriceStr,
                 onValueChange = onSoldPriceChange,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -140,7 +150,7 @@ fun InventoryDispositionSection(
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
-                        "${if (isGain) "+" else ""}${((realized * 100).roundToInt() / 100.0)}",
+                        "${if (isGain) "+" else "-"}$currencySymbol${formatTwoDecimals(abs(realized))}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (isGain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,

@@ -37,6 +37,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.utils.formatTwoDecimals
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings
 import org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchUiState
@@ -85,7 +87,7 @@ fun ValuationDefaultsEditor(
                 style = MaterialTheme.typography.titleLarge,
             )
             Text(
-                text = "Configure the database-wide override for derived replacement values: max(resale × multiplier, minimum floor). When unset, this database inherits the app-wide default from Settings > Financial. For category-specific overrides, edit individual categories in Reference Data → Categories.",
+                text = "Configure the database-wide replacement/insurance valuation defaults: use a percentage of the matching state catalog baseline (e.g. 30%) or derive from resale (max(resale × multiplier, minimum floor)). When unset, this database inherits the app-wide default from Settings > Financial. For category-specific overrides, edit individual categories in Reference Data → Categories.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -94,7 +96,9 @@ fun ValuationDefaultsEditor(
         DatabaseReplacementDefaultCard(
             valState = valState,
             currency = currency,
-            onSave = viewModel::updateReplacementValueDefaults,
+            onSave = { mult, floor, useCat, catPct ->
+                viewModel.updateReplacementValueDefaults(mult, floor, useCat, catPct)
+            },
             onReset = viewModel::resetReplacementValueDefaults,
         )
 
@@ -158,9 +162,12 @@ private fun CategoryOverridesSummaryCard(
                             Text(
                                 text =
                                     if (override != null) {
-                                        "Custom override: ${override.multiplier}× / ${override.floor} $currency"
+                                        val summary = override.formatSummary(currency, formatTwoDecimals(override.floor))
+                                        "Custom override: $summary"
                                     } else {
-                                        "Inheriting DB default (${valState.replacementValueMultiplier}× / ${valState.replacementValueFloor} $currency)"
+                                        val dbDef = valState.effectiveReplacementDefaults()
+                                        val summary = dbDef.formatSummary(currency, formatTwoDecimals(dbDef.floor))
+                                        "Inheriting DB default ($summary)"
                                     },
                                 style = MaterialTheme.typography.bodySmall,
                                 color =
@@ -190,24 +197,36 @@ private fun CategoryOverridesSummaryCard(
 }
 
 @Composable
+@Suppress("LongMethod")
 private fun DatabaseReplacementDefaultCard(
     valState: ValuationWorkbenchUiState,
     currency: String,
-    onSave: (Double, Double) -> Unit,
+    onSave: (Double, Double, Boolean, Double) -> Unit,
     onReset: () -> Unit,
 ) {
+    var useCatalogBaseline by remember(valState.replacementUseCatalogBaseline) {
+        mutableStateOf(valState.replacementUseCatalogBaseline)
+    }
+    var catalogPercentText by remember(valState.replacementCatalogPercent) {
+        val pct = valState.replacementCatalogPercent
+        mutableStateOf(if (pct % 1.0 == 0.0) pct.toLong().toString() else pct.toString())
+    }
     var multiplierText by remember(valState.replacementValueMultiplier) {
         mutableStateOf(valState.replacementValueMultiplier.toString())
     }
     var floorText by remember(valState.replacementValueFloor) {
-        mutableStateOf(valState.replacementValueFloor.toString())
+        mutableStateOf(formatTwoDecimals(valState.replacementValueFloor))
     }
+    val parsedCatalogPercent = ReplacementValuationSettings.parseNonNegativeDouble(catalogPercentText)
     val parsedMult = ReplacementValuationSettings.parseNonNegativeDouble(multiplierText)
     val parsedFloor = ReplacementValuationSettings.parseNonNegativeDouble(floorText)
-    val isValid = parsedMult != null && parsedFloor != null
+    val isValid = parsedMult != null && parsedFloor != null && (!useCatalogBaseline || parsedCatalogPercent != null)
+    val effectiveCatPct = parsedCatalogPercent ?: valState.replacementCatalogPercent
     val hasChanges =
         parsedMult != valState.replacementValueMultiplier ||
-            parsedFloor != valState.replacementValueFloor
+            parsedFloor != valState.replacementValueFloor ||
+            useCatalogBaseline != valState.replacementUseCatalogBaseline ||
+            effectiveCatPct != valState.replacementCatalogPercent
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -223,16 +242,58 @@ private fun DatabaseReplacementDefaultCard(
                     text = "Database Default",
                     style = MaterialTheme.typography.titleMedium,
                 )
+                val appDef =
+                    org.edranor.omnix.feature.valuation.domain.ReplacementDefaults(
+                        multiplier = valState.appDefaultReplacementMultiplier,
+                        floor = valState.appDefaultReplacementFloor,
+                        useCatalogBaseline = valState.appDefaultReplacementUseCatalogBaseline,
+                        catalogPercent = valState.appDefaultReplacementCatalogPercent,
+                    )
+                val appSummary = appDef.formatSummary(currency, formatTwoDecimals(appDef.floor))
                 val statusText =
                     if (valState.hasDatabaseReplacementOverride) {
-                        "Active source: Database override (app-wide default: ${valState.appDefaultReplacementMultiplier}× / ${valState.appDefaultReplacementFloor} $currency)"
+                        "Active source: Database override (app-wide default: $appSummary)"
                     } else {
-                        "Active source: Inheriting app-wide default (${valState.appDefaultReplacementMultiplier}× / ${valState.appDefaultReplacementFloor} $currency)"
+                        "Active source: Inheriting app-wide default ($appSummary)"
                     }
                 Text(
                     text = statusText,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Use % of Catalog Baseline when available",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    )
+                    Text(
+                        text = "When enabled, Replacement uses the configured % of a matching catalog baseline and falls back to Resale × Multiplier when none exists. Disable to always derive from Resale × Multiplier.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(
+                    checked = useCatalogBaseline,
+                    onCheckedChange = { useCatalogBaseline = it },
+                )
+            }
+
+            if (useCatalogBaseline) {
+                DesktopFormField(
+                    label = "Catalog Replacement % (e.g. 30 or 100)",
+                    value = catalogPercentText,
+                    onValueChange = { catalogPercentText = it },
+                    isError = catalogPercentText.isNotBlank() && parsedCatalogPercent == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(0.5f),
                 )
             }
 
@@ -274,7 +335,7 @@ private fun DatabaseReplacementDefaultCard(
                     enabled = isValid && (hasChanges || !valState.hasDatabaseReplacementOverride),
                     onClick = {
                         if (parsedMult != null && parsedFloor != null) {
-                            onSave(parsedMult, parsedFloor)
+                            onSave(parsedMult, parsedFloor, useCatalogBaseline, effectiveCatPct)
                         }
                     },
                 ) {

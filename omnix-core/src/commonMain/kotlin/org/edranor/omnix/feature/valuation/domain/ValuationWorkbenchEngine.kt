@@ -31,11 +31,13 @@ import kotlin.math.round
 object ValuationWorkbenchEngine {
     const val DEFAULT_REPLACEMENT_MULTIPLIER: Double = 1.5
     const val DEFAULT_REPLACEMENT_FLOOR: Double = 0.10
+    const val DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE: Boolean = true
+    const val DEFAULT_REPLACEMENT_CATALOG_PERCENT: Double = 100.0
 
     /**
      * Resolves a specimen's replacement / insurance value in [targetCurrency] using the hybrid hierarchy:
      * 1. Explicit per-item [replacementValueOverride] (if set)
-     * 2. 100% of matching state catalog baseline (if logged)
+     * 2. [catalogReplacementPercent]% of matching state catalog baseline (when [useCatalogBaseline] is `true` and a baseline exists)
      * 3. Derived from [currentValue]: `max(currentValue * replacementMultiplier, replacementFloor)`
      */
     @Suppress("LongParameterList")
@@ -49,6 +51,8 @@ object ValuationWorkbenchEngine {
         baselines: List<CatalogBaselineModel> = emptyList(),
         replacementMultiplier: Double = DEFAULT_REPLACEMENT_MULTIPLIER,
         replacementFloor: Double = DEFAULT_REPLACEMENT_FLOOR,
+        useCatalogBaseline: Boolean = DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+        catalogReplacementPercent: Double = DEFAULT_REPLACEMENT_CATALOG_PERCENT,
     ): ResolvedReplacementValue? {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedItemCurrency = itemCurrency.trim().uppercase().ifBlank { normalizedTarget }
@@ -67,22 +71,27 @@ object ValuationWorkbenchEngine {
         }
 
         val matchingBaseline =
-            if (!normalizedState.isNullOrBlank()) {
-                baselines.firstOrNull { it.marketState.equals(normalizedState, ignoreCase = true) }
-            } else {
-                baselines.firstOrNull()
+            when {
+                !useCatalogBaseline -> null
+                !normalizedState.isNullOrBlank() ->
+                    baselines.firstOrNull { it.marketState.equals(normalizedState, ignoreCase = true) }
+                else -> baselines.firstOrNull()
             }
-        if (matchingBaseline != null) {
-            val baselineConverted =
-                convertCurrency(matchingBaseline.catalogValue, matchingBaseline.currencyCode, normalizedTarget, ratesToBase)
-            if (baselineConverted != null && baselineConverted >= 0.0) {
-                return ResolvedReplacementValue(
-                    amount = roundCents(baselineConverted),
-                    currencyCode = normalizedTarget,
-                    source = ReplacementValueSource.CATALOG_BASELINE,
-                    explanation = "100% of ${matchingBaseline.catalogSource} (${MarketStates.displayName(matchingBaseline.marketState)})",
-                )
+        val baselineConverted =
+            matchingBaseline?.let {
+                convertCurrency(it.catalogValue, it.currencyCode, normalizedTarget, ratesToBase)
             }
+        if (matchingBaseline != null && baselineConverted != null && baselineConverted >= 0.0) {
+            val safePercent = catalogReplacementPercent.coerceAtLeast(0.0)
+            val scaled = baselineConverted * (safePercent / 100.0)
+            val pctLabel =
+                if (safePercent % 1.0 == 0.0) "${safePercent.toLong()}%" else "$safePercent%"
+            return ResolvedReplacementValue(
+                amount = roundCents(scaled),
+                currencyCode = normalizedTarget,
+                source = ReplacementValueSource.CATALOG_BASELINE,
+                explanation = "$pctLabel of ${matchingBaseline.catalogSource} (${MarketStates.displayName(matchingBaseline.marketState)})",
+            )
         }
 
         if (currentValue != null && currentValue >= 0.0) {
@@ -437,6 +446,10 @@ object ValuationWorkbenchEngine {
         if (rule.yearFrom != null && (issueYear == null || issueYear < rule.yearFrom)) return false
         if (rule.yearTo != null && (issueYear == null || issueYear > rule.yearTo)) return false
         if (!rule.marketState.isNullOrBlank() && !rule.marketState.equals(marketState, ignoreCase = true)) return false
+
+        if (rule.ruleType == ValuationRuleType.CATALOG_PERCENTAGE && catalogValueInTarget == null) {
+            return false
+        }
 
         if (rule.maxCatalogThreshold != null) {
             val catVal = catalogValueInTarget ?: return false

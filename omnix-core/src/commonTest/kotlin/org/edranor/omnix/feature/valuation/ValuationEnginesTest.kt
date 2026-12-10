@@ -250,6 +250,80 @@ class ValuationEnginesTest {
     }
 
     @Test
+    fun catalogPercentageRuleSkipsWhenBaselineMissingAllowingLowerPriorityBulkFloor() {
+        val mhPctRule =
+            ValuationRuleModel(
+                id = "r_mh_pct",
+                name = "Resale MH % of Catalog",
+                categoryId = "stamps",
+                marketState = "mint_hinged",
+                ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                multiplier = 0.25,
+                currencyCode = "GBP",
+                priority = 20,
+            )
+        val mhBulkFloorRule =
+            ValuationRuleModel(
+                id = "r_mh_floor",
+                name = "MH Bulk Floor",
+                categoryId = "stamps",
+                marketState = "mint_hinged",
+                ruleType = ValuationRuleType.BULK_FLOOR,
+                fixedFloorValue = 0.05,
+                currencyCode = "GBP",
+                priority = 10,
+            )
+        val mnhOnlyBaseline =
+            CatalogBaselineModel(
+                id = "b_mnh",
+                referenceItemId = "ref_1",
+                marketState = "mint_unhinged",
+                catalogValue = 10.0,
+                currencyCode = "GBP",
+                catalogSource = "SG 2026",
+            )
+        val mhBaseline =
+            CatalogBaselineModel(
+                id = "b_mh",
+                referenceItemId = "ref_2",
+                marketState = "mint_hinged",
+                catalogValue = 40.0,
+                currencyCode = "GBP",
+                catalogSource = "SG 2026",
+            )
+
+        // Without an MH baseline, the higher-priority % rule is skipped and the Bulk Floor rule applies
+        val withoutMhBaseline =
+            ValuationWorkbenchEngine.buildSuggestions(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                marketState = "mint_hinged",
+                categoryId = "stamps",
+                countryId = "gb",
+                issueYear = 1955,
+                baselines = listOf(mnhOnlyBaseline),
+                rules = listOf(mhPctRule, mhBulkFloorRule),
+            )
+        val floorSuggestion = withoutMhBaseline.first { it.basis == ValuationBasis.BULK_FLOOR }
+        assertEquals(0.05, floorSuggestion.amount, 0.001)
+
+        // With an MH baseline, the higher-priority % rule wins
+        val withMhBaseline =
+            ValuationWorkbenchEngine.buildSuggestions(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                marketState = "mint_hinged",
+                categoryId = "stamps",
+                countryId = "gb",
+                issueYear = 1955,
+                baselines = listOf(mnhOnlyBaseline, mhBaseline),
+                rules = listOf(mhPctRule, mhBulkFloorRule),
+            )
+        val pctSuggestion = withMhBaseline.first { it.basis == ValuationBasis.CATALOG_RULE }
+        assertEquals(10.0, pctSuggestion.amount, 0.001)
+    }
+
+    @Test
     fun buildSuggestionsIncludesMeltFloorAndCostBasis() {
         val suggestions =
             ValuationWorkbenchEngine.buildSuggestions(
@@ -371,5 +445,53 @@ class ValuationEnginesTest {
                 ratesToBase = ratesToBase,
             )
         assertEquals(null, empty)
+    }
+
+    @Test
+    fun resolveReplacementValueSupportsScaledCatalogPercentAndResaleOnlyMode() {
+        val baselines =
+            listOf(
+                CatalogBaselineModel(
+                    id = "b1",
+                    referenceItemId = "r1",
+                    marketState = "used",
+                    catalogValue = 40.0,
+                    currencyCode = "GBP",
+                    catalogSource = "SG 2026",
+                ),
+            )
+
+        // 1. 30% of catalog baseline (30% of £40.00 = £12.00)
+        val scaledCatalog =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                currentValue = 10.0,
+                marketState = "used",
+                baselines = baselines,
+                useCatalogBaseline = true,
+                catalogReplacementPercent = 30.0,
+            )
+        assertNotNull(scaledCatalog)
+        assertEquals(ReplacementValueSource.CATALOG_BASELINE, scaledCatalog.source)
+        assertEquals(12.0, scaledCatalog.amount, 0.01)
+        assertTrue(scaledCatalog.explanation.startsWith("30% of SG 2026"))
+
+        // 2. Disabling catalog baseline derives from resale even when a baseline exists (10.0 * 1.5 = 15.0)
+        val resaleOnly =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                currentValue = 10.0,
+                marketState = "used",
+                baselines = baselines,
+                replacementMultiplier = 1.5,
+                replacementFloor = 0.10,
+                useCatalogBaseline = false,
+                catalogReplacementPercent = 30.0,
+            )
+        assertNotNull(resaleOnly)
+        assertEquals(ReplacementValueSource.DERIVED_FROM_RESALE, resaleOnly.source)
+        assertEquals(15.0, resaleOnly.amount, 0.01)
     }
 }

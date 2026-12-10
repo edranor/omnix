@@ -32,9 +32,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.PublisherModel
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryDefaultCatalog
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 import org.edranor.omnix.feature.valuation.data.MetalSpotRateService
 import org.edranor.omnix.feature.valuation.domain.BaselineImportPreferences
@@ -61,13 +65,20 @@ data class ValuationWorkbenchUiState(
     val metalSpotRates: List<MetalSpotRateModel> = emptyList(),
     val valuationHistory: List<InventoryValuationHistoryModel> = emptyList(),
     val categories: List<CategoryModel> = emptyList(),
+    val publishers: List<PublisherModel> = emptyList(),
+    val countryDefaultCatalogs: List<CountryDefaultCatalog> = emptyList(),
     val currencies: List<CurrencyModel> = emptyList(),
     val baseCurrency: String = "USD",
+    val currentYear: Int = ValuationWorkbenchViewModel.DEFAULT_FALLBACK_YEAR,
     val spotMetalRatesUrl: String = SettingsRepository.DEFAULT_SPOT_METAL_RATES_URL,
     val replacementValueMultiplier: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
     val replacementValueFloor: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+    val replacementUseCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+    val replacementCatalogPercent: Double = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
     val appDefaultReplacementMultiplier: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
     val appDefaultReplacementFloor: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+    val appDefaultReplacementUseCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+    val appDefaultReplacementCatalogPercent: Double = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
     val defaultCatalogEditionYear: Int? = null,
     val hasDatabaseReplacementOverride: Boolean = false,
     val categoryReplacementOverrides: Map<String, ReplacementDefaults> = emptyMap(),
@@ -88,6 +99,8 @@ data class ValuationWorkbenchUiState(
         return ReplacementDefaults(
             multiplier = replacementValueMultiplier,
             floor = replacementValueFloor,
+            useCatalogBaseline = replacementUseCatalogBaseline,
+            catalogPercent = replacementCatalogPercent,
         )
     }
 }
@@ -104,6 +117,8 @@ class ValuationWorkbenchViewModel(
     private val settingsRepository: SettingsRepository? = null,
     private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
     private val categoriesRepository: CategoriesRepository? = null,
+    private val publishersRepository: PublishersRepository? = null,
+    private val countriesRepository: CountriesRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ValuationWorkbenchUiState())
     val state: StateFlow<ValuationWorkbenchUiState> = _state.asStateFlow()
@@ -137,6 +152,32 @@ class ValuationWorkbenchViewModel(
                 }
             }
         }
+        if (publishersRepository != null) {
+            viewModelScope.launch {
+                publishersRepository.getAllPublishers().collect { allPublishers ->
+                    val pricingPublishers =
+                        allPublishers
+                            .filter { it.isPricingCatalog }
+                            .ifEmpty { allPublishers }
+                            .sortedBy { it.name.lowercase() }
+                    _state.update { it.copy(publishers = pricingPublishers) }
+                }
+            }
+        }
+        if (countriesRepository != null) {
+            viewModelScope.launch {
+                countriesRepository.getAllCountries().collect {
+                    val defaults = withContext(Dispatchers.IO) { countriesRepository.getAllCountryDefaultCatalogs() }
+                    _state.update { it.copy(countryDefaultCatalogs = defaults) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            val resolvedYear = valuationRepository.getCurrentUtcDate().take(4).toIntOrNull()
+            if (resolvedYear != null) {
+                _state.update { it.copy(currentYear = resolvedYear) }
+            }
+        }
         if (settingsRepository != null) {
             val savedEditionYear =
                 settingsRepository
@@ -163,20 +204,38 @@ class ValuationWorkbenchViewModel(
         val appFloorFlow =
             settingsRepository?.replacementValueFloor
                 ?: flowOf(SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR)
+        val appUseCatFlow =
+            settingsRepository?.replacementUseCatalogBaseline
+                ?: flowOf(SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE)
+        val appCatPctFlow =
+            settingsRepository?.replacementCatalogPercent
+                ?: flowOf(SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT)
         viewModelScope.launch {
-            combine(dbSettingsFlow, appMultFlow, appFloorFlow) { dbSettings, appMult, appFloor ->
+            combine(
+                dbSettingsFlow,
+                appMultFlow,
+                appFloorFlow,
+                appUseCatFlow,
+                appCatPctFlow,
+            ) { dbSettings, appMult, appFloor, appUseCat, appCatPct ->
                 ReplacementValuationSettings.resolveAll(
                     allDatabaseSettings = dbSettings,
                     appDefaultMultiplier = appMult,
                     appDefaultFloor = appFloor,
+                    appDefaultUseCatalogBaseline = appUseCat,
+                    appDefaultCatalogPercent = appCatPct,
                 )
             }.collect { snap ->
                 _state.update {
                     it.copy(
                         replacementValueMultiplier = snap.databaseDefault.multiplier,
                         replacementValueFloor = snap.databaseDefault.floor,
+                        replacementUseCatalogBaseline = snap.databaseDefault.useCatalogBaseline,
+                        replacementCatalogPercent = snap.databaseDefault.catalogPercent,
                         appDefaultReplacementMultiplier = snap.appDefault.multiplier,
                         appDefaultReplacementFloor = snap.appDefault.floor,
+                        appDefaultReplacementUseCatalogBaseline = snap.appDefault.useCatalogBaseline,
+                        appDefaultReplacementCatalogPercent = snap.appDefault.catalogPercent,
                         hasDatabaseReplacementOverride = snap.hasDatabaseOverride,
                         categoryReplacementOverrides = snap.categoryOverrides,
                         rawCategoryReplacementOverrides = snap.rawCategoryOverrides,
@@ -334,24 +393,37 @@ class ValuationWorkbenchViewModel(
     fun updateReplacementValueDefaults(
         multiplier: Double,
         floor: Double,
+        useCatalogBaseline: Boolean = _state.value.replacementUseCatalogBaseline,
+        catalogPercent: Double = _state.value.replacementCatalogPercent,
     ) {
         val safeMult = multiplier.coerceAtLeast(0.0)
         val safeFloor = floor.coerceAtLeast(0.0)
+        val safeCatPct = catalogPercent.coerceAtLeast(0.0)
         val dbRepo = databaseSettingsRepository
         if (dbRepo != null) {
             viewModelScope.launch {
                 withContext(Dispatchers.IO) {
-                    ReplacementValuationSettings.saveDatabaseOverrides(dbRepo, safeMult, safeFloor)
+                    ReplacementValuationSettings.saveDatabaseOverrides(
+                        dbRepo,
+                        safeMult,
+                        safeFloor,
+                        useCatalogBaseline,
+                        safeCatPct,
+                    )
                 }
             }
         } else {
             settingsRepository?.updateReplacementValueMultiplier(safeMult)
             settingsRepository?.updateReplacementValueFloor(safeFloor)
+            settingsRepository?.updateReplacementUseCatalogBaseline(useCatalogBaseline)
+            settingsRepository?.updateReplacementCatalogPercent(safeCatPct)
         }
         _state.update {
             it.copy(
                 replacementValueMultiplier = safeMult,
                 replacementValueFloor = safeFloor,
+                replacementUseCatalogBaseline = useCatalogBaseline,
+                replacementCatalogPercent = safeCatPct,
                 hasDatabaseReplacementOverride = dbRepo != null,
             )
         }
@@ -361,19 +433,30 @@ class ValuationWorkbenchViewModel(
     fun updateAppDefaultReplacementValues(
         multiplier: Double,
         floor: Double,
+        useCatalogBaseline: Boolean = _state.value.appDefaultReplacementUseCatalogBaseline,
+        catalogPercent: Double = _state.value.appDefaultReplacementCatalogPercent,
     ) {
         val safeMult = multiplier.coerceAtLeast(0.0)
         val safeFloor = floor.coerceAtLeast(0.0)
+        val safeCatPct = catalogPercent.coerceAtLeast(0.0)
         settingsRepository?.updateReplacementValueMultiplier(safeMult)
         settingsRepository?.updateReplacementValueFloor(safeFloor)
+        settingsRepository?.updateReplacementUseCatalogBaseline(useCatalogBaseline)
+        settingsRepository?.updateReplacementCatalogPercent(safeCatPct)
         _state.update { current ->
             current.copy(
                 appDefaultReplacementMultiplier = safeMult,
                 appDefaultReplacementFloor = safeFloor,
+                appDefaultReplacementUseCatalogBaseline = useCatalogBaseline,
+                appDefaultReplacementCatalogPercent = safeCatPct,
                 replacementValueMultiplier =
                     if (current.hasDatabaseReplacementOverride) current.replacementValueMultiplier else safeMult,
                 replacementValueFloor =
                     if (current.hasDatabaseReplacementOverride) current.replacementValueFloor else safeFloor,
+                replacementUseCatalogBaseline =
+                    if (current.hasDatabaseReplacementOverride) current.replacementUseCatalogBaseline else useCatalogBaseline,
+                replacementCatalogPercent =
+                    if (current.hasDatabaseReplacementOverride) current.replacementCatalogPercent else safeCatPct,
             )
         }
     }
@@ -393,15 +476,23 @@ class ValuationWorkbenchViewModel(
         settingsRepository?.upsertSetting(BaselineImportPreferences.KEY_DEFAULT_EDITION_YEAR, "")
         val builtInMult = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER
         val builtInFloor = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR
+        val builtInUseCat = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE
+        val builtInCatPct = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT
         _state.update { current ->
             current.copy(
                 appDefaultReplacementMultiplier = builtInMult,
                 appDefaultReplacementFloor = builtInFloor,
+                appDefaultReplacementUseCatalogBaseline = builtInUseCat,
+                appDefaultReplacementCatalogPercent = builtInCatPct,
                 defaultCatalogEditionYear = null,
                 replacementValueMultiplier =
                     if (current.hasDatabaseReplacementOverride) current.replacementValueMultiplier else builtInMult,
                 replacementValueFloor =
                     if (current.hasDatabaseReplacementOverride) current.replacementValueFloor else builtInFloor,
+                replacementUseCatalogBaseline =
+                    if (current.hasDatabaseReplacementOverride) current.replacementUseCatalogBaseline else builtInUseCat,
+                replacementCatalogPercent =
+                    if (current.hasDatabaseReplacementOverride) current.replacementCatalogPercent else builtInCatPct,
             )
         }
     }
@@ -419,6 +510,8 @@ class ValuationWorkbenchViewModel(
                 current.copy(
                     replacementValueMultiplier = current.appDefaultReplacementMultiplier,
                     replacementValueFloor = current.appDefaultReplacementFloor,
+                    replacementUseCatalogBaseline = current.appDefaultReplacementUseCatalogBaseline,
+                    replacementCatalogPercent = current.appDefaultReplacementCatalogPercent,
                     hasDatabaseReplacementOverride = false,
                 )
             }
@@ -428,8 +521,12 @@ class ValuationWorkbenchViewModel(
                 it.copy(
                     replacementValueMultiplier = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
                     replacementValueFloor = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+                    replacementUseCatalogBaseline = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+                    replacementCatalogPercent = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
                     appDefaultReplacementMultiplier = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
                     appDefaultReplacementFloor = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+                    appDefaultReplacementUseCatalogBaseline = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+                    appDefaultReplacementCatalogPercent = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
                     hasDatabaseReplacementOverride = false,
                 )
             }
@@ -438,25 +535,42 @@ class ValuationWorkbenchViewModel(
 
     /**
      * Saves category-specific replacement/insurance overrides inside the active SQLite database.
-     * Passing `null` for either field clears that key so it inherits the database/app default.
+     * Passing `null` for any field clears that key so it inherits the database/app default.
      */
     fun updateCategoryReplacementDefaults(
         categoryId: String,
         multiplier: Double?,
         floor: Double?,
+        useCatalogBaseline: Boolean? = null,
+        catalogPercent: Double? = null,
     ) {
         val cleanId = categoryId.trim()
         val dbRepo = databaseSettingsRepository ?: return
         if (cleanId.isEmpty()) return
         val safeMult = multiplier?.coerceAtLeast(0.0)
         val safeFloor = floor?.coerceAtLeast(0.0)
+        val safeCatPct = catalogPercent?.coerceAtLeast(0.0)
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                ReplacementValuationSettings.saveCategoryOverrides(dbRepo, cleanId, safeMult, safeFloor)
+                ReplacementValuationSettings.saveCategoryOverrides(
+                    dbRepo,
+                    cleanId,
+                    safeMult,
+                    safeFloor,
+                    useCatalogBaseline,
+                    safeCatPct,
+                )
             }
         }
+        val partial =
+            PartialReplacementOverrides(
+                multiplier = safeMult,
+                floor = safeFloor,
+                useCatalogBaseline = useCatalogBaseline,
+                catalogPercent = safeCatPct,
+            )
         _state.update { current ->
-            if (safeMult == null && safeFloor == null) {
+            if (partial.isEmpty) {
                 current.copy(
                     categoryReplacementOverrides = current.categoryReplacementOverrides - cleanId,
                     rawCategoryReplacementOverrides = current.rawCategoryReplacementOverrides - cleanId,
@@ -466,12 +580,12 @@ class ValuationWorkbenchViewModel(
                     ReplacementDefaults(
                         multiplier = safeMult ?: current.replacementValueMultiplier,
                         floor = safeFloor ?: current.replacementValueFloor,
+                        useCatalogBaseline = useCatalogBaseline ?: current.replacementUseCatalogBaseline,
+                        catalogPercent = safeCatPct ?: current.replacementCatalogPercent,
                     )
                 current.copy(
                     categoryReplacementOverrides = current.categoryReplacementOverrides + (cleanId to resolved),
-                    rawCategoryReplacementOverrides =
-                        current.rawCategoryReplacementOverrides +
-                            (cleanId to PartialReplacementOverrides(safeMult, safeFloor)),
+                    rawCategoryReplacementOverrides = current.rawCategoryReplacementOverrides + (cleanId to partial),
                 )
             }
         }
@@ -479,7 +593,13 @@ class ValuationWorkbenchViewModel(
 
     /** Removes category-specific replacement overrides so [categoryId] inherits the DB/app defaults. */
     fun resetCategoryReplacementDefaults(categoryId: String) {
-        updateCategoryReplacementDefaults(categoryId, multiplier = null, floor = null)
+        updateCategoryReplacementDefaults(
+            categoryId = categoryId,
+            multiplier = null,
+            floor = null,
+            useCatalogBaseline = null,
+            catalogPercent = null,
+        )
     }
 
     /** Resets the precious-metal spot rates API URL template to its default value. */
@@ -543,5 +663,9 @@ class ValuationWorkbenchViewModel(
     /** Dismisses the last spot rate fetch status message. */
     fun clearSpotRateFetchMessage() {
         _state.update { it.copy(spotRateFetchMessage = null, spotRateFetchIsError = false) }
+    }
+
+    companion object {
+        internal const val DEFAULT_FALLBACK_YEAR = 2026
     }
 }

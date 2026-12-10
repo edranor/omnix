@@ -89,6 +89,44 @@ internal object ValuationPreferencesStore {
     }
 
     /**
+     * Resolves the effective default catalog publisher ID for a reference item:
+     * 1. Country + Category override (`country_default_publisher.publisher_id`)
+     * 2. Category default (`category_schema.default_catalog_id`)
+     * 3. First available publisher in [publishers]
+     */
+    fun resolveDefaultPublisherId(
+        categoryId: String?,
+        countryId: String?,
+        publishers: List<PublisherModel>,
+        categories: List<CategoryModel>,
+        countryDefaultCatalogs: List<CountryDefaultCatalog>,
+    ): String? {
+        val validPublisherIds = publishers.mapTo(mutableSetOf()) { it.id }
+        if (validPublisherIds.isEmpty()) return null
+        val countryDefaultPublisherId =
+            if (countryId != null && categoryId != null) {
+                countryDefaultCatalogs
+                    .firstOrNull { it.countryId == countryId && it.categoryId == categoryId }
+                    ?.publisherId
+                    ?.takeIf { it in validPublisherIds }
+            } else {
+                null
+            }
+        val categoryDefaultPublisherId =
+            if (categoryId != null) {
+                categories
+                    .firstOrNull { it.id == categoryId }
+                    ?.defaultCatalogId
+                    ?.takeIf { it in validPublisherIds }
+            } else {
+                null
+            }
+        return countryDefaultPublisherId
+            ?: categoryDefaultPublisherId
+            ?: publishers.firstOrNull()?.id
+    }
+
+    /**
      * Resolves the effective default catalog edition year down the 5-level cascade:
      * 1. Country + Category override (`country_default_publisher.default_edition_year`)
      * 2. Category default (`category_schema.default_edition_year`, when matching [publisherId])

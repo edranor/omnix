@@ -21,26 +21,52 @@ import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
 
 /**
- * Effective multiplier and minimum retail floor used when deriving replacement/insurance value
- * from an item's estimated resale value: `max(resale * multiplier, floor)`.
+ * Effective settings used when deriving replacement/insurance value:
+ * - When [useCatalogBaseline] is `true` and a state catalog baseline exists: `baseline * (catalogPercent / 100.0)`
+ * - Otherwise (or when no catalog baseline exists): `max(resale * multiplier, floor)`
  */
 data class ReplacementDefaults(
     val multiplier: Double,
     val floor: Double,
+    val useCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+    val catalogPercent: Double = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
 ) {
     /** Derives replacement/insurance value from [resaleValue]: `max(resaleValue * multiplier, floor)`. */
     fun deriveFromResale(resaleValue: Double): Double = maxOf(resaleValue * multiplier, floor)
+
+    /** Formats a compact summary of the active replacement policy (e.g. `30% cat / 1.5× / 0.10 GBP`). */
+    fun formatSummary(
+        currency: String,
+        formattedFloor: String,
+    ): String {
+        val catPart =
+            if (useCatalogBaseline) {
+                val pctStr =
+                    if (catalogPercent % 1.0 == 0.0) {
+                        "${catalogPercent.toLong()}%"
+                    } else {
+                        "$catalogPercent%"
+                    }
+                "$pctStr catalog"
+            } else {
+                "Resale only"
+            }
+        return "$catPart • $multiplier× / $formattedFloor $currency"
+    }
 }
 
 /**
- * Raw per-category override values stored in `system_settings`. Either field may be `null` to
- * inherit that component from the database/app default while overriding only the other.
+ * Raw per-category override values stored in `system_settings`. Any field may be `null` to
+ * inherit that component from the database/app default while overriding only the others.
  */
 data class PartialReplacementOverrides(
     val multiplier: Double? = null,
     val floor: Double? = null,
+    val useCatalogBaseline: Boolean? = null,
+    val catalogPercent: Double? = null,
 ) {
-    val isEmpty: Boolean get() = multiplier == null && floor == null
+    val isEmpty: Boolean
+        get() = multiplier == null && floor == null && useCatalogBaseline == null && catalogPercent == null
 }
 
 /**
@@ -78,8 +104,12 @@ data class ResolvedReplacementSettings(
 object ReplacementValuationSettings {
     const val KEY_MULTIPLIER = "valuation_replacement_multiplier"
     const val KEY_FLOOR = "valuation_replacement_floor"
+    const val KEY_USE_CATALOG_BASELINE = "valuation_replacement_use_catalog_baseline"
+    const val KEY_CATALOG_PERCENT = "valuation_replacement_catalog_percent"
     private const val CATEGORY_MULTIPLIER_PREFIX = "$KEY_MULTIPLIER.category."
     private const val CATEGORY_FLOOR_PREFIX = "$KEY_FLOOR.category."
+    private const val CATEGORY_USE_CATALOG_PREFIX = "$KEY_USE_CATALOG_BASELINE.category."
+    private const val CATEGORY_CATALOG_PERCENT_PREFIX = "$KEY_CATALOG_PERCENT.category."
 
     /** Returns the `system_settings` key for a category-specific multiplier override. */
     fun categoryMultiplierKey(categoryId: String): String = "$CATEGORY_MULTIPLIER_PREFIX${categoryId.trim()}"
@@ -87,8 +117,22 @@ object ReplacementValuationSettings {
     /** Returns the `system_settings` key for a category-specific floor override. */
     fun categoryFloorKey(categoryId: String): String = "$CATEGORY_FLOOR_PREFIX${categoryId.trim()}"
 
+    /** Returns the `system_settings` key for a category-specific use-catalog-baseline override. */
+    fun categoryUseCatalogBaselineKey(categoryId: String): String = "$CATEGORY_USE_CATALOG_PREFIX${categoryId.trim()}"
+
+    /** Returns the `system_settings` key for a category-specific catalog replacement % override. */
+    fun categoryCatalogPercentKey(categoryId: String): String = "$CATEGORY_CATALOG_PERCENT_PREFIX${categoryId.trim()}"
+
     /** Parses a non-negative double setting value, returning `null` if missing or invalid. */
     fun parseNonNegativeDouble(raw: String?): Double? = raw?.trim()?.toDoubleOrNull()?.takeIf { it >= 0.0 }
+
+    /** Parses a boolean setting value (`true`/`false`), returning `null` if missing or invalid. */
+    fun parseBoolean(raw: String?): Boolean? =
+        when (raw?.trim()?.lowercase()) {
+            "true" -> true
+            "false" -> false
+            else -> null
+        }
 
     /**
      * Resolves the full replacement settings snapshot (DB default, app default, and all per-category
@@ -98,14 +142,26 @@ object ReplacementValuationSettings {
         allDatabaseSettings: Map<String, String>,
         appDefaultMultiplier: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
         appDefaultFloor: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+        appDefaultUseCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+        appDefaultCatalogPercent: Double = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
     ): ResolvedReplacementSettings {
         val dbMult = parseNonNegativeDouble(allDatabaseSettings[KEY_MULTIPLIER])
         val dbFloor = parseNonNegativeDouble(allDatabaseSettings[KEY_FLOOR])
-        val appDefault = ReplacementDefaults(appDefaultMultiplier, appDefaultFloor)
+        val dbUseCatalog = parseBoolean(allDatabaseSettings[KEY_USE_CATALOG_BASELINE])
+        val dbCatalogPercent = parseNonNegativeDouble(allDatabaseSettings[KEY_CATALOG_PERCENT])
+        val appDefault =
+            ReplacementDefaults(
+                multiplier = appDefaultMultiplier,
+                floor = appDefaultFloor,
+                useCatalogBaseline = appDefaultUseCatalogBaseline,
+                catalogPercent = appDefaultCatalogPercent,
+            )
         val dbDefault =
             ReplacementDefaults(
                 multiplier = dbMult ?: appDefaultMultiplier,
                 floor = dbFloor ?: appDefaultFloor,
+                useCatalogBaseline = dbUseCatalog ?: appDefaultUseCatalogBaseline,
+                catalogPercent = dbCatalogPercent ?: appDefaultCatalogPercent,
             )
         val rawCategoryOverrides = extractRawCategoryOverrides(allDatabaseSettings)
         val categoryOverrides =
@@ -113,12 +169,15 @@ object ReplacementValuationSettings {
                 ReplacementDefaults(
                     multiplier = raw.multiplier ?: dbDefault.multiplier,
                     floor = raw.floor ?: dbDefault.floor,
+                    useCatalogBaseline = raw.useCatalogBaseline ?: dbDefault.useCatalogBaseline,
+                    catalogPercent = raw.catalogPercent ?: dbDefault.catalogPercent,
                 )
             }
         return ResolvedReplacementSettings(
             databaseDefault = dbDefault,
             appDefault = appDefault,
-            hasDatabaseOverride = dbMult != null || dbFloor != null,
+            hasDatabaseOverride =
+                dbMult != null || dbFloor != null || dbUseCatalog != null || dbCatalogPercent != null,
             categoryOverrides = categoryOverrides,
             rawCategoryOverrides = rawCategoryOverrides,
         )
@@ -139,6 +198,12 @@ object ReplacementValuationSettings {
             appDefaultFloor =
                 settingsRepository?.replacementValueFloor?.value
                     ?: SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+            appDefaultUseCatalogBaseline =
+                settingsRepository?.replacementUseCatalogBaseline?.value
+                    ?: SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+            appDefaultCatalogPercent =
+                settingsRepository?.replacementCatalogPercent?.value
+                    ?: SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
         )
 
     /**
@@ -188,6 +253,8 @@ object ReplacementValuationSettings {
     fun extractRawCategoryOverrides(allDatabaseSettings: Map<String, String>): Map<String, PartialReplacementOverrides> {
         val multByCat = mutableMapOf<String, Double>()
         val floorByCat = mutableMapOf<String, Double>()
+        val useCatalogByCat = mutableMapOf<String, Boolean>()
+        val catalogPctByCat = mutableMapOf<String, Double>()
         for ((key, rawValue) in allDatabaseSettings) {
             when {
                 key.startsWith(CATEGORY_MULTIPLIER_PREFIX) -> {
@@ -200,20 +267,32 @@ object ReplacementValuationSettings {
                     val parsed = parseNonNegativeDouble(rawValue)
                     if (catId.isNotEmpty() && parsed != null) floorByCat[catId] = parsed
                 }
+                key.startsWith(CATEGORY_USE_CATALOG_PREFIX) -> {
+                    val catId = key.removePrefix(CATEGORY_USE_CATALOG_PREFIX).trim()
+                    val parsed = parseBoolean(rawValue)
+                    if (catId.isNotEmpty() && parsed != null) useCatalogByCat[catId] = parsed
+                }
+                key.startsWith(CATEGORY_CATALOG_PERCENT_PREFIX) -> {
+                    val catId = key.removePrefix(CATEGORY_CATALOG_PERCENT_PREFIX).trim()
+                    val parsed = parseNonNegativeDouble(rawValue)
+                    if (catId.isNotEmpty() && parsed != null) catalogPctByCat[catId] = parsed
+                }
             }
         }
-        val allCatIds = multByCat.keys + floorByCat.keys
+        val allCatIds = multByCat.keys + floorByCat.keys + useCatalogByCat.keys + catalogPctByCat.keys
         return allCatIds.associateWith { catId ->
             PartialReplacementOverrides(
                 multiplier = multByCat[catId],
                 floor = floorByCat[catId],
+                useCatalogBaseline = useCatalogByCat[catId],
+                catalogPercent = catalogPctByCat[catId],
             )
         }
     }
 
     /**
      * Extracts all valid per-category overrides from a full `system_settings` key-value map,
-     * filling any missing half of a pair with [fallbackDefaults].
+     * filling any missing component with [fallbackDefaults].
      */
     fun extractCategoryOverrides(
         allDatabaseSettings: Map<String, String>,
@@ -223,6 +302,8 @@ object ReplacementValuationSettings {
             ReplacementDefaults(
                 multiplier = raw.multiplier ?: fallbackDefaults.multiplier,
                 floor = raw.floor ?: fallbackDefaults.floor,
+                useCatalogBaseline = raw.useCatalogBaseline ?: fallbackDefaults.useCatalogBaseline,
+                catalogPercent = raw.catalogPercent ?: fallbackDefaults.catalogPercent,
             )
         }
 
@@ -231,26 +312,35 @@ object ReplacementValuationSettings {
         databaseSettingsRepository: DatabaseSettingsRepository,
         multiplier: Double,
         floor: Double,
+        useCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+        catalogPercent: Double = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
     ) {
         databaseSettingsRepository.upsertSetting(KEY_MULTIPLIER, multiplier.coerceAtLeast(0.0).toString())
         databaseSettingsRepository.upsertSetting(KEY_FLOOR, floor.coerceAtLeast(0.0).toString())
+        databaseSettingsRepository.upsertSetting(KEY_USE_CATALOG_BASELINE, useCatalogBaseline.toString())
+        databaseSettingsRepository.upsertSetting(KEY_CATALOG_PERCENT, catalogPercent.coerceAtLeast(0.0).toString())
     }
 
     /** Removes database-wide replacement overrides so the database inherits the app-wide defaults. */
     fun clearDatabaseOverrides(databaseSettingsRepository: DatabaseSettingsRepository) {
         databaseSettingsRepository.deleteSetting(KEY_MULTIPLIER)
         databaseSettingsRepository.deleteSetting(KEY_FLOOR)
+        databaseSettingsRepository.deleteSetting(KEY_USE_CATALOG_BASELINE)
+        databaseSettingsRepository.deleteSetting(KEY_CATALOG_PERCENT)
     }
 
     /**
      * Saves category-specific replacement overrides inside the active SQLite database. Passing
-     * `null` for either [multiplier] or [floor] deletes that key so it inherits the DB/app default.
+     * `null` for any component deletes that key so it inherits the DB/app default.
      */
+    @Suppress("LongParameterList")
     fun saveCategoryOverrides(
         databaseSettingsRepository: DatabaseSettingsRepository,
         categoryId: String,
         multiplier: Double?,
         floor: Double?,
+        useCatalogBaseline: Boolean? = null,
+        catalogPercent: Double? = null,
     ) {
         val cleanId = categoryId.trim()
         if (cleanId.isEmpty()) return
@@ -264,6 +354,16 @@ object ReplacementValuationSettings {
         } else {
             databaseSettingsRepository.deleteSetting(categoryFloorKey(cleanId))
         }
+        if (useCatalogBaseline != null) {
+            databaseSettingsRepository.upsertSetting(categoryUseCatalogBaselineKey(cleanId), useCatalogBaseline.toString())
+        } else {
+            databaseSettingsRepository.deleteSetting(categoryUseCatalogBaselineKey(cleanId))
+        }
+        if (catalogPercent != null) {
+            databaseSettingsRepository.upsertSetting(categoryCatalogPercentKey(cleanId), catalogPercent.coerceAtLeast(0.0).toString())
+        } else {
+            databaseSettingsRepository.deleteSetting(categoryCatalogPercentKey(cleanId))
+        }
     }
 
     /** Removes category-specific replacement overrides so [categoryId] inherits the database/app defaults. */
@@ -275,12 +375,16 @@ object ReplacementValuationSettings {
         if (cleanId.isEmpty()) return
         databaseSettingsRepository.deleteSetting(categoryMultiplierKey(cleanId))
         databaseSettingsRepository.deleteSetting(categoryFloorKey(cleanId))
+        databaseSettingsRepository.deleteSetting(categoryUseCatalogBaselineKey(cleanId))
+        databaseSettingsRepository.deleteSetting(categoryCatalogPercentKey(cleanId))
     }
 
-    /** Returns `true` if the active database stores a custom database-wide multiplier or floor override. */
+    /** Returns `true` if the active database stores a custom database-wide replacement override. */
     fun hasDatabaseOverrides(databaseSettingsRepository: DatabaseSettingsRepository?): Boolean {
         if (databaseSettingsRepository == null) return false
         return parseNonNegativeDouble(databaseSettingsRepository.getSetting(KEY_MULTIPLIER)) != null ||
-            parseNonNegativeDouble(databaseSettingsRepository.getSetting(KEY_FLOOR)) != null
+            parseNonNegativeDouble(databaseSettingsRepository.getSetting(KEY_FLOOR)) != null ||
+            parseBoolean(databaseSettingsRepository.getSetting(KEY_USE_CATALOG_BASELINE)) != null ||
+            parseNonNegativeDouble(databaseSettingsRepository.getSetting(KEY_CATALOG_PERCENT)) != null
     }
 }

@@ -39,11 +39,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.utils.formatTwoDecimals
+import org.edranor.omnix.core.utils.getCurrencySymbol
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
-import kotlin.math.roundToInt
+import kotlin.math.abs
 
 /**
  * Renders financial acquisition details including currency selector, purchase price,
@@ -76,6 +78,11 @@ fun InventoryFinancialsSection(
     modifier: Modifier = Modifier,
 ) {
     var currencyExpanded by remember { mutableStateOf(false) }
+    val currencySymbol = remember(currency) { getCurrencySymbol(currency) }
+    val originalCurrencyLabel =
+        remember(originalCurrencyStr) {
+            if (originalCurrencyStr.isNotBlank()) getCurrencySymbol(originalCurrencyStr) else "Foreign"
+        }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -111,7 +118,7 @@ fun InventoryFinancialsSection(
             }
 
             DesktopFormField(
-                label = if (selectedStatus == InventoryStatus.WANTED) "Max Price" else "Purchase Price",
+                label = if (selectedStatus == InventoryStatus.WANTED) "Max Price ($currencySymbol)" else "Purchase Price ($currencySymbol)",
                 value = purchasePriceStr,
                 onValueChange = onPurchasePriceChange,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -119,7 +126,7 @@ fun InventoryFinancialsSection(
             )
 
             DesktopFormField(
-                label = "Additional Costs",
+                label = "Additional Costs ($currencySymbol)",
                 value = costAdditionalStr,
                 onValueChange = onCostAdditionalChange,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -147,7 +154,7 @@ fun InventoryFinancialsSection(
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
-                        "$currency ${((totalCost * 100).roundToInt() / 100.0)}",
+                        "$currency ${formatTwoDecimals(totalCost)}",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -161,7 +168,7 @@ fun InventoryFinancialsSection(
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
             DesktopFormField(
-                label = "Original Price (Foreign)",
+                label = "Original Price ($originalCurrencyLabel)",
                 value = originalPurchasePriceStr,
                 onValueChange = onOriginalPurchasePriceChange,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -214,7 +221,7 @@ fun InventoryFinancialsSection(
             verticalAlignment = Alignment.Top,
         ) {
             DesktopFormField(
-                label = "Resale / Market Value",
+                label = "Resale / Market Value ($currencySymbol)",
                 value = currentValueStr,
                 onValueChange = onCurrentValueChange,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -222,7 +229,7 @@ fun InventoryFinancialsSection(
             )
 
             DesktopFormField(
-                label = "Replacement / Insurance Override",
+                label = "Replacement / Insurance Override ($currencySymbol)",
                 value = replacementValueStr,
                 onValueChange = onReplacementValueChange,
                 placeholder = derivedReplacementHint,
@@ -251,7 +258,7 @@ fun InventoryFinancialsSection(
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
-                        "${if (isGain) "+" else ""}${((unrealized * 100).roundToInt() / 100.0)}",
+                        "${if (isGain) "+" else "-"}$currencySymbol${formatTwoDecimals(abs(unrealized))}",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
                         color = if (isGain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,

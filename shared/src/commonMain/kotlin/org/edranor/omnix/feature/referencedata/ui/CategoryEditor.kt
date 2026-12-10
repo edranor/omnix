@@ -749,7 +749,20 @@ private fun CategoryDetailView(
         mutableStateOf(existingCatOverride?.multiplier?.toString().orEmpty())
     }
     var replacementFloorText by remember(category?.id, isAdding, existingCatOverride?.floor) {
-        mutableStateOf(existingCatOverride?.floor?.toString().orEmpty())
+        mutableStateOf(existingCatOverride?.floor?.let { org.edranor.omnix.core.utils.formatTwoDecimals(it) }.orEmpty())
+    }
+    var replacementUseCatalogOverride by remember(category?.id, isAdding, existingCatOverride?.useCatalogBaseline) {
+        mutableStateOf(existingCatOverride?.useCatalogBaseline)
+    }
+    var replacementCatalogPctText by remember(category?.id, isAdding, existingCatOverride?.catalogPercent) {
+        val pct = existingCatOverride?.catalogPercent
+        mutableStateOf(
+            when {
+                pct == null -> ""
+                pct % 1.0 == 0.0 -> pct.toLong().toString()
+                else -> pct.toString()
+            },
+        )
     }
     val parsedReplacementMult =
         org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseNonNegativeDouble(
@@ -759,19 +772,36 @@ private fun CategoryDetailView(
         org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseNonNegativeDouble(
             replacementFloorText,
         )
+    val parsedReplacementCatalogPct =
+        org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseNonNegativeDouble(
+            replacementCatalogPctText,
+        )
     val isReplacementMultError = replacementMultText.isNotBlank() && parsedReplacementMult == null
     val isReplacementFloorError = replacementFloorText.isNotBlank() && parsedReplacementFloor == null
+    val isReplacementCatalogPctError = replacementCatalogPctText.isNotBlank() && parsedReplacementCatalogPct == null
 
     val trimmedCatYear = defaultEditionYearText.trim()
     val parsedCatYear = trimmedCatYear.toIntOrNull()?.takeIf { it in 1900..2100 }
     val isCatYearError = defaultCatalogId != null && trimmedCatYear.isNotEmpty() && parsedCatYear == null
 
     val isSaveEnabled =
-        code.isNotBlank() && name.isNotBlank() && !isReplacementMultError && !isReplacementFloorError && !isCatYearError
+        code.isNotBlank() &&
+            name.isNotBlank() &&
+            !isReplacementMultError &&
+            !isReplacementFloorError &&
+            !isReplacementCatalogPctError &&
+            !isCatYearError
 
     val saveAction = {
         if (!isAdding && category != null && valuationViewModel != null) {
-            if (parsedReplacementMult == null && parsedReplacementFloor == null) {
+            val pendingOverride =
+                org.edranor.omnix.feature.valuation.domain.PartialReplacementOverrides(
+                    multiplier = parsedReplacementMult,
+                    floor = parsedReplacementFloor,
+                    useCatalogBaseline = replacementUseCatalogOverride,
+                    catalogPercent = parsedReplacementCatalogPct,
+                )
+            if (pendingOverride.isEmpty) {
                 if (existingCatOverride != null) {
                     valuationViewModel.resetCategoryReplacementDefaults(category.id)
                 }
@@ -780,6 +810,8 @@ private fun CategoryDetailView(
                     categoryId = category.id,
                     multiplier = parsedReplacementMult,
                     floor = parsedReplacementFloor,
+                    useCatalogBaseline = replacementUseCatalogOverride,
+                    catalogPercent = parsedReplacementCatalogPct,
                 )
             }
         }
@@ -1002,12 +1034,19 @@ private fun CategoryDetailView(
                                 isMultiplierError = isReplacementMultError,
                                 floorText = replacementFloorText,
                                 isFloorError = isReplacementFloorError,
+                                useCatalogBaseline = replacementUseCatalogOverride,
+                                catalogPercentText = replacementCatalogPctText,
+                                isCatalogPercentError = isReplacementCatalogPctError,
                             ),
                         onMultiplierChange = { replacementMultText = it },
                         onFloorChange = { replacementFloorText = it },
+                        onUseCatalogBaselineChange = { replacementUseCatalogOverride = it },
+                        onCatalogPercentChange = { replacementCatalogPctText = it },
                         onClearToInherit = {
                             replacementMultText = ""
                             replacementFloorText = ""
+                            replacementUseCatalogOverride = null
+                            replacementCatalogPctText = ""
                         },
                     )
                 }
@@ -1037,19 +1076,34 @@ private data class CategoryReplacementOverrideUiState(
     val isMultiplierError: Boolean,
     val floorText: String,
     val isFloorError: Boolean,
+    val useCatalogBaseline: Boolean?,
+    val catalogPercentText: String,
+    val isCatalogPercentError: Boolean,
 )
 
 @Composable
+@Suppress("LongParameterList", "LongMethod")
 private fun CategoryReplacementOverrideSection(
     valState: org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchUiState,
     state: CategoryReplacementOverrideUiState,
     onMultiplierChange: (String) -> Unit,
     onFloorChange: (String) -> Unit,
+    onUseCatalogBaselineChange: (Boolean?) -> Unit,
+    onCatalogPercentChange: (String) -> Unit,
     onClearToInherit: () -> Unit,
 ) {
     val currency = valState.baseCurrency.ifBlank { "USD" }
-    val dbMult = valState.replacementValueMultiplier
-    val dbFloor = valState.replacementValueFloor
+    val dbDef = valState.effectiveReplacementDefaults()
+    val dbFloorStr = org.edranor.omnix.core.utils.formatTwoDecimals(dbDef.floor)
+    val dbSummary = dbDef.formatSummary(currency, dbFloorStr)
+    val dbCatPctStr =
+        if (dbDef.catalogPercent % 1.0 == 0.0) "${dbDef.catalogPercent.toLong()}%" else "${dbDef.catalogPercent}%"
+    val effectiveUseCatalog = state.useCatalogBaseline ?: dbDef.useCatalogBaseline
+    val hasAnyFieldSet =
+        state.multiplierText.isNotBlank() ||
+            state.floorText.isNotBlank() ||
+            state.useCatalogBaseline != null ||
+            state.catalogPercentText.isNotBlank()
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1067,22 +1121,64 @@ private fun CategoryReplacementOverrideSection(
             Text(
                 text =
                     if (state.hasOverride) {
-                        "Custom override active for this category. Leave both fields blank to inherit DB default ($dbMult× / $dbFloor $currency)."
+                        "Custom override active for this category. Clear all fields to inherit DB default ($dbSummary)."
                     } else {
-                        "Inheriting database default ($dbMult× / $dbFloor $currency). Enter values below to override for this category only."
+                        "Inheriting database default ($dbSummary). Configure fields below to override for this category only."
                     },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (state.multiplierText.isNotBlank() || state.floorText.isNotBlank()) {
+        if (hasAnyFieldSet) {
             TextButton(onClick = onClearToInherit) {
                 Text("Inherit DB Default")
             }
         }
     }
 
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(12.dp))
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Source:",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        androidx.compose.material3.FilterChip(
+            selected = state.useCatalogBaseline == null,
+            onClick = { onUseCatalogBaselineChange(null) },
+            label = { Text("Inherit (${if (dbDef.useCatalogBaseline) "% Catalog" else "Resale"})") },
+        )
+        androidx.compose.material3.FilterChip(
+            selected = state.useCatalogBaseline == true,
+            onClick = { onUseCatalogBaselineChange(true) },
+            label = { Text("% of Catalog Baseline") },
+        )
+        androidx.compose.material3.FilterChip(
+            selected = state.useCatalogBaseline == false,
+            onClick = { onUseCatalogBaselineChange(false) },
+            label = { Text("Resale × Multiplier Only") },
+        )
+    }
+
+    if (effectiveUseCatalog) {
+        Spacer(modifier = Modifier.height(12.dp))
+        DesktopFormField(
+            label = "Catalog Replacement % (optional)",
+            value = state.catalogPercentText,
+            onValueChange = onCatalogPercentChange,
+            placeholder = "Inherit ($dbCatPctStr)",
+            isError = state.isCatalogPercentError,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(0.5f),
+        )
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1092,7 +1188,7 @@ private fun CategoryReplacementOverrideSection(
             label = "Resale Multiplier (optional)",
             value = state.multiplierText,
             onValueChange = onMultiplierChange,
-            placeholder = "Inherit ($dbMult)",
+            placeholder = "Inherit (${dbDef.multiplier})",
             isError = state.isMultiplierError,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f),
@@ -1101,7 +1197,7 @@ private fun CategoryReplacementOverrideSection(
             label = "Minimum Retail Floor ($currency, optional)",
             value = state.floorText,
             onValueChange = onFloorChange,
-            placeholder = "Inherit ($dbFloor)",
+            placeholder = "Inherit ($dbFloorStr)",
             isError = state.isFloorError,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f),

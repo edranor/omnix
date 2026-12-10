@@ -200,4 +200,73 @@ class ValuationPreferencesStoreTest {
 
             driver.close()
         }
+
+    @Test
+    fun testResolveDefaultPublisherIdCascadePrecedence() {
+        val pubSg = PublisherModel(id = "pub_sg", code = "SG", name = "Stanley Gibbons")
+        val pubScott = PublisherModel(id = "pub_scott", code = "SC", name = "Scott")
+        val pubKm = PublisherModel(id = "pub_km", code = "KM", name = "Krause")
+        val publishers = listOf(pubKm, pubScott, pubSg)
+
+        val catStamps = CategoryModel(id = "cat_stamps", code = "stamps", name = "Stamps", defaultCatalogId = "pub_scott")
+        val catPostcards = CategoryModel(id = "cat_postcards", code = "postcards", name = "Postcards", defaultCatalogId = null)
+        val categories = listOf(catStamps, catPostcards)
+
+        val countryDefaults =
+            listOf(
+                CountryDefaultCatalog(
+                    countryId = "country_gb",
+                    categoryId = "cat_stamps",
+                    publisherId = "pub_sg",
+                    defaultEditionYear = 2026,
+                ),
+            )
+
+        // 1. Country + Category override wins
+        assertEquals(
+            "pub_sg",
+            ValuationPreferencesStore.resolveDefaultPublisherId(
+                categoryId = "cat_stamps",
+                countryId = "country_gb",
+                publishers = publishers,
+                categories = categories,
+                countryDefaultCatalogs = countryDefaults,
+            ),
+        )
+
+        // 2. Category default wins when no country override exists
+        assertEquals(
+            "pub_scott",
+            ValuationPreferencesStore.resolveDefaultPublisherId(
+                categoryId = "cat_stamps",
+                countryId = "country_us",
+                publishers = publishers,
+                categories = categories,
+                countryDefaultCatalogs = countryDefaults,
+            ),
+        )
+
+        // 3. Falls back to first available publisher when neither country nor category has a default
+        assertEquals(
+            "pub_km",
+            ValuationPreferencesStore.resolveDefaultPublisherId(
+                categoryId = "cat_postcards",
+                countryId = "country_us",
+                publishers = publishers,
+                categories = categories,
+                countryDefaultCatalogs = countryDefaults,
+            ),
+        )
+
+        // 4. Returns null when publisher list is empty
+        assertNull(
+            ValuationPreferencesStore.resolveDefaultPublisherId(
+                categoryId = "cat_stamps",
+                countryId = "country_gb",
+                publishers = emptyList(),
+                categories = categories,
+                countryDefaultCatalogs = countryDefaults,
+            ),
+        )
+    }
 }

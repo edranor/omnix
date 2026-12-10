@@ -1830,6 +1830,8 @@ open class GenerateReportUseCase(
                         currentValue = details.currentValue,
                         replacementMultiplier = effectiveDefaults.multiplier,
                         replacementFloor = effectiveDefaults.floor,
+                        useCatalogBaseline = effectiveDefaults.useCatalogBaseline,
+                        catalogReplacementPercent = effectiveDefaults.catalogPercent,
                     )?.amount
             mapOf(
                 "purchasePrice" to details.purchasePrice,

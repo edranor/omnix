@@ -216,6 +216,16 @@ fun ValuationWorkbenchSection(
     MarketDataEntryDialogs(
         referenceItemId = item.id,
         defaultCurrency = baseCurrency,
+        catalogDefaults =
+            BaselineCatalogDefaultsContext(
+                publishers = state.publishers,
+                categories = state.categories,
+                countryDefaultCatalogs = state.countryDefaultCatalogs,
+                categoryId = item.categoryId?.value,
+                countryId = item.countryId?.value,
+                settingsDefaultEditionYear = state.defaultCatalogEditionYear,
+                currentYear = state.currentYear,
+            ),
         showAddCompDialog = showAddCompDialog,
         showAddBaselineDialog = showAddBaselineDialog,
         onDismissCompDialog = { showAddCompDialog = false },
@@ -534,9 +544,4 @@ private fun ComparableSaleCard(
     }
 }
 
-internal fun formatTwoDecimals(value: Double): String {
-    val cents = (value * 100.0).roundToInt()
-    val sign = if (cents < 0) "-" else ""
-    val abs = kotlin.math.abs(cents)
-    return "$sign${abs / 100}.${(abs % 100).toString().padStart(2, '0')}"
-}
+internal fun formatTwoDecimals(value: Double): String = org.edranor.omnix.core.utils.formatTwoDecimals(value)

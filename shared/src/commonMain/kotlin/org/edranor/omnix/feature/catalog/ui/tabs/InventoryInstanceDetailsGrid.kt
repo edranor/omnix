@@ -150,20 +150,21 @@ fun InventoryInstanceDetailsGrid(
                     if (fin?.currency != null && fin.currency.isNotBlank() && fin.currency != "USD") {
                         add(InventoryFieldData("Currency", fin.currency))
                     }
-                    if (fin?.purchasePrice != null) {
-                        add(InventoryFieldData("Purchase Price", fin.purchasePrice.toString()))
+                    fin?.purchasePrice?.let { price ->
+                        add(InventoryFieldData("Purchase Price", org.edranor.omnix.core.utils.formatTwoDecimals(price)))
                     }
                     val costAdditional = fin?.costAdditional
                     if (costAdditional != null && costAdditional > 0.0) {
-                        add(InventoryFieldData("Additional Costs", costAdditional.toString()))
+                        add(InventoryFieldData("Additional Costs", org.edranor.omnix.core.utils.formatTwoDecimals(costAdditional)))
                     }
-                    if (fin?.originalPurchasePrice != null) {
+                    fin?.originalPurchasePrice?.let { origPrice ->
                         val origCurr = fin.originalCurrency?.takeIf { it.isNotBlank() } ?: fin.currency
-                        val origPriceStr = if (origCurr.isNotBlank()) "$origCurr ${fin.originalPurchasePrice}" else fin.originalPurchasePrice.toString()
+                        val formattedOrig = org.edranor.omnix.core.utils.formatTwoDecimals(origPrice)
+                        val origPriceStr = if (origCurr.isNotBlank()) "$origCurr $formattedOrig" else formattedOrig
                         add(InventoryFieldData("Original Price", origPriceStr))
                     }
-                    if (fin?.currentValue != null) {
-                        add(InventoryFieldData("Current Value", fin.currentValue.toString()))
+                    fin?.currentValue?.let { curVal ->
+                        add(InventoryFieldData("Current Value", org.edranor.omnix.core.utils.formatTwoDecimals(curVal)))
                     }
                     summary.acquiredFrom?.let {
                         add(InventoryFieldData("Source", it))
@@ -171,9 +172,9 @@ fun InventoryInstanceDetailsGrid(
                     summary.acquisitionDate?.let {
                         add(InventoryFieldData("Acquired", it))
                     }
-                    if (fin?.soldPrice != null) {
+                    fin?.soldPrice?.let { sold ->
                         val label = if (summary.status == "TRADED") "Trade Credit" else "Sold Price"
-                        add(InventoryFieldData(label, fin.soldPrice.toString()))
+                        add(InventoryFieldData(label, org.edranor.omnix.core.utils.formatTwoDecimals(sold)))
                     }
                     summary.soldDate?.let {
                         val label = if (summary.status == "TRADED") "Trade Date" else "Sold Date"

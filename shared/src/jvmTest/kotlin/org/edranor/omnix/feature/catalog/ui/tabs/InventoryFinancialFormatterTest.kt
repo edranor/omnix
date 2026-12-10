@@ -24,30 +24,36 @@ class InventoryFinancialFormatterTest {
     @Test
     fun testPositiveGainWithPurchasePrice() {
         val result = formatGainLossWithRoi(gainLoss = 25.0, purchasePrice = 100.0)
-        assertEquals("+25.0 (+25.0%)", result)
+        assertEquals("+25.00 (+25.0%)", result)
     }
 
     @Test
     fun testNegativeGainWithPurchasePrice() {
         val result = formatGainLossWithRoi(gainLoss = -15.5, purchasePrice = 50.0)
-        assertEquals("-15.5 (-31.0%)", result)
+        assertEquals("-15.50 (-31.0%)", result)
     }
 
     @Test
     fun testGainWithoutPurchasePrice() {
         val result = formatGainLossWithRoi(gainLoss = 10.0, purchasePrice = null)
-        assertEquals("+10.0", result)
+        assertEquals("+10.00", result)
     }
 
     @Test
     fun testGainWithZeroPurchasePrice() {
         val result = formatGainLossWithRoi(gainLoss = 10.0, purchasePrice = 0.0)
-        assertEquals("+10.0", result)
+        assertEquals("+10.00", result)
     }
 
     @Test
     fun testFractionalRoiRounding() {
         val result = formatGainLossWithRoi(gainLoss = 3.333, purchasePrice = 10.0)
         assertEquals("+3.33 (+33.3%)", result)
+    }
+
+    @Test
+    fun testTrailingZeroIsPreserved() {
+        val result = formatGainLossWithRoi(gainLoss = 0.1, purchasePrice = null)
+        assertEquals("+0.10", result)
     }
 }

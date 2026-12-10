@@ -29,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,33 +54,51 @@ import org.edranor.omnix.ui.components.DesktopFormField
  * managed in Reference Data -> Valuation Defaults.
  */
 @Composable
+@Suppress("LongMethod")
 internal fun ReplacementValuationDefaultsCard(
     defaultCurrency: String,
     viewModel: ValuationWorkbenchViewModel,
 ) {
     val valState by viewModel.state.collectAsState()
+    var useCatalogBaseline by remember(valState.appDefaultReplacementUseCatalogBaseline) {
+        mutableStateOf(valState.appDefaultReplacementUseCatalogBaseline)
+    }
+    var catalogPercentText by remember(valState.appDefaultReplacementCatalogPercent) {
+        val pct = valState.appDefaultReplacementCatalogPercent
+        mutableStateOf(if (pct % 1.0 == 0.0) pct.toLong().toString() else pct.toString())
+    }
     var multiplierText by remember(valState.appDefaultReplacementMultiplier) {
         mutableStateOf(valState.appDefaultReplacementMultiplier.toString())
     }
     var floorText by remember(valState.appDefaultReplacementFloor) {
-        mutableStateOf(valState.appDefaultReplacementFloor.toString())
+        mutableStateOf(org.edranor.omnix.core.utils.formatTwoDecimals(valState.appDefaultReplacementFloor))
     }
     var editionYearText by remember(valState.defaultCatalogEditionYear) {
         mutableStateOf(valState.defaultCatalogEditionYear?.toString().orEmpty())
     }
+    val parsedCatalogPercent = ReplacementValuationSettings.parseNonNegativeDouble(catalogPercentText)
     val parsedMult = ReplacementValuationSettings.parseNonNegativeDouble(multiplierText)
     val parsedFloor = ReplacementValuationSettings.parseNonNegativeDouble(floorText)
     val trimmedYear = editionYearText.trim()
     val parsedYear = trimmedYear.toIntOrNull()?.takeIf { it in 1900..2100 }
     val yearValid = trimmedYear.isEmpty() || parsedYear != null
-    val isValid = parsedMult != null && parsedFloor != null && yearValid
+    val isValid =
+        parsedMult != null &&
+            parsedFloor != null &&
+            yearValid &&
+            (!useCatalogBaseline || parsedCatalogPercent != null)
+    val effectiveCatPct = parsedCatalogPercent ?: valState.appDefaultReplacementCatalogPercent
     val hasChanges =
         parsedMult != valState.appDefaultReplacementMultiplier ||
             parsedFloor != valState.appDefaultReplacementFloor ||
+            useCatalogBaseline != valState.appDefaultReplacementUseCatalogBaseline ||
+            effectiveCatPct != valState.appDefaultReplacementCatalogPercent ||
             parsedYear != valState.defaultCatalogEditionYear
     val isCustomAppDefault =
         valState.appDefaultReplacementMultiplier != SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER ||
             valState.appDefaultReplacementFloor != SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR ||
+            valState.appDefaultReplacementUseCatalogBaseline != SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE ||
+            valState.appDefaultReplacementCatalogPercent != SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT ||
             valState.defaultCatalogEditionYear != null
 
     Card(
@@ -97,9 +116,43 @@ internal fun ReplacementValuationDefaultsCard(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    text = "App-wide fallback used when deriving Replacement / Insurance value for items without a manual override or state catalog baseline: max(resale × multiplier, minimum floor). Configure database-wide overrides in Reference Data → Valuation Defaults and per-category overrides in Reference Data → Categories.",
+                    text = "App-wide fallback used when deriving Replacement / Insurance value for items without a manual override: use % of a matching state catalog baseline (e.g. 30%) or derive from resale (max(resale × multiplier, minimum floor)). Configure database-wide overrides in Reference Data → Valuation Defaults and per-category overrides in Reference Data → Categories.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Use % of Catalog Baseline when available",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = "Disable to always derive Replacement / Insurance value from Resale × Multiplier.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(
+                    checked = useCatalogBaseline,
+                    onCheckedChange = { useCatalogBaseline = it },
+                )
+            }
+
+            if (useCatalogBaseline) {
+                DesktopFormField(
+                    label = "Default Catalog Replacement % (e.g. 30 or 100)",
+                    value = catalogPercentText,
+                    onValueChange = { catalogPercentText = it },
+                    isError = catalogPercentText.isNotBlank() && parsedCatalogPercent == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(0.5f),
                 )
             }
 
@@ -151,7 +204,12 @@ internal fun ReplacementValuationDefaultsCard(
                     enabled = isValid && hasChanges,
                     onClick = {
                         if (parsedMult != null && parsedFloor != null && yearValid) {
-                            viewModel.updateAppDefaultReplacementValues(parsedMult, parsedFloor)
+                            viewModel.updateAppDefaultReplacementValues(
+                                multiplier = parsedMult,
+                                floor = parsedFloor,
+                                useCatalogBaseline = useCatalogBaseline,
+                                catalogPercent = effectiveCatPct,
+                            )
                             viewModel.updateDefaultCatalogEditionYear(parsedYear)
                         }
                     },

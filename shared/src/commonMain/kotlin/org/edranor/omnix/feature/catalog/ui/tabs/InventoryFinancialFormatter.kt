@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.catalog.ui.tabs
 
+import org.edranor.omnix.core.utils.formatTwoDecimals
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -28,8 +29,7 @@ internal fun formatGainLossWithRoi(
     purchasePrice: Double?,
 ): String {
     val isGain = gainLoss >= 0
-    val roundedAmount = (abs(gainLoss) * 100).roundToInt() / 100.0
-    val amountStr = "${if (isGain) "+" else "-"}$roundedAmount"
+    val amountStr = "${if (isGain) "+" else "-"}${formatTwoDecimals(abs(gainLoss))}"
     return if (purchasePrice != null && purchasePrice > 0) {
         val roi = (gainLoss / purchasePrice) * 100.0
         val roundedRoi = (abs(roi) * 10).roundToInt() / 10.0
