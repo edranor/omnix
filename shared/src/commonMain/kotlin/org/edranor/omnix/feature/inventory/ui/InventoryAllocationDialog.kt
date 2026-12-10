@@ -735,84 +735,20 @@ fun InventoryAllocationDialog(
                                             2 -> {
                                                 val valState = resolvedValuationViewModel?.state?.collectAsState()?.value
                                                 val selectedCondition = conditions.firstOrNull { it.id == selectedConditionId }
-                                                val selectedConditionMultiplier =
-                                                    selectedCondition?.valueMultiplier
-                                                        ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
-                                                val activeCertService = certServiceStr.trim().takeIf { it.isNotEmpty() }
-                                                val activeCertGrade = certGradeStr.trim().takeIf { it.isNotEmpty() }
-                                                val inferredMarketState =
-                                                    org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
-                                                        .resolveMarketState(
-                                                            explicitMarketState = selectedCondition?.marketState,
-                                                            conditionCode =
-                                                                selectedCondition?.code
-                                                                    ?: state.value.editingItem?.conditionCode,
-                                                            conditionDescription = selectedCondition?.description,
-                                                            certService = activeCertService,
-                                                            certGrade = activeCertGrade,
-                                                        )
-                                                val replacementDefaults =
-                                                    valState?.effectiveReplacementDefaults(itemCategoryId)
-                                                val parsedUnitsPerSpecimen = (unitsPerSpecimenStr.toIntOrNull() ?: 1).coerceAtLeast(1)
-                                                val parsedFormatMult = (formatMultiplierStr.toDoubleOrNull() ?: 1.0).coerceAtLeast(0.0)
-                                                val effectiveUseCatalog =
-                                                    replacementDefaults?.useCatalogBaseline
-                                                        ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE
-                                                val preferredCatalogNames =
-                                                    valState?.preferredCatalogNames(
-                                                        itemCategoryId,
-                                                        state.value.catalogItem?.countryId?.value,
-                                                    ).orEmpty()
-                                                val crossStateFallback =
-                                                    org.edranor.omnix.feature.valuation.domain.CrossStateReplacementResolver
-                                                        .resolveFallbackIfNeeded(
-                                                            useCatalogBaseline = effectiveUseCatalog,
-                                                            rules = valState?.valuationRules.orEmpty(),
-                                                            baselines = valState?.catalogBaselines.orEmpty(),
-                                                            categoryId = itemCategoryId,
-                                                            countryId = state.value.catalogItem?.countryId?.value,
-                                                            issueYear = state.value.catalogItem?.issueYear?.toInt(),
-                                                            marketState = inferredMarketState,
-                                                            targetCurrency = currency,
-                                                            ratesToBase = valState?.ratesToBase ?: emptyMap(),
-                                                            preferredCatalogNames = preferredCatalogNames,
-                                                        )
-                                                val derivedReplacement =
-                                                    org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
-                                                        .resolveReplacementValue(
-                                                            targetCurrency = currency,
-                                                            ratesToBase = valState?.ratesToBase ?: emptyMap(),
-                                                            itemCurrency = currency,
-                                                            replacementValueOverride = null,
-                                                            currentValue = currentValueStr.toDoubleOrNull(),
-                                                            marketState = inferredMarketState,
-                                                            baselines = valState?.catalogBaselines.orEmpty(),
-                                                            replacementMultiplier =
-                                                                replacementDefaults?.multiplier
-                                                                    ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
-                                                            replacementFloor =
-                                                                replacementDefaults?.floor
-                                                                    ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
-                                                            useCatalogBaseline = effectiveUseCatalog,
-                                                            catalogReplacementPercent =
-                                                                replacementDefaults?.catalogPercent
-                                                                    ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
-                                                            applyFloorToCatalogBaseline =
-                                                                replacementDefaults?.applyFloorToCatalogBaseline
-                                                                    ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
-                                                            roundingStep =
-                                                                replacementDefaults?.roundingStep
-                                                                    ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
-                                                            preferredCatalogNames = preferredCatalogNames,
-                                                            conditionMultiplier = selectedConditionMultiplier,
-                                                            unitsPerSpecimen = parsedUnitsPerSpecimen,
-                                                            formatMultiplier = parsedFormatMult,
-                                                            crossStateFallback = crossStateFallback,
-                                                        )
-                                                val derivedHint =
-                                                    derivedReplacement?.let {
-                                                        "Auto: ${it.currencyCode} ${org.edranor.omnix.feature.valuation.ui.formatTwoDecimals(it.amount)} (${it.source.displayLabel})"
-                                                    } ?: "Auto from catalog or resale"
+                                                val preview =
+                                                    InventoryValuationPreviewHelper.computePreview(
+                                                        valuationState = valState,
+                                                        catalogItem = state.value.catalogItem,
+                                                        itemCategoryId = itemCategoryId,
+                                                        selectedCondition = selectedCondition,
+                                                        fallbackConditionCode = state.value.editingItem?.conditionCode,
+                                                        certServiceStr = certServiceStr,
+                                                        certGradeStr = certGradeStr,
+                                                        currency = currency,
+                                                        currentValueStr = currentValueStr,
+                                                        unitsPerSpecimenStr = unitsPerSpecimenStr,
+                                                        formatMultiplierStr = formatMultiplierStr,
+                                                    )
                                                 InventoryValuationFieldsSection(
                                                     currentValueStr = currentValueStr,
                                                     onCurrentValueChange = {
@@ -829,7 +765,7 @@ fun InventoryAllocationDialog(
                                                     },
                                                     replacementValueStr = replacementValueStr,
                                                     onReplacementValueChange = { replacementValueStr = it },
-                                                    derivedReplacementHint = derivedHint,
+                                                    derivedReplacementHint = preview.derivedReplacementHint,
                                                     purchasePriceStr = purchasePriceStr,
                                                     costAdditionalStr = costAdditionalStr,
                                                     isDisposed = isDisposed,
@@ -855,11 +791,11 @@ fun InventoryAllocationDialog(
                                                         conditionCode = selectedCondition?.code ?: editingItem?.conditionCode,
                                                         conditionDescription = selectedCondition?.description,
                                                         explicitMarketState = selectedCondition?.marketState,
-                                                        certService = activeCertService,
-                                                        certGrade = activeCertGrade,
-                                                        conditionMultiplier = selectedConditionMultiplier,
-                                                        unitsPerSpecimen = parsedUnitsPerSpecimen,
-                                                        formatMultiplier = parsedFormatMult,
+                                                        certService = preview.activeCertService,
+                                                        certGrade = preview.activeCertGrade,
+                                                        conditionMultiplier = preview.conditionMultiplier,
+                                                        unitsPerSpecimen = preview.unitsPerSpecimen,
+                                                        formatMultiplier = preview.formatMultiplier,
                                                         currency = currency,
                                                         purchasePrice = purchasePriceStr.toDoubleOrNull(),
                                                         currentValue = currentValueStr.toDoubleOrNull(),
