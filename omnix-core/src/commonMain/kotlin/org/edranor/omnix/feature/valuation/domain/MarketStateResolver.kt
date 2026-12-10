@@ -58,11 +58,7 @@ object MarketStateResolver {
     }
 
     /** Returns `true` when [certService] matches a recognized third-party slab grading service. */
-    fun isSlabGradingService(certService: String?): Boolean {
-        val norm = certService?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
-        return norm in SLAB_GRADING_SERVICES ||
-            norm.split(CONDITION_TOKEN_SPLIT_REGEX).any { it in SLAB_GRADING_SERVICES }
-    }
+    fun isSlabGradingService(certService: String?): Boolean = extractSlabServiceTokens(certService).isNotEmpty()
 
     /**
      * Returns `true` when a logged comp's [compGradeLabel] matches a specimen's [certGrade]
@@ -76,20 +72,16 @@ object MarketStateResolver {
     ): Boolean {
         val labelRaw = compGradeLabel?.trim()?.takeIf { it.isNotEmpty() } ?: return false
         val targetService = certService?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-        val strippedGrade =
-            if (targetService != null && certGrade.trim().lowercase().startsWith(targetService)) {
-                certGrade.trim().drop(targetService.length).trim()
-            } else {
-                certGrade
-            }
+        val targetServiceTokens = extractSlabServiceTokens(certService)
+        val strippedGrade = stripLeadingServicePrefix(certGrade, targetService, targetServiceTokens)
         val normCertGrade = normalizeGradeToken(strippedGrade).ifEmpty { normalizeGradeToken(certGrade) }
         if (normCertGrade.isEmpty()) return false
         val normLabel = normalizeGradeToken(labelRaw)
 
         if (targetService != null) {
-            val labelTokens = labelRaw.lowercase().split(CONDITION_TOKEN_SPLIT_REGEX).filter { it.isNotEmpty() }
-            val mentionedServices = labelTokens.filter { it in SLAB_GRADING_SERVICES }
-            if (mentionedServices.isNotEmpty() && mentionedServices.none { it == targetService }) {
+            val mentionedServices = extractSlabServiceTokens(labelRaw)
+            val allowedServices = targetServiceTokens.ifEmpty { setOf(targetService) }
+            if (mentionedServices.isNotEmpty() && mentionedServices.none { it in allowedServices }) {
                 return false
             }
         }
@@ -121,6 +113,28 @@ object MarketStateResolver {
             matchConditionTokensOrPhrases(conditionDescription.trim().lowercase())?.let { return it }
         }
         return null
+    }
+
+    private fun extractSlabServiceTokens(raw: String?): Set<String> {
+        val norm = raw?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return emptySet()
+        return norm
+            .split(CONDITION_TOKEN_SPLIT_REGEX)
+            .filter { it in SLAB_GRADING_SERVICES }
+            .toSet()
+    }
+
+    private fun stripLeadingServicePrefix(
+        certGrade: String,
+        targetService: String?,
+        targetServiceTokens: Set<String>,
+    ): String {
+        val trimmed = certGrade.trim()
+        val lower = trimmed.lowercase()
+        if (targetService != null && lower.startsWith(targetService)) {
+            return trimmed.drop(targetService.length).trim()
+        }
+        val matchingToken = targetServiceTokens.firstOrNull { lower.startsWith(it) }
+        return if (matchingToken != null) trimmed.drop(matchingToken.length).trim() else trimmed
     }
 
     private fun normalizeGradeToken(raw: String): String = raw.trim().lowercase().replace(GRADE_NORMALIZE_REGEX, "")
@@ -157,7 +171,7 @@ object MarketStateResolver {
             "cto" in tokens -> "cto"
             "cover" in lower || "fdc" in tokens -> "on_cover"
             "used" in tokens || "fu" in tokens || "vfu" in tokens || "gu" in tokens || "cancelled" in tokens || "canceled" in tokens -> "used"
-            "pcgs" in tokens || "ngc" in tokens || "pmg" in tokens || "anacs" in tokens || "icg" in tokens -> "graded_ms_pf"
+            tokens.any { it in SLAB_GRADING_SERVICES } -> "graded_ms_pf"
             "unc" in tokens ||
                 "uncirculated" in tokens ||
                 "bu" in tokens ||

@@ -1509,9 +1509,15 @@ class ValuationEnginesTest {
         // Grade matching handles formatting variations and avoids cross-service / partial-digit false matches
         assertTrue(ValuationWorkbenchEngine.matchesCertifiedGrade("PCGS MS 65", "MS-65", "PCGS"))
         assertTrue(ValuationWorkbenchEngine.matchesCertifiedGrade("MS65", "PCGS MS-65", "PCGS"))
+        assertTrue(ValuationWorkbenchEngine.matchesCertifiedGrade("PCGS MS-65", "PCGS MS-65", "PCGS Gold Shield"))
+        assertFalse(ValuationWorkbenchEngine.matchesCertifiedGrade("NGC MS-65", "MS-65", "PCGS Gold Shield"))
         assertFalse(ValuationWorkbenchEngine.matchesCertifiedGrade("NGC MS-65", "MS-65", "PCGS"))
         assertFalse(ValuationWorkbenchEngine.matchesCertifiedGrade("MS-65", "MS-6", "PCGS"))
         assertFalse(ValuationWorkbenchEngine.matchesCertifiedGrade("MS-165", "65", "PCGS"))
+
+        // All SLAB_GRADING_SERVICES (including PSA, CGC, BGS, SGC, CAC) infer graded_ms_pf from condition text
+        assertEquals("graded_ms_pf", ValuationWorkbenchEngine.inferMarketStateFromCondition("PSA 10"))
+        assertEquals("graded_ms_pf", ValuationWorkbenchEngine.inferMarketStateFromCondition("CGC 9.8"))
 
         // Grade-matched comps surface first with exact MS-65 median, separate from broader MS-63 comps
         val comps =
