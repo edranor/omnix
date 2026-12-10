@@ -53,10 +53,11 @@ object ValuationWorkbenchEngine {
     /**
      * Resolves a specimen's replacement / insurance value in [targetCurrency] using the hybrid hierarchy:
      * 1. Explicit per-item [replacementValueOverride] (if set — exact, not step-rounded)
-     * 2. [catalogReplacementPercent]% of matching state catalog baseline (when [useCatalogBaseline] is `true`
-     *    and a baseline exists), rounded to [roundingStep] and clamped to [replacementFloor] when
-     *    [applyFloorToCatalogBaseline] is `true`
-     * 3. Derived from [currentValue]: `max(roundToStep(currentValue * replacementMultiplier, roundingStep), replacementFloor)`
+     * 2. Otherwise, the maximum of:
+     *    - [catalogReplacementPercent]% of matching state catalog baseline (when [useCatalogBaseline] is `true`
+     *      and a baseline exists), rounded to [roundingStep] and clamped to [replacementFloor] when
+     *      [applyFloorToCatalogBaseline] is `true`
+     *    - Derived from [currentValue]: `max(roundToStep(currentValue * replacementMultiplier, roundingStep), replacementFloor)`
      */
     @Suppress("LongParameterList")
     fun resolveReplacementValue(
@@ -90,6 +91,7 @@ object ValuationWorkbenchEngine {
             )
         }
 
+        val safeFloor = roundCents(replacementFloor.coerceAtLeast(0.0))
         val matchingBaseline =
             when {
                 !useCatalogBaseline -> null
@@ -101,41 +103,49 @@ object ValuationWorkbenchEngine {
             matchingBaseline?.let {
                 convertCurrency(it.catalogValue, it.currencyCode, normalizedTarget, ratesToBase)
             }
-        if (matchingBaseline != null && baselineConverted != null && baselineConverted >= 0.0) {
-            val safePercent = catalogReplacementPercent.coerceAtLeast(0.0)
-            val scaled = roundToStep(baselineConverted * (safePercent / 100.0), roundingStep)
-            val safeFloor = roundCents(replacementFloor.coerceAtLeast(0.0))
-            val floorApplied = applyFloorToCatalogBaseline && safeFloor > scaled
-            val effective = if (floorApplied) safeFloor else scaled
-            val pctLabel =
-                if (safePercent % 1.0 == 0.0) "${safePercent.toLong()}%" else "$safePercent%"
-            val floorNote = if (floorApplied) ", min ${formatMoney(safeFloor, normalizedTarget)}" else ""
-            return ResolvedReplacementValue(
-                amount = effective,
-                currencyCode = normalizedTarget,
-                source = ReplacementValueSource.CATALOG_BASELINE,
-                explanation = "$pctLabel of ${matchingBaseline.catalogSource} (${MarketStates.displayName(
-                    matchingBaseline.marketState,
-                )}$floorNote)",
-            )
-        }
+        val catalogCandidate =
+            if (matchingBaseline != null && baselineConverted != null && baselineConverted >= 0.0) {
+                val safePercent = catalogReplacementPercent.coerceAtLeast(0.0)
+                val scaled = roundToStep(baselineConverted * (safePercent / 100.0), roundingStep)
+                val floorApplied = applyFloorToCatalogBaseline && safeFloor > scaled
+                val effective = if (floorApplied) safeFloor else scaled
+                val pctLabel =
+                    if (safePercent % 1.0 == 0.0) "${safePercent.toLong()}%" else "$safePercent%"
+                val floorNote = if (floorApplied) ", min ${formatMoney(safeFloor, normalizedTarget)}" else ""
+                val stateLabel = MarketStates.displayName(matchingBaseline.marketState)
+                ResolvedReplacementValue(
+                    amount = effective,
+                    currencyCode = normalizedTarget,
+                    source = ReplacementValueSource.CATALOG_BASELINE,
+                    explanation = "$pctLabel of ${matchingBaseline.catalogSource} ($stateLabel$floorNote)",
+                )
+            } else {
+                null
+            }
 
-        if (currentValue != null && currentValue >= 0.0) {
-            val resaleInTarget =
-                convertCurrency(currentValue, normalizedItemCurrency, normalizedTarget, ratesToBase)
-                    ?: currentValue
-            val scaled = roundToStep(resaleInTarget * replacementMultiplier, roundingStep)
-            val safeFloor = roundCents(replacementFloor.coerceAtLeast(0.0))
-            val derived = maxOf(scaled, safeFloor)
-            return ResolvedReplacementValue(
-                amount = derived,
-                currencyCode = normalizedTarget,
-                source = ReplacementValueSource.DERIVED_FROM_RESALE,
-                explanation = "Derived (${replacementMultiplier}x resale, min ${formatMoney(safeFloor, normalizedTarget)})",
-            )
-        }
+        val resaleCandidate =
+            if (currentValue != null && currentValue >= 0.0) {
+                val resaleInTarget =
+                    convertCurrency(currentValue, normalizedItemCurrency, normalizedTarget, ratesToBase)
+                        ?: currentValue
+                val scaled = roundToStep(resaleInTarget * replacementMultiplier, roundingStep)
+                val derived = maxOf(scaled, safeFloor)
+                ResolvedReplacementValue(
+                    amount = derived,
+                    currencyCode = normalizedTarget,
+                    source = ReplacementValueSource.DERIVED_FROM_RESALE,
+                    explanation = "Derived (${replacementMultiplier}x resale, min ${formatMoney(safeFloor, normalizedTarget)})",
+                )
+            } else {
+                null
+            }
 
-        return null
+        return when {
+            catalogCandidate != null && resaleCandidate != null ->
+                if (resaleCandidate.amount > catalogCandidate.amount) resaleCandidate else catalogCandidate
+            catalogCandidate != null -> catalogCandidate
+            else -> resaleCandidate
+        }
     }
 
     /**

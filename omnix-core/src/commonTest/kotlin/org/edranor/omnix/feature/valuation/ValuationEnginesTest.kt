@@ -461,12 +461,12 @@ class ValuationEnginesTest {
                 ),
             )
 
-        // 1. 30% of catalog baseline (30% of £40.00 = £12.00)
+        // 1. 30% of catalog baseline (£12.00) beats 1.5x resale (£6.00 * 1.5 = £9.00)
         val scaledCatalog =
             ValuationWorkbenchEngine.resolveReplacementValue(
                 targetCurrency = "GBP",
                 ratesToBase = ratesToBase,
-                currentValue = 10.0,
+                currentValue = 6.0,
                 marketState = "used",
                 baselines = baselines,
                 useCatalogBaseline = true,
@@ -477,12 +477,29 @@ class ValuationEnginesTest {
         assertEquals(12.0, scaledCatalog.amount, 0.01)
         assertTrue(scaledCatalog.explanation.startsWith("30% of SG 2026"))
 
-        // 2. Disabling catalog baseline derives from resale even when a baseline exists (10.0 * 1.5 = 15.0)
-        val resaleOnly =
+        // 2. When 1.5x resale (£10.00 * 1.5 = £15.00) exceeds 30% catalog (£12.00), max() picks resale-derived
+        val resaleBeatsCatalog =
             ValuationWorkbenchEngine.resolveReplacementValue(
                 targetCurrency = "GBP",
                 ratesToBase = ratesToBase,
                 currentValue = 10.0,
+                marketState = "used",
+                baselines = baselines,
+                replacementMultiplier = 1.5,
+                replacementFloor = 0.10,
+                useCatalogBaseline = true,
+                catalogReplacementPercent = 30.0,
+            )
+        assertNotNull(resaleBeatsCatalog)
+        assertEquals(ReplacementValueSource.DERIVED_FROM_RESALE, resaleBeatsCatalog.source)
+        assertEquals(15.0, resaleBeatsCatalog.amount, 0.01)
+
+        // 3. Disabling catalog baseline derives from resale even when catalog % would be higher (6.0 * 1.5 = 9.0)
+        val resaleOnly =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                currentValue = 6.0,
                 marketState = "used",
                 baselines = baselines,
                 replacementMultiplier = 1.5,
@@ -492,7 +509,7 @@ class ValuationEnginesTest {
             )
         assertNotNull(resaleOnly)
         assertEquals(ReplacementValueSource.DERIVED_FROM_RESALE, resaleOnly.source)
-        assertEquals(15.0, resaleOnly.amount, 0.01)
+        assertEquals(9.0, resaleOnly.amount, 0.01)
     }
 
     @Test
@@ -521,12 +538,31 @@ class ValuationEnginesTest {
                 ),
             )
 
-        // 1. 30% of 0.30 = 0.09; with applyFloorToCatalogBaseline=true and floor=0.10 -> 0.10 (even at exact 0.01 step)
+        // 1. GB464 case: resale=0.10 (1.5x = 0.15) vs 30% of 0.30 catalog (0.10) -> max is 0.15
+        val gb464 =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                currentValue = 0.10,
+                marketState = "used",
+                baselines = lowBaseline,
+                replacementMultiplier = 1.5,
+                replacementFloor = 0.10,
+                useCatalogBaseline = true,
+                catalogReplacementPercent = 30.0,
+                applyFloorToCatalogBaseline = true,
+                roundingStep = 0.05,
+            )
+        assertNotNull(gb464)
+        assertEquals(ReplacementValueSource.DERIVED_FROM_RESALE, gb464.source)
+        assertEquals(0.15, gb464.amount, 0.0001)
+
+        // 2. No resale set: 30% of 0.30 = 0.09; with applyFloorToCatalogBaseline=true and floor=0.10 -> 0.10
         val withFloorExact =
             ValuationWorkbenchEngine.resolveReplacementValue(
                 targetCurrency = "GBP",
                 ratesToBase = ratesToBase,
-                currentValue = 0.02,
+                currentValue = null,
                 marketState = "used",
                 baselines = lowBaseline,
                 replacementFloor = 0.10,
@@ -540,12 +576,12 @@ class ValuationEnginesTest {
         assertEquals(0.10, withFloorExact.amount, 0.0001)
         assertTrue(withFloorExact.explanation.contains("min GBP 0.10"))
 
-        // 2. With applyFloorToCatalogBaseline=false and roundingStep=0.01 -> exact 0.09
+        // 3. No resale set: with applyFloorToCatalogBaseline=false and roundingStep=0.01 -> exact 0.09
         val noFloorExact =
             ValuationWorkbenchEngine.resolveReplacementValue(
                 targetCurrency = "GBP",
                 ratesToBase = ratesToBase,
-                currentValue = 0.02,
+                currentValue = null,
                 marketState = "used",
                 baselines = lowBaseline,
                 replacementFloor = 0.10,
@@ -557,12 +593,12 @@ class ValuationEnginesTest {
         assertNotNull(noFloorExact)
         assertEquals(0.09, noFloorExact.amount, 0.0001)
 
-        // 3. With applyFloorToCatalogBaseline=false and default roundingStep=0.05 -> 0.09 rounds to 0.10
+        // 4. No resale set: with applyFloorToCatalogBaseline=false and default roundingStep=0.05 -> 0.09 rounds to 0.10
         val noFloorRounded =
             ValuationWorkbenchEngine.resolveReplacementValue(
                 targetCurrency = "GBP",
                 ratesToBase = ratesToBase,
-                currentValue = 0.02,
+                currentValue = null,
                 marketState = "used",
                 baselines = lowBaseline,
                 replacementFloor = 0.10,
@@ -574,7 +610,7 @@ class ValuationEnginesTest {
         assertNotNull(noFloorRounded)
         assertEquals(0.10, noFloorRounded.amount, 0.0001)
 
-        // 4. Manual override stays exact (not rounded to 0.05 step)
+        // 5. Manual override stays exact (not rounded to 0.05 step)
         val manualOverride =
             ValuationWorkbenchEngine.resolveReplacementValue(
                 targetCurrency = "GBP",

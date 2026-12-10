@@ -130,7 +130,7 @@ internal fun ReplacementValuationDefaultsCard(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    text = "App-wide fallback used when deriving Replacement / Insurance value for items without a manual override: use % of a matching state catalog baseline (e.g. 30%) or derive from resale (max(resale × multiplier, minimum floor)). Configure database-wide overrides in Reference Data → Valuation Defaults and per-category overrides in Reference Data → Categories.",
+                    text = "App-wide fallback used when deriving Replacement / Insurance value for items without a manual override: uses the higher of % of a matching state catalog baseline (e.g. 30%) and resale × multiplier (with minimum floor), or resale × multiplier only when catalog baseline is disabled. Configure database-wide overrides in Reference Data → Valuation Defaults and per-category overrides in Reference Data → Categories.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
