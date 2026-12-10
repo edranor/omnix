@@ -189,9 +189,9 @@ fun BulkPublishStorefrontDialog(
                     return@Column
                 }
 
-                if (publishResult != null) {
+                val res = publishResult
+                if (res != null) {
                     // Completion View
-                    val res = publishResult!!
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
                         shape = RoundedCornerShape(8.dp),
@@ -268,12 +268,13 @@ fun BulkPublishStorefrontDialog(
                 }
 
                 // Eligibility Summary
+                val currentPlan = plan
                 if (isCalculatingPlan) {
                     Box(modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(modifier = Modifier.size(24.dp))
                     }
-                } else if (plan != null) {
-                    val p = plan!!
+                } else if (currentPlan != null) {
+                    val p = currentPlan
                     val eligibleCount = p.eligibleItems.size
                     val skippedCount = p.skippedItems.size
 
@@ -558,8 +559,8 @@ fun BulkPublishStorefrontDialog(
                     }
                 }
 
-                if (errorMessage != null) {
-                    Text(text = errorMessage!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                errorMessage?.let { msg ->
+                    Text(text = msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
                 // Action Buttons
@@ -588,6 +589,8 @@ fun BulkPublishStorefrontDialog(
                                             onProgress = { p -> progress = p },
                                         )
                                     publishResult = res
+                                } catch (ce: kotlinx.coroutines.CancellationException) {
+                                    throw ce
                                 } catch (e: Exception) {
                                     errorMessage = "Publishing error: ${e.message}"
                                 } finally {

@@ -584,11 +584,14 @@ fun StorefrontInventoryPanel(
                                     actionFeedback = "Publish failed: ${pubRes.exceptionOrNull()?.message}"
                                     isFeedbackError = true
                                 }
+                            } catch (ce: kotlinx.coroutines.CancellationException) {
+                                throw ce
                             } catch (e: Exception) {
                                 actionFeedback = "Error: ${e.message}"
                                 isFeedbackError = true
+                            } finally {
+                                isPerformingAction = false
                             }
-                            isPerformingAction = false
                         }
                     },
                     enabled = !isPerformingAction && validationErrors.isEmpty(),
