@@ -164,11 +164,11 @@ fun CatalogPickerDialog(
                     val matchesCountry =
                         selectedCountryId == null ||
                             set.countryId == selectedCountryId ||
-                            set.countryName.equals(activeCountry?.name, ignoreCase = true)
+                            set.countryName.equals(activeCountry.name, ignoreCase = true)
                     val matchesSection =
                         selectedSectionId == null ||
                             set.sectionId == selectedSectionId ||
-                            set.sectionName.equals(activeSection?.name, ignoreCase = true)
+                            set.sectionName.equals(activeSection.name, ignoreCase = true)
                     matchesCountry && matchesSection
                 }
             }

@@ -413,17 +413,15 @@ internal fun PageSetDetailEditor(
                 }
 
                 if (!isCreating) {
-                    if (onGeneratePdf != null) {
-                        TooltipIconButton(
-                            text = "Generate PDF",
-                            onClick = onGeneratePdf,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.PictureAsPdf,
-                                contentDescription = "Generate PDF",
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
+                    TooltipIconButton(
+                        text = "Generate PDF",
+                        onClick = onGeneratePdf,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PictureAsPdf,
+                            contentDescription = "Generate PDF",
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
 
                     TooltipIconButton(

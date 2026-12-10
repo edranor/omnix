@@ -663,7 +663,7 @@ fun EditPageAttributesDialog(
                     val layoutDropdownLabel =
                         when {
                             layoutHint.isBlank() && !pageSet?.defaultLayoutHint.isNullOrBlank() ->
-                                "Default (${PageLayoutHintResolver.getLayoutPresetLabel(pageSet?.defaultLayoutHint)})"
+                                "Default (${PageLayoutHintResolver.getLayoutPresetLabel(pageSet.defaultLayoutHint)})"
                             layoutHint.isBlank() ->
                                 "Default / Flow"
                             isPresetMatch ->
@@ -714,7 +714,7 @@ fun EditPageAttributesDialog(
                         PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.forEach { (label, presetHint) ->
                             val itemLabel =
                                 if (presetHint.isBlank() && !pageSet?.defaultLayoutHint.isNullOrBlank()) {
-                                    "Default (Inherit: ${PageLayoutHintResolver.getLayoutPresetLabel(pageSet?.defaultLayoutHint)})"
+                                    "Default (Inherit: ${PageLayoutHintResolver.getLayoutPresetLabel(pageSet.defaultLayoutHint)})"
                                 } else {
                                     label
                                 }
