@@ -141,6 +141,7 @@ object ValuationWorkbenchEngine {
         conditionMultiplier: Double = DEFAULT_CONDITION_MULTIPLIER,
         unitsPerSpecimen: Int = 1,
         formatMultiplier: Double = 1.0,
+        crossStateFallback: CrossStateBaselineFallback? = null,
     ): ResolvedReplacementValue? {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedItemCurrency = itemCurrency.trim().uppercase().ifBlank { normalizedTarget }
@@ -163,11 +164,19 @@ object ValuationWorkbenchEngine {
         val safeUnits = unitsPerSpecimen.coerceAtLeast(1)
         val safeFormatMult = formatMultiplier.coerceAtLeast(0.0)
         val formatFactor = safeUnits * safeFormatMult
-        val matchingBaseline =
+        val directBaseline =
             if (useCatalogBaseline) {
                 selectPreferredBaseline(baselines, normalizedState, preferredCatalogNames)
             } else {
                 null
+            }
+        val usedCrossStateFallback = directBaseline == null && useCatalogBaseline && crossStateFallback != null
+        val matchingBaseline = directBaseline ?: if (useCatalogBaseline) crossStateFallback?.baseline else null
+        val crossStateScale =
+            if (usedCrossStateFallback) {
+                crossStateFallback.scaleFactor.coerceAtLeast(0.0)
+            } else {
+                1.0
             }
         val baselineConverted =
             matchingBaseline?.let {
@@ -176,24 +185,27 @@ object ValuationWorkbenchEngine {
         val catalogCandidate =
             if (matchingBaseline != null && baselineConverted != null && baselineConverted >= 0.0) {
                 val safePercent = catalogReplacementPercent.coerceAtLeast(0.0)
+                val effectivePercent = safePercent * crossStateScale
                 val scaled =
                     roundToStep(
-                        baselineConverted * (safePercent / 100.0) * safeConditionMult * formatFactor,
+                        baselineConverted * (effectivePercent / 100.0) * safeConditionMult * formatFactor,
                         roundingStep,
                     )
                 val floorApplied = applyFloorToCatalogBaseline && safeFloor > scaled
                 val effective = if (floorApplied) safeFloor else scaled
+                val roundedPct = round(effectivePercent * 10.0) / 10.0
                 val pctLabel =
-                    if (safePercent % 1.0 == 0.0) "${safePercent.toLong()}%" else "$safePercent%"
+                    if (roundedPct % 1.0 == 0.0) "${roundedPct.toLong()}%" else "$roundedPct%"
                 val condNote = formatConditionMultiplierNote(safeConditionMult)
                 val formatNote = formatMultipleNote(safeUnits, safeFormatMult)
                 val floorNote = if (floorApplied) ", min ${formatMoney(safeFloor, normalizedTarget)}" else ""
                 val stateLabel = MarketStates.displayName(matchingBaseline.marketState)
+                val stateQualifier = if (usedCrossStateFallback) "$stateLabel fallback" else stateLabel
                 ResolvedReplacementValue(
                     amount = effective,
                     currencyCode = normalizedTarget,
                     source = ReplacementValueSource.CATALOG_BASELINE,
-                    explanation = "$pctLabel of ${matchingBaseline.catalogSource}$condNote$formatNote ($stateLabel$floorNote)",
+                    explanation = "$pctLabel of ${matchingBaseline.catalogSource}$condNote$formatNote ($stateQualifier$floorNote)",
                 )
             } else {
                 null

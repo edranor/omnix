@@ -28,6 +28,7 @@ import org.edranor.omnix.feature.valuation.domain.PortfolioValuationSnapshotMode
 import org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings
 import org.edranor.omnix.feature.valuation.domain.TriageItem
 import org.edranor.omnix.feature.valuation.domain.ValuationPortfolioSummary
+import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 import org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
 import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
@@ -49,6 +50,7 @@ internal data class SnapshotCaptureInput(
     val todayIso: String,
     val triggerSource: PortfolioSnapshotTrigger = PortfolioSnapshotTrigger.AUTO,
     val notes: String? = null,
+    val rules: List<ValuationRuleModel> = emptyList(),
 )
 
 /**
@@ -114,6 +116,7 @@ internal object PortfolioSnapshotRecorder {
                             )
                         },
                         bulkLiquidationPercent = input.replacementSettings.databaseDefault.bulkLiquidationPercent,
+                        rules = input.rules,
                     )
                 if (catSummary.ownedCount > 0) {
                     valuationRepository.savePortfolioSnapshot(

@@ -101,6 +101,7 @@ open class GenerateReportUseCase(
         val countryDefaultCatalogs: List<org.edranor.omnix.feature.referencedata.domain.CountryDefaultCatalog> = emptyList(),
         val conditionMultipliersById: Map<Long, Double> = emptyMap(),
         val conditionsById: Map<Long, org.edranor.omnix.feature.referencedata.domain.ConditionModel> = emptyMap(),
+        val valuationRules: List<org.edranor.omnix.feature.valuation.domain.ValuationRuleModel> = emptyList(),
     )
 
     private fun loadReplacementSettings(): org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings =
@@ -117,6 +118,11 @@ open class GenerateReportUseCase(
                 ?.firstOrNull()
                 .orEmpty()
                 .groupBy { it.referenceItemId }
+        val valuationRules =
+            valuationRepository
+                ?.getAllValuationRules()
+                ?.firstOrNull()
+                .orEmpty()
         val ratesToBase =
             currenciesRepository
                 ?.getAllCurrencies()
@@ -139,6 +145,7 @@ open class GenerateReportUseCase(
             countryDefaultCatalogs = countryDefaults,
             conditionMultipliersById = conditionMultipliers,
             conditionsById = conditionsById,
+            valuationRules = valuationRules,
         )
     }
 
@@ -1899,12 +1906,27 @@ open class GenerateReportUseCase(
                 } else {
                     emptyList()
                 }
+            val itemCurrency = inv.currency ?: "USD"
+            val crossStateFallback =
+                org.edranor.omnix.feature.valuation.domain.CrossStateReplacementResolver
+                    .resolveFallbackIfNeeded(
+                        useCatalogBaseline = effectiveDefaults.useCatalogBaseline && inv.replacementValue == null,
+                        rules = valuationContext?.valuationRules.orEmpty(),
+                        baselines = baselines,
+                        categoryId = categoryId,
+                        countryId = countryId,
+                        issueYear = details.referenceItem?.issueYear?.toInt(),
+                        marketState = inferredMarketState,
+                        targetCurrency = itemCurrency,
+                        ratesToBase = valuationContext?.ratesToBase.orEmpty(),
+                        preferredCatalogNames = preferredCatalogNames,
+                    )
             val resolvedReplacement =
                 org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
                     .resolveReplacementValue(
-                        targetCurrency = inv.currency ?: "USD",
+                        targetCurrency = itemCurrency,
                         ratesToBase = valuationContext?.ratesToBase.orEmpty(),
-                        itemCurrency = inv.currency ?: "USD",
+                        itemCurrency = itemCurrency,
                         replacementValueOverride = inv.replacementValue,
                         currentValue = details.currentValue,
                         marketState = inferredMarketState,
@@ -1921,6 +1943,7 @@ open class GenerateReportUseCase(
                                 ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER,
                         unitsPerSpecimen = inv.unitsPerSpecimen,
                         formatMultiplier = inv.formatMultiplier,
+                        crossStateFallback = crossStateFallback,
                     )?.amount
             mapOf(
                 "purchasePrice" to details.purchasePrice,

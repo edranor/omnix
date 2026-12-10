@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.valuation
 
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.CountryId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
@@ -26,6 +27,7 @@ import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.SpecimenFormat
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.CompleteSetBonusEngine
+import org.edranor.omnix.feature.valuation.domain.CrossStateReplacementResolver
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
@@ -39,6 +41,7 @@ import org.edranor.omnix.feature.valuation.domain.ReplacementValueSource
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkTemplate
 import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
+import org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings
 import org.edranor.omnix.feature.valuation.domain.SnapshotTimeRange
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationPortfolioSummary
@@ -1587,5 +1590,188 @@ class ValuationEnginesTest {
         assertTrue(query.contains("NGC"))
         assertTrue(query.contains("MS-65"))
         assertFalse(query.contains("PCGS"))
+    }
+
+    @Test
+    fun crossStateFallbackDerivesProportionalAutoReplacementForMissingStateBaselines() {
+        val mnhBaseline =
+            CatalogBaselineModel(
+                id = "b_mnh",
+                referenceItemId = "gb461",
+                catalogSource = "Stanley Gibbons 2015",
+                marketState = "mint_unhinged",
+                catalogValue = 70.0,
+                currencyCode = "GBP",
+            )
+        val mnhRule =
+            ValuationRuleModel(
+                id = "r_mnh",
+                name = "MNH Realization",
+                priority = 10,
+                categoryId = "stamps",
+                marketState = "mint_unhinged",
+                ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                multiplier = 0.25,
+            )
+        val mhCrossRule =
+            ValuationRuleModel(
+                id = "r_mh",
+                name = "MH from MNH",
+                priority = 10,
+                categoryId = "stamps",
+                marketState = "mint_hinged",
+                sourceBaselineState = "mint_unhinged",
+                ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                multiplier = 0.10,
+            )
+
+        // 1. Direct baseline present -> no cross-state fallback needed
+        val directFallback =
+            CrossStateReplacementResolver.resolveFallbackIfNeeded(
+                useCatalogBaseline = true,
+                rules = listOf(mnhRule, mhCrossRule),
+                baselines = listOf(mnhBaseline),
+                categoryId = "stamps",
+                countryId = "gb",
+                issueYear = 1937,
+                marketState = "mint_unhinged",
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+            )
+        assertNull(directFallback)
+
+        // 2. MH with MNH rule + MH cross-state rule -> proportional scale 0.10 / 0.25 = 0.40
+        // 50% catalog replacement * 0.40 = 20% of £70 = £14.00 (beats 1.5x £7.00 = £10.50)
+        val proportionalFallback =
+            CrossStateReplacementResolver.resolveFallbackIfNeeded(
+                useCatalogBaseline = true,
+                rules = listOf(mnhRule, mhCrossRule),
+                baselines = listOf(mnhBaseline),
+                categoryId = "stamps",
+                countryId = "gb",
+                issueYear = 1937,
+                marketState = "mint_hinged",
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+            )
+        assertNotNull(proportionalFallback)
+        assertEquals(0.40, proportionalFallback.scaleFactor, 0.001)
+
+        val resolvedProportional =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                itemCurrency = "GBP",
+                currentValue = 7.0,
+                marketState = "mint_hinged",
+                baselines = listOf(mnhBaseline),
+                replacementMultiplier = 1.5,
+                replacementFloor = 0.10,
+                useCatalogBaseline = true,
+                catalogReplacementPercent = 50.0,
+                crossStateFallback = proportionalFallback,
+            )
+        assertNotNull(resolvedProportional)
+        assertEquals(ReplacementValueSource.CATALOG_BASELINE, resolvedProportional.source)
+        assertEquals(14.00, resolvedProportional.amount, 0.001)
+        assertTrue(resolvedProportional.explanation.contains("20%"))
+        assertTrue(resolvedProportional.explanation.contains("fallback"))
+
+        // 3. MH with ONLY cross-state rule (no MNH rule) -> scale 1.0 -> 30% of £70 = £21.00, even when unvalued
+        val unscaledFallback =
+            CrossStateReplacementResolver.resolveFallbackIfNeeded(
+                useCatalogBaseline = true,
+                rules = listOf(mhCrossRule),
+                baselines = listOf(mnhBaseline),
+                categoryId = "stamps",
+                countryId = "gb",
+                issueYear = 1937,
+                marketState = "mint_hinged",
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+            )
+        assertNotNull(unscaledFallback)
+        assertEquals(1.0, unscaledFallback.scaleFactor, 0.001)
+
+        val unvaluedReplacement =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                itemCurrency = "GBP",
+                currentValue = null,
+                marketState = "mint_hinged",
+                baselines = listOf(mnhBaseline),
+                useCatalogBaseline = true,
+                catalogReplacementPercent = 30.0,
+                crossStateFallback = unscaledFallback,
+            )
+        assertNotNull(unvaluedReplacement)
+        assertEquals(21.00, unvaluedReplacement.amount, 0.001)
+
+        // 4. End-to-end portfolio summary + batch preview reflect proportional cross-state replacement (£14.00)
+        val ref =
+            ReferenceItemModel(
+                id = "gb461",
+                categoryId = CategoryId("stamps"),
+                countryId = CountryId("gb"),
+                issueYear = 1937L,
+                title = "King George VI",
+            )
+        val mhItem =
+            InventoryItemModel(
+                id = "inv_mh",
+                referenceItemId = "gb461",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                conditionCode = "MH",
+                customAttributes = "{}",
+                financialDetails = FinancialDetails(currency = "GBP", currentValue = 7.0),
+            )
+        val summary =
+            ValuationTriageEngine.computePortfolioSummary(
+                inventoryItems = listOf(mhItem),
+                triageItems = emptyList(),
+                ratesToBase = ratesToBase,
+                baseCurrency = "GBP",
+                baselinesByRefId = mapOf("gb461" to listOf(mnhBaseline)),
+                replacementMultiplier = 1.5,
+                replacementFloor = 0.10,
+                replacementUseCatalogBaseline = true,
+                replacementCatalogPercent = 50.0,
+                referenceItemsById = mapOf("gb461" to ref),
+                rules = listOf(mnhRule, mhCrossRule),
+            )
+        assertEquals(14.00, summary.totalReplacementValue, 0.001)
+
+        val preview =
+            ValuationTriageEngine.previewBatchRules(
+                inventoryItems = listOf(mhItem),
+                referenceItemsById = mapOf("gb461" to ref),
+                baselinesByRefId = mapOf("gb461" to listOf(mnhBaseline)),
+                rules = listOf(mnhRule, mhCrossRule),
+                ratesToBase = ratesToBase,
+                baseCurrency = "GBP",
+                replacementSettings =
+                    ResolvedReplacementSettings(
+                        appDefault =
+                            ReplacementDefaults(
+                                multiplier = 1.5,
+                                floor = 0.10,
+                                useCatalogBaseline = true,
+                                catalogPercent = 50.0,
+                            ),
+                        databaseDefault =
+                            ReplacementDefaults(
+                                multiplier = 1.5,
+                                floor = 0.10,
+                                useCatalogBaseline = true,
+                                catalogPercent = 50.0,
+                            ),
+                        hasDatabaseOverride = true,
+                    ),
+            )
+        assertEquals(1, preview.size)
+        assertEquals(7.00, preview.first().newValue ?: 0.0, 0.001)
+        assertEquals(14.00, preview.first().projectedReplacementValue ?: 0.0, 0.001)
     }
 }

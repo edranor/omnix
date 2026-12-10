@@ -755,6 +755,28 @@ fun InventoryAllocationDialog(
                                                     valState?.effectiveReplacementDefaults(itemCategoryId)
                                                 val parsedUnitsPerSpecimen = (unitsPerSpecimenStr.toIntOrNull() ?: 1).coerceAtLeast(1)
                                                 val parsedFormatMult = (formatMultiplierStr.toDoubleOrNull() ?: 1.0).coerceAtLeast(0.0)
+                                                val effectiveUseCatalog =
+                                                    replacementDefaults?.useCatalogBaseline
+                                                        ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE
+                                                val preferredCatalogNames =
+                                                    valState?.preferredCatalogNames(
+                                                        itemCategoryId,
+                                                        state.value.catalogItem?.countryId?.value,
+                                                    ).orEmpty()
+                                                val crossStateFallback =
+                                                    org.edranor.omnix.feature.valuation.domain.CrossStateReplacementResolver
+                                                        .resolveFallbackIfNeeded(
+                                                            useCatalogBaseline = effectiveUseCatalog,
+                                                            rules = valState?.valuationRules.orEmpty(),
+                                                            baselines = valState?.catalogBaselines.orEmpty(),
+                                                            categoryId = itemCategoryId,
+                                                            countryId = state.value.catalogItem?.countryId?.value,
+                                                            issueYear = state.value.catalogItem?.issueYear?.toInt(),
+                                                            marketState = inferredMarketState,
+                                                            targetCurrency = currency,
+                                                            ratesToBase = valState?.ratesToBase ?: emptyMap(),
+                                                            preferredCatalogNames = preferredCatalogNames,
+                                                        )
                                                 val derivedReplacement =
                                                     org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
                                                         .resolveReplacementValue(
@@ -771,9 +793,7 @@ fun InventoryAllocationDialog(
                                                             replacementFloor =
                                                                 replacementDefaults?.floor
                                                                     ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
-                                                            useCatalogBaseline =
-                                                                replacementDefaults?.useCatalogBaseline
-                                                                    ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+                                                            useCatalogBaseline = effectiveUseCatalog,
                                                             catalogReplacementPercent =
                                                                 replacementDefaults?.catalogPercent
                                                                     ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
@@ -783,14 +803,11 @@ fun InventoryAllocationDialog(
                                                             roundingStep =
                                                                 replacementDefaults?.roundingStep
                                                                     ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
-                                                            preferredCatalogNames =
-                                                                valState?.preferredCatalogNames(
-                                                                    itemCategoryId,
-                                                                    state.value.catalogItem?.countryId?.value,
-                                                                ).orEmpty(),
+                                                            preferredCatalogNames = preferredCatalogNames,
                                                             conditionMultiplier = selectedConditionMultiplier,
                                                             unitsPerSpecimen = parsedUnitsPerSpecimen,
                                                             formatMultiplier = parsedFormatMult,
+                                                            crossStateFallback = crossStateFallback,
                                                         )
                                                 val derivedHint =
                                                     derivedReplacement?.let {

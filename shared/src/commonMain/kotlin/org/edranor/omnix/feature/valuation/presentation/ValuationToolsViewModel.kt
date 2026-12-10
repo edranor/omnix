@@ -275,6 +275,7 @@ class ValuationToolsViewModel(
                 refMap,
                 replacementSettings,
                 prefResolver,
+                rules = loaded.rules,
             )
         val preview =
             computeBatchPreview(
@@ -325,6 +326,7 @@ class ValuationToolsViewModel(
                     prefResolver,
                     cachedConditionsById,
                     loaded.todayIso,
+                    rules = loaded.rules,
                 ),
             )
         return RefreshStateBundle(
@@ -951,6 +953,7 @@ class ValuationToolsViewModel(
         refMap: Map<String, ReferenceItemModel>,
         replacementSettings: ResolvedReplacementSettings,
         preferredCatalogResolver: (ReferenceItemModel) -> List<String>,
+        rules: List<ValuationRuleModel> = _state.value.rules,
     ): ValuationPortfolioSummary =
         ValuationTriageEngine.computePortfolioSummary(
             inventoryItems = inventory,
@@ -973,6 +976,7 @@ class ValuationToolsViewModel(
             },
             marketStateForItem = ::resolveMarketStateForItem,
             bulkLiquidationPercent = replacementSettings.databaseDefault.bulkLiquidationPercent,
+            rules = rules,
         ).let { attachCompleteSetBonuses(it, cachedSets, cachedSetMembers, inventory, ratesToBase, baseCurrency) }
 
     private fun resolveMarketStateForItem(item: InventoryItemModel): String? {
@@ -1140,6 +1144,7 @@ private suspend fun captureManualSnapshotForState(
             todayIso = todayIso,
             triggerSource = PortfolioSnapshotTrigger.MANUAL,
             notes = notes,
+            rules = state.rules,
         ),
     )
 }
