@@ -421,6 +421,7 @@ internal fun ValuationRulesBatchTab(
             defaultCurrency = state.baseCurrency,
             categories = state.categories,
             countries = state.countries,
+            publishers = state.publishers,
             replacementSettings = state.replacementSettings,
             onDismiss = {
                 showRuleDialog = false
@@ -452,12 +453,24 @@ private fun ValuationRuleCard(
             ValuationRuleType.BULK_FLOOR ->
                 "Bulk Floor: ${rule.currencyCode} ${formatTwoDecimals(rule.fixedFloorValue ?: 0.0)}"
         }
+    val eff = replacementSettings.effectiveFor(rule.categoryId)
     val replacementDetail =
         when (rule.ruleType) {
-            ValuationRuleType.CATALOG_PERCENTAGE -> "Repl: 100% of Catalog"
+            ValuationRuleType.CATALOG_PERCENTAGE -> {
+                if (eff.useCatalogBaseline) {
+                    val pctStr =
+                        if (eff.catalogPercent % 1.0 == 0.0) {
+                            "${eff.catalogPercent.toLong()}%"
+                        } else {
+                            "${eff.catalogPercent}%"
+                        }
+                    "Repl: max($pctStr Cat, ${eff.multiplier}×)"
+                } else {
+                    "Repl: ${eff.multiplier}× Resale"
+                }
+            }
             ValuationRuleType.BULK_FLOOR -> {
                 val bulkFloor = rule.fixedFloorValue ?: 0.0
-                val eff = replacementSettings.effectiveFor(rule.categoryId)
                 val derivedRepl = eff.deriveFromResale(bulkFloor)
                 "Est. Repl: ${rule.currencyCode} ${formatTwoDecimals(derivedRepl)}"
             }
@@ -478,6 +491,8 @@ private fun ValuationRuleCard(
             countryName,
             yearRangeLabel,
             rule.marketState?.let { MarketStates.displayName(it) },
+            rule.sourceBaselineState?.let { "From ${MarketStates.displayName(it)} baseline" },
+            rule.catalogSourceFilter?.let { "Catalog: $it" },
         )
 
     Card(
@@ -561,12 +576,13 @@ private fun SkippedPreviewRow(row: BatchRulePreviewItem) {
 }
 
 @Composable
-@Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList", "LongMethod")
 private fun AddEditValuationRuleDialog(
     existingRule: ValuationRuleModel?,
     defaultCurrency: String,
     categories: List<CategoryModel>,
     countries: List<CountryModel>,
+    publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel>,
     replacementSettings: org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings,
     onDismiss: () -> Unit,
     onSave: (ValuationRuleModel) -> Unit,
@@ -587,6 +603,8 @@ private fun AddEditValuationRuleDialog(
     var yearFromStr by remember(existingRule) { mutableStateOf(existingRule?.yearFrom?.toString().orEmpty()) }
     var yearToStr by remember(existingRule) { mutableStateOf(existingRule?.yearTo?.toString().orEmpty()) }
     var marketState by remember(existingRule) { mutableStateOf(existingRule?.marketState.orEmpty()) }
+    var sourceBaselineState by remember(existingRule) { mutableStateOf(existingRule?.sourceBaselineState.orEmpty()) }
+    var catalogSourceFilter by remember(existingRule) { mutableStateOf(existingRule?.catalogSourceFilter.orEmpty()) }
     var priorityStr by remember(existingRule) { mutableStateOf((existingRule?.priority ?: 10).toString()) }
 
     val sortedCountries = remember(countries) { countries.sortedBy { it.name.lowercase() } }
@@ -594,6 +612,18 @@ private fun AddEditValuationRuleDialog(
         remember {
             listOf(DropdownOption("", "All States")) +
                 MarketStates.ALL_PRESETS.map { (code, label) -> DropdownOption(code, "$label ($code)") }
+        }
+    val sourceBaselineOptions =
+        remember {
+            listOf(DropdownOption("", "Same as item state")) +
+                MarketStates.ALL_PRESETS.map { (code, label) -> DropdownOption(code, "$label ($code)") }
+        }
+    val catalogFilterOptions =
+        remember(publishers) {
+            listOf(DropdownOption("", "Any Catalog")) +
+                publishers
+                    .sortedBy { it.name.lowercase() }
+                    .map { pub -> DropdownOption(pub.name, pub.name) }
         }
     val yearFromParsed = yearFromStr.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
     val yearToParsed = yearToStr.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
@@ -725,6 +755,41 @@ private fun AddEditValuationRuleDialog(
                         modifier = Modifier.width(90.dp),
                     )
                 }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val sourceLabel =
+                        if (sourceBaselineState.isBlank()) {
+                            "Baseline: Same State"
+                        } else {
+                            "Baseline: ${MarketStates.displayName(sourceBaselineState)}"
+                        }
+                    SelectableDropdownPill(
+                        buttonLabel = sourceLabel,
+                        contentDescription = "Select source baseline state",
+                        options = sourceBaselineOptions,
+                        selectedValue = sourceBaselineState,
+                        matchesSelected = { option, selected -> option.equals(selected, ignoreCase = true) },
+                        modifier = Modifier.weight(1f),
+                        buttonModifier = Modifier.fillMaxWidth().height(56.dp),
+                        minMenuWidth = 240.dp,
+                        onSelect = { sourceBaselineState = it },
+                    )
+                    val catalogLabel =
+                        if (catalogSourceFilter.isBlank()) "Catalog: Any" else "Catalog: $catalogSourceFilter"
+                    SelectableDropdownPill(
+                        buttonLabel = catalogLabel,
+                        contentDescription = "Select catalog publisher filter",
+                        options = catalogFilterOptions,
+                        selectedValue = catalogSourceFilter,
+                        matchesSelected = { option, selected -> option.equals(selected, ignoreCase = true) },
+                        modifier = Modifier.weight(1f),
+                        buttonModifier = Modifier.fillMaxWidth().height(56.dp),
+                        minMenuWidth = 220.dp,
+                        onSelect = { catalogSourceFilter = it },
+                    )
+                }
             }
         },
         confirmButton = {
@@ -740,6 +805,8 @@ private fun AddEditValuationRuleDialog(
                             yearFrom = yearFromParsed,
                             yearTo = yearToParsed,
                             marketState = marketState.ifBlank { null },
+                            sourceBaselineState = sourceBaselineState.ifBlank { null },
+                            catalogSourceFilter = catalogSourceFilter.ifBlank { null },
                             ruleType = ruleType,
                             multiplier = if (ruleType == ValuationRuleType.CATALOG_PERCENTAGE) (pctStr.toDoubleOrNull() ?: 0.0) / 100.0 else null,
                             maxCatalogThreshold = if (ruleType == ValuationRuleType.BULK_FLOOR) thresholdStr.toDoubleOrNull() else null,

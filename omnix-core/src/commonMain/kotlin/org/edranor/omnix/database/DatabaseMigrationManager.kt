@@ -45,6 +45,7 @@ class DatabaseMigrationManager {
         val database = OmnixDatabase(driver)
         applySchema(driver, database, OmnixDatabase.Schema)
         ensureValuationSchema(driver)
+        ensureValuationRuleExtensionColumns(driver)
         ensureCatalogEditionYearColumns(driver)
         ensureConditionMultiplierColumn(driver)
         ensureLegacyPriceHistoryMigratedAndDropped(driver)
@@ -575,6 +576,8 @@ class DatabaseMigrationManager {
                     year_from INTEGER,
                     year_to INTEGER,
                     market_state TEXT,
+                    source_baseline_state TEXT,
+                    catalog_source_filter TEXT,
                     rule_type TEXT NOT NULL CHECK (rule_type IN ('CATALOG_PERCENTAGE', 'BULK_FLOOR')),
                     multiplier REAL CHECK (multiplier IS NULL OR multiplier >= 0),
                     max_catalog_threshold REAL CHECK (max_catalog_threshold IS NULL OR max_catalog_threshold >= 0),

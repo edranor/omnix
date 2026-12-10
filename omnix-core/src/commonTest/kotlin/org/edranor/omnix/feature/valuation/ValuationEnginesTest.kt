@@ -850,4 +850,102 @@ class ValuationEnginesTest {
         assertEquals(ReplacementValueSource.DERIVED_FROM_RESALE, resaleOnlyFaulty.source)
         assertEquals(3.90, resaleOnlyFaulty.amount, 0.001)
     }
+
+    @Test
+    fun crossStateBaselineSourceAndCatalogFilterOnRules() {
+        val baselines =
+            listOf(
+                CatalogBaselineModel(
+                    id = "b_mnh_sg",
+                    referenceItemId = "gb461",
+                    marketState = "mint_unhinged",
+                    catalogValue = 70.0,
+                    currencyCode = "GBP",
+                    catalogSource = "Stanley Gibbons 2016",
+                ),
+                CatalogBaselineModel(
+                    id = "b_mnh_scott",
+                    referenceItemId = "gb461",
+                    marketState = "mint_unhinged",
+                    catalogValue = 40.0,
+                    currencyCode = "GBP",
+                    catalogSource = "Scott 2025",
+                ),
+                CatalogBaselineModel(
+                    id = "b_used_sg",
+                    referenceItemId = "gb461",
+                    marketState = "used",
+                    catalogValue = 0.30,
+                    currencyCode = "GBP",
+                    catalogSource = "Stanley Gibbons 2016",
+                ),
+            )
+
+        val mhDirectRule =
+            ValuationRuleModel(
+                id = "r_mh_direct",
+                name = "MH Direct 20%",
+                marketState = "mint_hinged",
+                ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                multiplier = 0.20,
+                currencyCode = "GBP",
+                priority = 20,
+            )
+        val mhFromMnhSgRule =
+            ValuationRuleModel(
+                id = "r_mh_from_mnh_sg",
+                name = "MH from SG MNH 10%",
+                marketState = "mint_hinged",
+                sourceBaselineState = "mint_unhinged",
+                catalogSourceFilter = "Stanley Gibbons",
+                ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                multiplier = 0.10,
+                currencyCode = "GBP",
+                priority = 10,
+            )
+        val mhFromMnhScottRule =
+            ValuationRuleModel(
+                id = "r_mh_from_mnh_scott",
+                name = "MH from Scott MNH 25%",
+                marketState = "mint_hinged",
+                sourceBaselineState = "mint_unhinged",
+                catalogSourceFilter = "Scott",
+                ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                multiplier = 0.25,
+                currencyCode = "GBP",
+                priority = 5,
+            )
+
+        // 1. MH item with no MH baseline skips mhDirectRule and matches SG MNH rule (10% of £70 = £7.00)
+        val sgSuggestions =
+            ValuationWorkbenchEngine.buildSuggestions(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                marketState = "mint_hinged",
+                categoryId = "stamps",
+                countryId = "gb",
+                issueYear = 1937,
+                baselines = baselines,
+                rules = listOf(mhDirectRule, mhFromMnhSgRule, mhFromMnhScottRule),
+            )
+        val sgRuleSuggestion = sgSuggestions.first { it.basis == ValuationBasis.CATALOG_RULE }
+        assertEquals(7.00, sgRuleSuggestion.amount, 0.001)
+        assertTrue(sgRuleSuggestion.label.contains("Stanley Gibbons 2016"))
+
+        // 2. When only Scott baseline exists, SG-filtered rule is skipped and Scott rule matches (25% of £40 = £10.00)
+        val scottOnlySuggestions =
+            ValuationWorkbenchEngine.buildSuggestions(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                marketState = "mint_hinged",
+                categoryId = "stamps",
+                countryId = "gb",
+                issueYear = 1937,
+                baselines = baselines.filter { it.catalogSource.startsWith("Scott") },
+                rules = listOf(mhDirectRule, mhFromMnhSgRule, mhFromMnhScottRule),
+            )
+        val scottRuleSuggestion = scottOnlySuggestions.first { it.basis == ValuationBasis.CATALOG_RULE }
+        assertEquals(10.00, scottRuleSuggestion.amount, 0.001)
+        assertTrue(scottRuleSuggestion.label.contains("Scott 2025"))
+    }
 }

@@ -280,8 +280,32 @@ object ValuationWorkbenchEngine {
     }
 
     /**
+     * Resolves the catalog baseline for a specific [rule], honoring optional cross-state derivation
+     * ([ValuationRuleModel.sourceBaselineState]) and catalog publisher filter ([ValuationRuleModel.catalogSourceFilter]).
+     */
+    fun resolveBaselineForRule(
+        rule: ValuationRuleModel,
+        baselines: List<CatalogBaselineModel>,
+        itemMarketState: String?,
+        preferredCatalogNames: List<String> = emptyList(),
+    ): CatalogBaselineModel? {
+        val targetState =
+            rule.sourceBaselineState?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+                ?: itemMarketState?.trim()?.lowercase()
+        val sourceFilter = rule.catalogSourceFilter?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        val filteredBaselines =
+            if (sourceFilter != null) {
+                baselines.filter { matchesPreferredCatalog(it.catalogSource, listOf(sourceFilter)) }
+            } else {
+                baselines
+            }
+        return selectPreferredBaseline(filteredBaselines, targetState, preferredCatalogNames)
+    }
+
+    /**
      * Selects the highest-priority matching [ValuationRuleModel] for an item context.
      */
+    @Suppress("LongParameterList")
     fun findMatchingRule(
         rules: List<ValuationRuleModel>,
         categoryId: String?,
@@ -291,18 +315,34 @@ object ValuationWorkbenchEngine {
         catalogValueInTarget: Double?,
         targetCurrency: String,
         ratesToBase: Map<String, Double>,
+        baselines: List<CatalogBaselineModel> = emptyList(),
+        preferredCatalogNames: List<String> = emptyList(),
     ): ValuationRuleModel? {
         val normalizedState = marketState?.trim()?.lowercase()
         return rules
             .sortedByDescending { it.priority }
             .firstOrNull { rule ->
+                val hasCatalogFilter = !rule.catalogSourceFilter.isNullOrBlank()
+                val effectiveCatalogValue =
+                    if (baselines.isNotEmpty()) {
+                        val ruleBaseline = resolveBaselineForRule(rule, baselines, normalizedState, preferredCatalogNames)
+                        if (hasCatalogFilter && ruleBaseline == null) {
+                            return@firstOrNull false
+                        }
+                        ruleBaseline?.let {
+                            convertCurrency(it.catalogValue, it.currencyCode, targetCurrency, ratesToBase)
+                        }
+                    } else {
+                        if (hasCatalogFilter) return@firstOrNull false
+                        catalogValueInTarget
+                    }
                 matchesScope(
                     rule = rule,
                     categoryId = categoryId,
                     countryId = countryId,
                     issueYear = issueYear,
                     marketState = normalizedState,
-                    catalogValueInTarget = catalogValueInTarget,
+                    catalogValueInTarget = effectiveCatalogValue,
                     targetCurrency = targetCurrency,
                     ratesToBase = ratesToBase,
                 )
@@ -444,11 +484,14 @@ object ValuationWorkbenchEngine {
                 catalogValueInTarget = baselineInTarget,
                 targetCurrency = normalizedTarget,
                 ratesToBase = ratesToBase,
+                baselines = baselines,
+                preferredCatalogNames = preferredCatalogNames,
             )
         if (matchedRule != null) {
+            val ruleBaseline = resolveBaselineForRule(matchedRule, baselines, normalizedState, preferredCatalogNames)
             evaluateRule(
                 matchedRule,
-                matchingBaseline,
+                ruleBaseline,
                 normalizedTarget,
                 ratesToBase,
                 roundingStep,

@@ -118,13 +118,19 @@ class ValuationRepositoryTest {
                 ValuationRuleModel(
                     name = "GB Classic 35%",
                     categoryId = "cat_stamps",
+                    marketState = "mint_hinged",
+                    sourceBaselineState = "mint_unhinged",
+                    catalogSourceFilter = "Stanley Gibbons",
                     ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
                     multiplier = 0.35,
                     currencyCode = "GBP",
                     priority = 5,
                 ),
             )
-            assertEquals(1, repo.getAllValuationRules().first().size)
+            val savedRules = repo.getAllValuationRules().first()
+            assertEquals(1, savedRules.size)
+            assertEquals("mint_unhinged", savedRules.first().sourceBaselineState)
+            assertEquals("Stanley Gibbons", savedRules.first().catalogSourceFilter)
 
             repo.saveMetalSpotRate(MetalSpotRateModel("XAG", 31.50, "USD", "Manual"))
             assertEquals(31.50, repo.getAllMetalSpotRates().first().first().pricePerTroyOz, 0.001)

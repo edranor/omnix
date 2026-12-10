@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS valuation_rule (
     year_from INTEGER,
     year_to INTEGER,
     market_state TEXT,
+    source_baseline_state TEXT,
+    catalog_source_filter TEXT,
     rule_type TEXT NOT NULL CHECK (rule_type IN ('CATALOG_PERCENTAGE', 'BULK_FLOOR')),
     multiplier REAL CHECK (multiplier IS NULL OR multiplier >= 0),
     max_catalog_threshold REAL CHECK (max_catalog_threshold IS NULL OR max_catalog_threshold >= 0),
@@ -168,9 +170,11 @@ ORDER BY priority DESC, name ASC;
 upsertValuationRule:
 INSERT INTO valuation_rule (
     id, name, category_id, country_id, year_from, year_to, market_state,
+    source_baseline_state, catalog_source_filter,
     rule_type, multiplier, max_catalog_threshold, fixed_floor_value, currency_code, priority
 ) VALUES (
     :id, :name, :categoryId, :countryId, :yearFrom, :yearTo, :marketState,
+    :sourceBaselineState, :catalogSourceFilter,
     :ruleType, :multiplier, :maxCatalogThreshold, :fixedFloorValue, :currencyCode, :priority
 )
 ON CONFLICT(id) DO UPDATE SET
@@ -180,6 +184,8 @@ ON CONFLICT(id) DO UPDATE SET
     year_from = excluded.year_from,
     year_to = excluded.year_to,
     market_state = excluded.market_state,
+    source_baseline_state = excluded.source_baseline_state,
+    catalog_source_filter = excluded.catalog_source_filter,
     rule_type = excluded.rule_type,
     multiplier = excluded.multiplier,
     max_catalog_threshold = excluded.max_catalog_threshold,

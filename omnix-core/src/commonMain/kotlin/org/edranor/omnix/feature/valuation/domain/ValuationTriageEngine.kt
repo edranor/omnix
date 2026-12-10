@@ -504,8 +504,17 @@ object ValuationTriageEngine {
                     catalogValueInTarget = baselineInTarget,
                     targetCurrency = itemCurrency,
                     ratesToBase = ratesToBase,
+                    baselines = baselines,
+                    preferredCatalogNames = preferredCatalogNames,
                 ) ?: return@mapNotNull null
 
+            val ruleBaseline =
+                ValuationWorkbenchEngine.resolveBaselineForRule(
+                    rule = matchedRule,
+                    baselines = baselines,
+                    itemMarketState = inferredState,
+                    preferredCatalogNames = preferredCatalogNames,
+                )
             val effectiveDefaults = replacementSettings?.effectiveFor(ref.categoryId?.value)
             val effectiveRoundingStep =
                 effectiveDefaults?.roundingStep ?: ValuationWorkbenchEngine.DEFAULT_VALUATION_ROUNDING_STEP
@@ -513,7 +522,7 @@ object ValuationTriageEngine {
             val suggestion =
                 ValuationWorkbenchEngine.evaluateRule(
                     rule = matchedRule,
-                    baseline = matchingBaseline,
+                    baseline = ruleBaseline,
                     targetCurrency = itemCurrency,
                     ratesToBase = ratesToBase,
                     roundingStep = effectiveRoundingStep,

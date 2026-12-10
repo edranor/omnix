@@ -141,6 +141,8 @@ data class ValuationRuleModel(
     val yearFrom: Int? = null,
     val yearTo: Int? = null,
     val marketState: String? = null,
+    val sourceBaselineState: String? = null,
+    val catalogSourceFilter: String? = null,
     val ruleType: ValuationRuleType = ValuationRuleType.CATALOG_PERCENTAGE,
     val multiplier: Double? = null,
     val maxCatalogThreshold: Double? = null,
