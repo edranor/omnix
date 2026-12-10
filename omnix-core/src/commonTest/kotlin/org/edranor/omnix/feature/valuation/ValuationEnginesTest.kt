@@ -31,6 +31,7 @@ import org.edranor.omnix.feature.valuation.domain.CrossStateReplacementResolver
 import org.edranor.omnix.feature.valuation.domain.FaceValueResolver
 import org.edranor.omnix.feature.valuation.domain.FaceValueValidityGuard
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
+import org.edranor.omnix.feature.valuation.domain.MarketStateResolver
 import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
 import org.edranor.omnix.feature.valuation.domain.PortfolioSnapshotAnalytics
@@ -1519,6 +1520,13 @@ class ValuationEnginesTest {
         // All SLAB_GRADING_SERVICES (including PSA, CGC, BGS, SGC, CAC) infer graded_ms_pf from condition text
         assertEquals("graded_ms_pf", ValuationWorkbenchEngine.inferMarketStateFromCondition("PSA 10"))
         assertEquals("graded_ms_pf", ValuationWorkbenchEngine.inferMarketStateFromCondition("CGC 9.8"))
+
+        // Certified grade label formatter avoids duplicating service prefix and returns null when grade is blank
+        assertEquals("PCGS MS-65", MarketStateResolver.formatCertifiedGradeLabel("PCGS", "MS-65"))
+        assertEquals("PCGS MS-65", MarketStateResolver.formatCertifiedGradeLabel("PCGS", "PCGS MS-65"))
+        assertEquals("PCGS MS-65", MarketStateResolver.formatCertifiedGradeLabel("PCGS Gold Shield", "PCGS MS-65"))
+        assertEquals("MS-65", MarketStateResolver.formatCertifiedGradeLabel(null, "MS-65"))
+        assertNull(MarketStateResolver.formatCertifiedGradeLabel("PCGS", "  "))
 
         // Grade-matched comps surface first with exact MS-65 median, separate from broader MS-63 comps
         val comps =

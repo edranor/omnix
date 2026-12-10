@@ -61,6 +61,24 @@ object MarketStateResolver {
     fun isSlabGradingService(certService: String?): Boolean = extractSlabServiceTokens(certService).isNotEmpty()
 
     /**
+     * Formats a concise certified grade label (e.g., `"PCGS MS-65"`) without duplicating the
+     * service prefix when [certGrade] already starts with [certService] or its slab token.
+     */
+    fun formatCertifiedGradeLabel(
+        certService: String?,
+        certGrade: String?,
+    ): String? {
+        val cleanGrade = certGrade?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val cleanService = certService?.trim()?.takeIf { it.isNotEmpty() } ?: return cleanGrade
+        val lowerGrade = cleanGrade.lowercase()
+        val lowerService = cleanService.lowercase()
+        if (lowerGrade.startsWith(lowerService)) return cleanGrade
+        val serviceTokens = extractSlabServiceTokens(cleanService)
+        if (serviceTokens.any { lowerGrade.startsWith(it) }) return cleanGrade
+        return "$cleanService $cleanGrade"
+    }
+
+    /**
      * Returns `true` when a logged comp's [compGradeLabel] matches a specimen's [certGrade]
      * (normalizing spacing/punctuation such as `MS-65` vs `MS 65` vs `MS65`) and does not
      * contradict [certService] with a different slabbing company.

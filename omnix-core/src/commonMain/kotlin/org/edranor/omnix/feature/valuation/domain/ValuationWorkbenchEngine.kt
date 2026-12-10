@@ -775,7 +775,7 @@ object ValuationWorkbenchEngine {
                 recencyDaysThreshold = recencyDaysThreshold,
             ).firstOrNull() ?: return null
 
-        val certDisplay = listOfNotNull(certService?.trim()?.takeIf { it.isNotEmpty() }, cleanGrade).joinToString(" ")
+        val certDisplay = MarketStateResolver.formatCertifiedGradeLabel(certService, cleanGrade) ?: cleanGrade
         val amount = if (formatFactor == 1.0) summary.median else roundToStep(summary.median * formatFactor, roundingStep)
         return ValuationSuggestion(
             basis = ValuationBasis.COMPS_MEDIAN,

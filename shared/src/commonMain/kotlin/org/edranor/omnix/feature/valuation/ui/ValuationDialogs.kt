@@ -79,11 +79,12 @@ private fun formatPublisherOptionLabel(publisher: PublisherModel): String =
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod")
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod", "LongParameterList")
 internal fun AddMarketCompDialog(
     referenceItemId: String,
     defaultCurrency: String,
     initialMarketState: String = ValuationTriageEngine.DEFAULT_MARKET_STATE,
+    initialGradeLabel: String = "",
     onDismiss: () -> Unit,
     onSave: (MarketCompModel) -> Unit,
 ) {
@@ -91,7 +92,7 @@ internal fun AddMarketCompDialog(
         mutableStateOf(initialMarketState.trim().lowercase().ifBlank { ValuationTriageEngine.DEFAULT_MARKET_STATE })
     }
     var stateExpanded by remember { mutableStateOf(false) }
-    var gradeLabel by remember { mutableStateOf("") }
+    var gradeLabel by remember(initialGradeLabel) { mutableStateOf(initialGradeLabel) }
     var priceStr by remember { mutableStateOf("") }
     var shippingStr by remember { mutableStateOf("0.00") }
     var currencyStr by remember { mutableStateOf(defaultCurrency) }
@@ -453,6 +454,7 @@ internal fun MarketDataEntryDialogs(
     referenceItemId: String,
     defaultCurrency: String,
     initialMarketState: String = ValuationTriageEngine.DEFAULT_MARKET_STATE,
+    initialGradeLabel: String = "",
     catalogDefaults: BaselineCatalogDefaultsContext = BaselineCatalogDefaultsContext(),
     showAddCompDialog: Boolean,
     showAddBaselineDialog: Boolean,
@@ -466,6 +468,7 @@ internal fun MarketDataEntryDialogs(
             referenceItemId = referenceItemId,
             defaultCurrency = defaultCurrency,
             initialMarketState = initialMarketState,
+            initialGradeLabel = initialGradeLabel,
             onDismiss = onDismissCompDialog,
             onSave = { comp ->
                 onSaveComp(comp)

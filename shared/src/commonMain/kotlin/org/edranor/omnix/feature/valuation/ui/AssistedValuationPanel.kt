@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.valuation.domain.FaceValueResolver
 import org.edranor.omnix.feature.valuation.domain.InventoryValuationHistoryModel
+import org.edranor.omnix.feature.valuation.domain.MarketStateResolver
 import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
 import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
@@ -346,6 +347,7 @@ fun AssistedValuationPanel(
         referenceItemId = referenceItemId,
         defaultCurrency = currency.ifBlank { state.baseCurrency },
         initialMarketState = inferredState ?: ValuationTriageEngine.DEFAULT_MARKET_STATE,
+        initialGradeLabel = MarketStateResolver.formatCertifiedGradeLabel(certService, certGrade).orEmpty(),
         catalogDefaults =
             BaselineCatalogDefaultsContext(
                 publishers = state.publishers,
