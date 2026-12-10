@@ -80,7 +80,7 @@ fun EmbeddedImageGallery(
                         LaunchedEffect(currentImagePath) {
                             if (currentImagePath.startsWith("db://image/")) {
                                 val id = currentImagePath.removePrefix("db://image/")
-                                val blob = onLoadImageBlob?.invoke(id)
+                                val blob = onLoadImageBlob(id)
                                 if (blob != null) {
                                     val bmp = org.edranor.omnix.core.utils.decodeImageBitmap(blob, targetSize = 512)
                                     loadedBitmap = bmp

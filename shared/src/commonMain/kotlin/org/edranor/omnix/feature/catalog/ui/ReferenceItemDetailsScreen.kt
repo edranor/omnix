@@ -661,7 +661,7 @@ fun ReferenceItemDetailsScreen(
                                                     { invId ->
                                                         callback(
                                                             invId,
-                                                            currentItem?.categoryId?.value,
+                                                            currentItem.categoryId?.value,
                                                             buildViewInInventoryQuery(invId),
                                                         )
                                                     }

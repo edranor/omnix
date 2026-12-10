@@ -197,12 +197,12 @@ fun ColumnSettingsFieldsSection(
                         val wrap =
                             state.columnWraps[column.id]
                                 ?: state.columnWraps[column.internalName]
-                                ?: mapping?.let { state.columnWraps[it] }
+                                ?: state.columnWraps[mapping]
                                 ?: column.wrap
                         val reserveSpace =
                             state.columnReserveSpaces[column.id]
                                 ?: state.columnReserveSpaces[column.internalName]
-                                ?: mapping?.let { state.columnReserveSpaces[it] }
+                                ?: state.columnReserveSpaces[mapping]
                                 ?: column.reserveSpace
 
                         ColumnSettingsRow(

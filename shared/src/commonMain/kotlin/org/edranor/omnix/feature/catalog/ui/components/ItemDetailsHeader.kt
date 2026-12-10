@@ -323,16 +323,14 @@ private fun ItemDetailsMoreMenu(
                     },
                     onClick = {
                         menuExpanded = false
-                        if (item != null) {
-                            tracker?.setActiveItem(
-                                ActiveItemInfo(
-                                    id = item.id,
-                                    title = item.displayTitle,
-                                    catalogCode = item.catalogCode,
-                                    categoryId = item.categoryId?.value,
-                                ),
-                            )
-                        }
+                        tracker?.setActiveItem(
+                            ActiveItemInfo(
+                                id = item.id,
+                                title = item.displayTitle,
+                                catalogCode = item.catalogCode,
+                                categoryId = item.categoryId?.value,
+                            ),
+                        )
                         uriHandler.openUri(externalUrl)
                     },
                 )

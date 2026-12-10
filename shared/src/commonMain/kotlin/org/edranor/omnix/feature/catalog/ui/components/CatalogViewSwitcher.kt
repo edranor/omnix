@@ -172,6 +172,5 @@ fun CatalogViewSwitcher(
                 autoFocus = autoFocus,
             )
         }
-        else -> {}
     }
 }
