@@ -699,6 +699,12 @@ fun InventoryAllocationDialog(
                                                         catalogReplacementPercent =
                                                             replacementDefaults?.catalogPercent
                                                                 ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
+                                                        applyFloorToCatalogBaseline =
+                                                            replacementDefaults?.applyFloorToCatalogBaseline
+                                                                ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
+                                                        roundingStep =
+                                                            replacementDefaults?.roundingStep
+                                                                ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
                                                     )
                                             val derivedHint =
                                                 derivedReplacement?.let {

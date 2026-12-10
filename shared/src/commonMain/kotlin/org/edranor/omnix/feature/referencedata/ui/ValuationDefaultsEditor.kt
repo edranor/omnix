@@ -19,6 +19,8 @@ package org.edranor.omnix.feature.referencedata.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -96,8 +99,8 @@ fun ValuationDefaultsEditor(
         DatabaseReplacementDefaultCard(
             valState = valState,
             currency = currency,
-            onSave = { mult, floor, useCat, catPct ->
-                viewModel.updateReplacementValueDefaults(mult, floor, useCat, catPct)
+            onSave = { mult, floor, useCat, catPct, applyFloorToCat, step ->
+                viewModel.updateReplacementValueDefaults(mult, floor, useCat, catPct, applyFloorToCat, step)
             },
             onReset = viewModel::resetReplacementValueDefaults,
         )
@@ -196,12 +199,13 @@ private fun CategoryOverridesSummaryCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 @Suppress("LongMethod")
 private fun DatabaseReplacementDefaultCard(
     valState: ValuationWorkbenchUiState,
     currency: String,
-    onSave: (Double, Double, Boolean, Double) -> Unit,
+    onSave: (Double, Double, Boolean, Double, Boolean, Double) -> Unit,
     onReset: () -> Unit,
 ) {
     var useCatalogBaseline by remember(valState.replacementUseCatalogBaseline) {
@@ -210,6 +214,12 @@ private fun DatabaseReplacementDefaultCard(
     var catalogPercentText by remember(valState.replacementCatalogPercent) {
         val pct = valState.replacementCatalogPercent
         mutableStateOf(if (pct % 1.0 == 0.0) pct.toLong().toString() else pct.toString())
+    }
+    var applyFloorToCatalog by remember(valState.replacementApplyFloorToCatalogBaseline) {
+        mutableStateOf(valState.replacementApplyFloorToCatalogBaseline)
+    }
+    var roundingStep by remember(valState.valuationRoundingStep) {
+        mutableStateOf(valState.valuationRoundingStep)
     }
     var multiplierText by remember(valState.replacementValueMultiplier) {
         mutableStateOf(valState.replacementValueMultiplier.toString())
@@ -226,7 +236,9 @@ private fun DatabaseReplacementDefaultCard(
         parsedMult != valState.replacementValueMultiplier ||
             parsedFloor != valState.replacementValueFloor ||
             useCatalogBaseline != valState.replacementUseCatalogBaseline ||
-            effectiveCatPct != valState.replacementCatalogPercent
+            effectiveCatPct != valState.replacementCatalogPercent ||
+            applyFloorToCatalog != valState.replacementApplyFloorToCatalogBaseline ||
+            roundingStep != valState.valuationRoundingStep
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -248,6 +260,8 @@ private fun DatabaseReplacementDefaultCard(
                         floor = valState.appDefaultReplacementFloor,
                         useCatalogBaseline = valState.appDefaultReplacementUseCatalogBaseline,
                         catalogPercent = valState.appDefaultReplacementCatalogPercent,
+                        applyFloorToCatalogBaseline = valState.appDefaultReplacementApplyFloorToCatalog,
+                        roundingStep = valState.appDefaultValuationRoundingStep,
                     )
                 val appSummary = appDef.formatSummary(currency, formatTwoDecimals(appDef.floor))
                 val statusText =
@@ -295,6 +309,28 @@ private fun DatabaseReplacementDefaultCard(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(0.5f),
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Apply minimum retail floor to Catalog %",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        )
+                        Text(
+                            text = "Ensures catalog-based replacement values never drop below the minimum retail floor.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = applyFloorToCatalog,
+                        onCheckedChange = { applyFloorToCatalog = it },
+                    )
+                }
             }
 
             Row(
@@ -319,6 +355,31 @@ private fun DatabaseReplacementDefaultCard(
                 )
             }
 
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Calculated Price Rounding Step",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                )
+                Text(
+                    text = "Rounds auto-calculated valuations (rules, comps median, melt, replacement) to this increment. Manual overrides and fixed bulk floors stay exact.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.ALLOWED_ROUNDING_STEPS.forEach { step ->
+                        val stepLabel = if (step == 0.01) "0.01 (Exact)" else formatTwoDecimals(step)
+                        FilterChip(
+                            selected = roundingStep == step,
+                            onClick = { roundingStep = step },
+                            label = { Text(stepLabel) },
+                        )
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -335,7 +396,14 @@ private fun DatabaseReplacementDefaultCard(
                     enabled = isValid && (hasChanges || !valState.hasDatabaseReplacementOverride),
                     onClick = {
                         if (parsedMult != null && parsedFloor != null) {
-                            onSave(parsedMult, parsedFloor, useCatalogBaseline, effectiveCatPct)
+                            onSave(
+                                parsedMult,
+                                parsedFloor,
+                                useCatalogBaseline,
+                                effectiveCatPct,
+                                applyFloorToCatalog,
+                                roundingStep,
+                            )
                         }
                     },
                 ) {

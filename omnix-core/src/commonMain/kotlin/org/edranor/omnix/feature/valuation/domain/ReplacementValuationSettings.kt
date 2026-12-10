@@ -22,19 +22,25 @@ import org.edranor.omnix.domain.repository.SettingsRepository
 
 /**
  * Effective settings used when deriving replacement/insurance value:
- * - When [useCatalogBaseline] is `true` and a state catalog baseline exists: `baseline * (catalogPercent / 100.0)`
- * - Otherwise (or when no catalog baseline exists): `max(resale * multiplier, floor)`
+ * - When [useCatalogBaseline] is `true` and a state catalog baseline exists:
+ *   `roundToStep(baseline * (catalogPercent / 100.0), roundingStep)`, optionally clamped to `floor`
+ *   when [applyFloorToCatalogBaseline] is `true`
+ * - Otherwise (or when no catalog baseline exists):
+ *   `max(roundToStep(resale * multiplier, roundingStep), floor)`
  */
 data class ReplacementDefaults(
     val multiplier: Double,
     val floor: Double,
     val useCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
     val catalogPercent: Double = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
+    val applyFloorToCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
+    val roundingStep: Double = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
 ) {
-    /** Derives replacement/insurance value from [resaleValue]: `max(resaleValue * multiplier, floor)`. */
-    fun deriveFromResale(resaleValue: Double): Double = maxOf(resaleValue * multiplier, floor)
+    /** Derives replacement/insurance value from [resaleValue]: `max(roundToStep(resaleValue * multiplier, roundingStep), floor)`. */
+    fun deriveFromResale(resaleValue: Double): Double =
+        maxOf(ValuationWorkbenchEngine.roundToStep(resaleValue * multiplier, roundingStep), floor)
 
-    /** Formats a compact summary of the active replacement policy (e.g. `30% cat / 1.5× / 0.10 GBP`). */
+    /** Formats a compact summary of the active replacement policy (e.g. `30% catalog • 1.5× / 0.10 GBP • step 0.05`). */
     fun formatSummary(
         currency: String,
         formattedFloor: String,
@@ -47,11 +53,13 @@ data class ReplacementDefaults(
                     } else {
                         "$catalogPercent%"
                     }
-                "$pctStr catalog"
+                val floorHint = if (applyFloorToCatalogBaseline) "" else " (no floor)"
+                "$pctStr catalog$floorHint"
             } else {
                 "Resale only"
             }
-        return "$catPart • $multiplier× / $formattedFloor $currency"
+        val stepPart = org.edranor.omnix.core.utils.formatTwoDecimals(roundingStep)
+        return "$catPart • $multiplier× / $formattedFloor $currency • step $stepPart"
     }
 }
 
@@ -64,9 +72,17 @@ data class PartialReplacementOverrides(
     val floor: Double? = null,
     val useCatalogBaseline: Boolean? = null,
     val catalogPercent: Double? = null,
+    val applyFloorToCatalogBaseline: Boolean? = null,
+    val roundingStep: Double? = null,
 ) {
     val isEmpty: Boolean
-        get() = multiplier == null && floor == null && useCatalogBaseline == null && catalogPercent == null
+        get() =
+            multiplier == null &&
+                floor == null &&
+                useCatalogBaseline == null &&
+                catalogPercent == null &&
+                applyFloorToCatalogBaseline == null &&
+                roundingStep == null
 }
 
 /**
@@ -106,10 +122,14 @@ object ReplacementValuationSettings {
     const val KEY_FLOOR = "valuation_replacement_floor"
     const val KEY_USE_CATALOG_BASELINE = "valuation_replacement_use_catalog_baseline"
     const val KEY_CATALOG_PERCENT = "valuation_replacement_catalog_percent"
+    const val KEY_APPLY_FLOOR_TO_CATALOG = "valuation_replacement_apply_floor_to_catalog"
+    const val KEY_ROUNDING_STEP = "valuation_rounding_step"
     private const val CATEGORY_MULTIPLIER_PREFIX = "$KEY_MULTIPLIER.category."
     private const val CATEGORY_FLOOR_PREFIX = "$KEY_FLOOR.category."
     private const val CATEGORY_USE_CATALOG_PREFIX = "$KEY_USE_CATALOG_BASELINE.category."
     private const val CATEGORY_CATALOG_PERCENT_PREFIX = "$KEY_CATALOG_PERCENT.category."
+    private const val CATEGORY_APPLY_FLOOR_TO_CATALOG_PREFIX = "$KEY_APPLY_FLOOR_TO_CATALOG.category."
+    private const val CATEGORY_ROUNDING_STEP_PREFIX = "$KEY_ROUNDING_STEP.category."
 
     /** Returns the `system_settings` key for a category-specific multiplier override. */
     fun categoryMultiplierKey(categoryId: String): String = "$CATEGORY_MULTIPLIER_PREFIX${categoryId.trim()}"
@@ -123,8 +143,17 @@ object ReplacementValuationSettings {
     /** Returns the `system_settings` key for a category-specific catalog replacement % override. */
     fun categoryCatalogPercentKey(categoryId: String): String = "$CATEGORY_CATALOG_PERCENT_PREFIX${categoryId.trim()}"
 
+    /** Returns the `system_settings` key for a category-specific apply-floor-to-catalog override. */
+    fun categoryApplyFloorToCatalogKey(categoryId: String): String = "$CATEGORY_APPLY_FLOOR_TO_CATALOG_PREFIX${categoryId.trim()}"
+
+    /** Returns the `system_settings` key for a category-specific rounding step override. */
+    fun categoryRoundingStepKey(categoryId: String): String = "$CATEGORY_ROUNDING_STEP_PREFIX${categoryId.trim()}"
+
     /** Parses a non-negative double setting value, returning `null` if missing or invalid. */
     fun parseNonNegativeDouble(raw: String?): Double? = raw?.trim()?.toDoubleOrNull()?.takeIf { it >= 0.0 }
+
+    /** Parses a strictly positive double setting value, returning `null` if missing or invalid. */
+    fun parsePositiveDouble(raw: String?): Double? = raw?.trim()?.toDoubleOrNull()?.takeIf { it > 0.0 }
 
     /** Parses a boolean setting value (`true`/`false`), returning `null` if missing or invalid. */
     fun parseBoolean(raw: String?): Boolean? =
@@ -138,23 +167,30 @@ object ReplacementValuationSettings {
      * Resolves the full replacement settings snapshot (DB default, app default, and all per-category
      * overrides) from a preloaded `system_settings` map in a single pass.
      */
+    @Suppress("LongParameterList")
     fun resolveAll(
         allDatabaseSettings: Map<String, String>,
         appDefaultMultiplier: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
         appDefaultFloor: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
         appDefaultUseCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
         appDefaultCatalogPercent: Double = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
+        appDefaultApplyFloorToCatalog: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
+        appDefaultRoundingStep: Double = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
     ): ResolvedReplacementSettings {
         val dbMult = parseNonNegativeDouble(allDatabaseSettings[KEY_MULTIPLIER])
         val dbFloor = parseNonNegativeDouble(allDatabaseSettings[KEY_FLOOR])
         val dbUseCatalog = parseBoolean(allDatabaseSettings[KEY_USE_CATALOG_BASELINE])
         val dbCatalogPercent = parseNonNegativeDouble(allDatabaseSettings[KEY_CATALOG_PERCENT])
+        val dbApplyFloorToCatalog = parseBoolean(allDatabaseSettings[KEY_APPLY_FLOOR_TO_CATALOG])
+        val dbRoundingStep = parsePositiveDouble(allDatabaseSettings[KEY_ROUNDING_STEP])
         val appDefault =
             ReplacementDefaults(
                 multiplier = appDefaultMultiplier,
                 floor = appDefaultFloor,
                 useCatalogBaseline = appDefaultUseCatalogBaseline,
                 catalogPercent = appDefaultCatalogPercent,
+                applyFloorToCatalogBaseline = appDefaultApplyFloorToCatalog,
+                roundingStep = appDefaultRoundingStep,
             )
         val dbDefault =
             ReplacementDefaults(
@@ -162,6 +198,8 @@ object ReplacementValuationSettings {
                 floor = dbFloor ?: appDefaultFloor,
                 useCatalogBaseline = dbUseCatalog ?: appDefaultUseCatalogBaseline,
                 catalogPercent = dbCatalogPercent ?: appDefaultCatalogPercent,
+                applyFloorToCatalogBaseline = dbApplyFloorToCatalog ?: appDefaultApplyFloorToCatalog,
+                roundingStep = dbRoundingStep ?: appDefaultRoundingStep,
             )
         val rawCategoryOverrides = extractRawCategoryOverrides(allDatabaseSettings)
         val categoryOverrides =
@@ -171,13 +209,20 @@ object ReplacementValuationSettings {
                     floor = raw.floor ?: dbDefault.floor,
                     useCatalogBaseline = raw.useCatalogBaseline ?: dbDefault.useCatalogBaseline,
                     catalogPercent = raw.catalogPercent ?: dbDefault.catalogPercent,
+                    applyFloorToCatalogBaseline = raw.applyFloorToCatalogBaseline ?: dbDefault.applyFloorToCatalogBaseline,
+                    roundingStep = raw.roundingStep ?: dbDefault.roundingStep,
                 )
             }
         return ResolvedReplacementSettings(
             databaseDefault = dbDefault,
             appDefault = appDefault,
             hasDatabaseOverride =
-                dbMult != null || dbFloor != null || dbUseCatalog != null || dbCatalogPercent != null,
+                dbMult != null ||
+                    dbFloor != null ||
+                    dbUseCatalog != null ||
+                    dbCatalogPercent != null ||
+                    dbApplyFloorToCatalog != null ||
+                    dbRoundingStep != null,
             categoryOverrides = categoryOverrides,
             rawCategoryOverrides = rawCategoryOverrides,
         )
@@ -204,6 +249,12 @@ object ReplacementValuationSettings {
             appDefaultCatalogPercent =
                 settingsRepository?.replacementCatalogPercent?.value
                     ?: SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
+            appDefaultApplyFloorToCatalog =
+                settingsRepository?.replacementApplyFloorToCatalogBaseline?.value
+                    ?: SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
+            appDefaultRoundingStep =
+                settingsRepository?.valuationRoundingStep?.value
+                    ?: SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
         )
 
     /**
@@ -255,6 +306,8 @@ object ReplacementValuationSettings {
         val floorByCat = mutableMapOf<String, Double>()
         val useCatalogByCat = mutableMapOf<String, Boolean>()
         val catalogPctByCat = mutableMapOf<String, Double>()
+        val applyFloorByCat = mutableMapOf<String, Boolean>()
+        val roundingStepByCat = mutableMapOf<String, Double>()
         for ((key, rawValue) in allDatabaseSettings) {
             when {
                 key.startsWith(CATEGORY_MULTIPLIER_PREFIX) -> {
@@ -277,15 +330,33 @@ object ReplacementValuationSettings {
                     val parsed = parseNonNegativeDouble(rawValue)
                     if (catId.isNotEmpty() && parsed != null) catalogPctByCat[catId] = parsed
                 }
+                key.startsWith(CATEGORY_APPLY_FLOOR_TO_CATALOG_PREFIX) -> {
+                    val catId = key.removePrefix(CATEGORY_APPLY_FLOOR_TO_CATALOG_PREFIX).trim()
+                    val parsed = parseBoolean(rawValue)
+                    if (catId.isNotEmpty() && parsed != null) applyFloorByCat[catId] = parsed
+                }
+                key.startsWith(CATEGORY_ROUNDING_STEP_PREFIX) -> {
+                    val catId = key.removePrefix(CATEGORY_ROUNDING_STEP_PREFIX).trim()
+                    val parsed = parsePositiveDouble(rawValue)
+                    if (catId.isNotEmpty() && parsed != null) roundingStepByCat[catId] = parsed
+                }
             }
         }
-        val allCatIds = multByCat.keys + floorByCat.keys + useCatalogByCat.keys + catalogPctByCat.keys
+        val allCatIds =
+            multByCat.keys +
+                floorByCat.keys +
+                useCatalogByCat.keys +
+                catalogPctByCat.keys +
+                applyFloorByCat.keys +
+                roundingStepByCat.keys
         return allCatIds.associateWith { catId ->
             PartialReplacementOverrides(
                 multiplier = multByCat[catId],
                 floor = floorByCat[catId],
                 useCatalogBaseline = useCatalogByCat[catId],
                 catalogPercent = catalogPctByCat[catId],
+                applyFloorToCatalogBaseline = applyFloorByCat[catId],
+                roundingStep = roundingStepByCat[catId],
             )
         }
     }
@@ -304,21 +375,29 @@ object ReplacementValuationSettings {
                 floor = raw.floor ?: fallbackDefaults.floor,
                 useCatalogBaseline = raw.useCatalogBaseline ?: fallbackDefaults.useCatalogBaseline,
                 catalogPercent = raw.catalogPercent ?: fallbackDefaults.catalogPercent,
+                applyFloorToCatalogBaseline = raw.applyFloorToCatalogBaseline ?: fallbackDefaults.applyFloorToCatalogBaseline,
+                roundingStep = raw.roundingStep ?: fallbackDefaults.roundingStep,
             )
         }
 
     /** Saves database-wide replacement defaults directly inside the active SQLite database. */
+    @Suppress("LongParameterList")
     fun saveDatabaseOverrides(
         databaseSettingsRepository: DatabaseSettingsRepository,
         multiplier: Double,
         floor: Double,
         useCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
         catalogPercent: Double = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
+        applyFloorToCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
+        roundingStep: Double = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
     ) {
         databaseSettingsRepository.upsertSetting(KEY_MULTIPLIER, multiplier.coerceAtLeast(0.0).toString())
         databaseSettingsRepository.upsertSetting(KEY_FLOOR, floor.coerceAtLeast(0.0).toString())
         databaseSettingsRepository.upsertSetting(KEY_USE_CATALOG_BASELINE, useCatalogBaseline.toString())
         databaseSettingsRepository.upsertSetting(KEY_CATALOG_PERCENT, catalogPercent.coerceAtLeast(0.0).toString())
+        databaseSettingsRepository.upsertSetting(KEY_APPLY_FLOOR_TO_CATALOG, applyFloorToCatalogBaseline.toString())
+        val safeStep = if (roundingStep > 0.0) roundingStep else SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP
+        databaseSettingsRepository.upsertSetting(KEY_ROUNDING_STEP, safeStep.toString())
     }
 
     /** Removes database-wide replacement overrides so the database inherits the app-wide defaults. */
@@ -327,6 +406,8 @@ object ReplacementValuationSettings {
         databaseSettingsRepository.deleteSetting(KEY_FLOOR)
         databaseSettingsRepository.deleteSetting(KEY_USE_CATALOG_BASELINE)
         databaseSettingsRepository.deleteSetting(KEY_CATALOG_PERCENT)
+        databaseSettingsRepository.deleteSetting(KEY_APPLY_FLOOR_TO_CATALOG)
+        databaseSettingsRepository.deleteSetting(KEY_ROUNDING_STEP)
     }
 
     /**
@@ -341,6 +422,8 @@ object ReplacementValuationSettings {
         floor: Double?,
         useCatalogBaseline: Boolean? = null,
         catalogPercent: Double? = null,
+        applyFloorToCatalogBaseline: Boolean? = null,
+        roundingStep: Double? = null,
     ) {
         val cleanId = categoryId.trim()
         if (cleanId.isEmpty()) return
@@ -364,6 +447,19 @@ object ReplacementValuationSettings {
         } else {
             databaseSettingsRepository.deleteSetting(categoryCatalogPercentKey(cleanId))
         }
+        if (applyFloorToCatalogBaseline != null) {
+            databaseSettingsRepository.upsertSetting(
+                categoryApplyFloorToCatalogKey(cleanId),
+                applyFloorToCatalogBaseline.toString(),
+            )
+        } else {
+            databaseSettingsRepository.deleteSetting(categoryApplyFloorToCatalogKey(cleanId))
+        }
+        if (roundingStep != null && roundingStep > 0.0) {
+            databaseSettingsRepository.upsertSetting(categoryRoundingStepKey(cleanId), roundingStep.toString())
+        } else {
+            databaseSettingsRepository.deleteSetting(categoryRoundingStepKey(cleanId))
+        }
     }
 
     /** Removes category-specific replacement overrides so [categoryId] inherits the database/app defaults. */
@@ -377,6 +473,8 @@ object ReplacementValuationSettings {
         databaseSettingsRepository.deleteSetting(categoryFloorKey(cleanId))
         databaseSettingsRepository.deleteSetting(categoryUseCatalogBaselineKey(cleanId))
         databaseSettingsRepository.deleteSetting(categoryCatalogPercentKey(cleanId))
+        databaseSettingsRepository.deleteSetting(categoryApplyFloorToCatalogKey(cleanId))
+        databaseSettingsRepository.deleteSetting(categoryRoundingStepKey(cleanId))
     }
 
     /** Returns `true` if the active database stores a custom database-wide replacement override. */
@@ -385,6 +483,8 @@ object ReplacementValuationSettings {
         return parseNonNegativeDouble(databaseSettingsRepository.getSetting(KEY_MULTIPLIER)) != null ||
             parseNonNegativeDouble(databaseSettingsRepository.getSetting(KEY_FLOOR)) != null ||
             parseBoolean(databaseSettingsRepository.getSetting(KEY_USE_CATALOG_BASELINE)) != null ||
-            parseNonNegativeDouble(databaseSettingsRepository.getSetting(KEY_CATALOG_PERCENT)) != null
+            parseNonNegativeDouble(databaseSettingsRepository.getSetting(KEY_CATALOG_PERCENT)) != null ||
+            parseBoolean(databaseSettingsRepository.getSetting(KEY_APPLY_FLOOR_TO_CATALOG)) != null ||
+            parsePositiveDouble(databaseSettingsRepository.getSetting(KEY_ROUNDING_STEP)) != null
     }
 }

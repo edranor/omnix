@@ -163,6 +163,7 @@ object ValuationTriageEngine {
         ratesToBase: Map<String, Double>,
         baseCurrency: String,
         protectedStorefrontInventoryIds: Set<String> = emptySet(),
+        roundingStep: Double = ValuationWorkbenchEngine.DEFAULT_VALUATION_ROUNDING_STEP,
     ): List<CompValuationDriftItem> {
         val activeComps = marketComps.filter { !it.isExcluded }
         if (activeComps.isEmpty()) return emptyList()
@@ -204,7 +205,7 @@ object ValuationTriageEngine {
                 catalogCode = ref?.catalogCode,
                 marketState = stateCode,
                 compCount = comps.size,
-                medianValue = median,
+                medianValue = ValuationWorkbenchEngine.roundToStep(median, roundingStep),
                 currencyCode = baseCurrency,
                 latestSaleDate = comps.mapNotNull { it.saleDate.takeIf(String::isNotBlank) }.maxOrNull(),
                 ownedInventoryItemId = matchedInv?.id,
@@ -229,6 +230,8 @@ object ValuationTriageEngine {
         replacementFloor: Double = ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR,
         replacementUseCatalogBaseline: Boolean = ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
         replacementCatalogPercent: Double = ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
+        replacementApplyFloorToCatalogBaseline: Boolean = ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
+        valuationRoundingStep: Double = ValuationWorkbenchEngine.DEFAULT_VALUATION_ROUNDING_STEP,
         referenceItemsById: Map<String, ReferenceItemModel> = emptyMap(),
         categoryReplacementOverrides: Map<String, ReplacementDefaults> = emptyMap(),
     ): ValuationPortfolioSummary {
@@ -265,6 +268,9 @@ object ValuationTriageEngine {
                     replacementFloor = catDefaults?.floor ?: replacementFloor,
                     useCatalogBaseline = catDefaults?.useCatalogBaseline ?: replacementUseCatalogBaseline,
                     catalogReplacementPercent = catDefaults?.catalogPercent ?: replacementCatalogPercent,
+                    applyFloorToCatalogBaseline =
+                        catDefaults?.applyFloorToCatalogBaseline ?: replacementApplyFloorToCatalogBaseline,
+                    roundingStep = catDefaults?.roundingStep ?: valuationRoundingStep,
                 )
             if (resolvedReplacement != null) {
                 totalReplacement += resolvedReplacement.amount
@@ -456,35 +462,11 @@ object ValuationTriageEngine {
             val safeTitle = ref.displayTitle.ifBlank { "Untitled Item" }
 
             if (item.id in protectedStorefrontInventoryIds) {
-                return@mapNotNull BatchRulePreviewItem(
-                    inventoryItemId = item.id,
-                    referenceItemId = refId,
-                    title = safeTitle,
-                    catalogCode = ref.catalogCode,
-                    conditionCode = item.conditionCode,
-                    currencyCode = itemCurrency,
-                    oldValue = item.currentValue,
-                    newValue = null,
-                    basis = null,
-                    ruleName = null,
-                    skippedReason = "Active Storefront Listing",
-                )
+                return@mapNotNull skippedPreviewItem(item, refId, safeTitle, ref.catalogCode, itemCurrency, "Active Storefront Listing")
             }
 
             if (item.valuationLocked) {
-                return@mapNotNull BatchRulePreviewItem(
-                    inventoryItemId = item.id,
-                    referenceItemId = refId,
-                    title = safeTitle,
-                    catalogCode = ref.catalogCode,
-                    conditionCode = item.conditionCode,
-                    currencyCode = itemCurrency,
-                    oldValue = item.currentValue,
-                    newValue = null,
-                    basis = null,
-                    ruleName = null,
-                    skippedReason = "Valuation Locked",
-                )
+                return@mapNotNull skippedPreviewItem(item, refId, safeTitle, ref.catalogCode, itemCurrency, "Valuation Locked")
             }
 
             val inferredState = ValuationWorkbenchEngine.inferMarketStateFromCondition(item.conditionCode)
@@ -512,15 +494,18 @@ object ValuationTriageEngine {
                     ratesToBase = ratesToBase,
                 ) ?: return@mapNotNull null
 
+            val effectiveDefaults = replacementSettings?.effectiveFor(ref.categoryId?.value)
+            val effectiveRoundingStep =
+                effectiveDefaults?.roundingStep ?: ValuationWorkbenchEngine.DEFAULT_VALUATION_ROUNDING_STEP
             val suggestion =
                 ValuationWorkbenchEngine.evaluateRule(
                     rule = matchedRule,
                     baseline = matchingBaseline,
                     targetCurrency = itemCurrency,
                     ratesToBase = ratesToBase,
+                    roundingStep = effectiveRoundingStep,
                 ) ?: return@mapNotNull null
 
-            val effectiveDefaults = replacementSettings?.effectiveFor(ref.categoryId?.value)
             val projectedReplacement =
                 ValuationWorkbenchEngine.resolveReplacementValue(
                     targetCurrency = itemCurrency,
@@ -534,6 +519,10 @@ object ValuationTriageEngine {
                     replacementFloor = effectiveDefaults?.floor ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR,
                     useCatalogBaseline = effectiveDefaults?.useCatalogBaseline ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
                     catalogReplacementPercent = effectiveDefaults?.catalogPercent ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
+                    applyFloorToCatalogBaseline =
+                        effectiveDefaults?.applyFloorToCatalogBaseline
+                            ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
+                    roundingStep = effectiveRoundingStep,
                 )?.amount
 
             BatchRulePreviewItem(
@@ -552,6 +541,29 @@ object ValuationTriageEngine {
             )
         }
     }
+
+    @Suppress("LongParameterList")
+    private fun skippedPreviewItem(
+        item: InventoryItemModel,
+        referenceItemId: String,
+        title: String,
+        catalogCode: String?,
+        currencyCode: String,
+        reason: String,
+    ): BatchRulePreviewItem =
+        BatchRulePreviewItem(
+            inventoryItemId = item.id,
+            referenceItemId = referenceItemId,
+            title = title,
+            catalogCode = catalogCode,
+            conditionCode = item.conditionCode,
+            currencyCode = currencyCode,
+            oldValue = item.currentValue,
+            newValue = null,
+            basis = null,
+            ruleName = null,
+            skippedReason = reason,
+        )
 
     const val DEFAULT_MARKET_STATE: String = "used"
     const val BASELINE_VALUE_EPSILON: Double = 0.005

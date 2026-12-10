@@ -22,6 +22,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -754,6 +756,16 @@ private fun CategoryDetailView(
     var replacementUseCatalogOverride by remember(category?.id, isAdding, existingCatOverride?.useCatalogBaseline) {
         mutableStateOf(existingCatOverride?.useCatalogBaseline)
     }
+    var replacementApplyFloorToCatalogOverride by remember(
+        category?.id,
+        isAdding,
+        existingCatOverride?.applyFloorToCatalogBaseline,
+    ) {
+        mutableStateOf(existingCatOverride?.applyFloorToCatalogBaseline)
+    }
+    var replacementRoundingStepOverride by remember(category?.id, isAdding, existingCatOverride?.roundingStep) {
+        mutableStateOf(existingCatOverride?.roundingStep)
+    }
     var replacementCatalogPctText by remember(category?.id, isAdding, existingCatOverride?.catalogPercent) {
         val pct = existingCatOverride?.catalogPercent
         mutableStateOf(
@@ -800,6 +812,8 @@ private fun CategoryDetailView(
                     floor = parsedReplacementFloor,
                     useCatalogBaseline = replacementUseCatalogOverride,
                     catalogPercent = parsedReplacementCatalogPct,
+                    applyFloorToCatalogBaseline = replacementApplyFloorToCatalogOverride,
+                    roundingStep = replacementRoundingStepOverride,
                 )
             if (pendingOverride.isEmpty) {
                 if (existingCatOverride != null) {
@@ -812,6 +826,8 @@ private fun CategoryDetailView(
                     floor = parsedReplacementFloor,
                     useCatalogBaseline = replacementUseCatalogOverride,
                     catalogPercent = parsedReplacementCatalogPct,
+                    applyFloorToCatalogBaseline = replacementApplyFloorToCatalogOverride,
+                    roundingStep = replacementRoundingStepOverride,
                 )
             }
         }
@@ -1037,16 +1053,22 @@ private fun CategoryDetailView(
                                 useCatalogBaseline = replacementUseCatalogOverride,
                                 catalogPercentText = replacementCatalogPctText,
                                 isCatalogPercentError = isReplacementCatalogPctError,
+                                applyFloorToCatalogBaseline = replacementApplyFloorToCatalogOverride,
+                                roundingStep = replacementRoundingStepOverride,
                             ),
                         onMultiplierChange = { replacementMultText = it },
                         onFloorChange = { replacementFloorText = it },
                         onUseCatalogBaselineChange = { replacementUseCatalogOverride = it },
                         onCatalogPercentChange = { replacementCatalogPctText = it },
+                        onApplyFloorToCatalogChange = { replacementApplyFloorToCatalogOverride = it },
+                        onRoundingStepChange = { replacementRoundingStepOverride = it },
                         onClearToInherit = {
                             replacementMultText = ""
                             replacementFloorText = ""
                             replacementUseCatalogOverride = null
                             replacementCatalogPctText = ""
+                            replacementApplyFloorToCatalogOverride = null
+                            replacementRoundingStepOverride = null
                         },
                     )
                 }
@@ -1079,8 +1101,11 @@ private data class CategoryReplacementOverrideUiState(
     val useCatalogBaseline: Boolean?,
     val catalogPercentText: String,
     val isCatalogPercentError: Boolean,
+    val applyFloorToCatalogBaseline: Boolean?,
+    val roundingStep: Double?,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 @Suppress("LongParameterList", "LongMethod")
 private fun CategoryReplacementOverrideSection(
@@ -1090,11 +1115,14 @@ private fun CategoryReplacementOverrideSection(
     onFloorChange: (String) -> Unit,
     onUseCatalogBaselineChange: (Boolean?) -> Unit,
     onCatalogPercentChange: (String) -> Unit,
+    onApplyFloorToCatalogChange: (Boolean?) -> Unit,
+    onRoundingStepChange: (Double?) -> Unit,
     onClearToInherit: () -> Unit,
 ) {
     val currency = valState.baseCurrency.ifBlank { "USD" }
     val dbDef = valState.effectiveReplacementDefaults()
     val dbFloorStr = org.edranor.omnix.core.utils.formatTwoDecimals(dbDef.floor)
+    val dbStepStr = org.edranor.omnix.core.utils.formatTwoDecimals(dbDef.roundingStep)
     val dbSummary = dbDef.formatSummary(currency, dbFloorStr)
     val dbCatPctStr =
         if (dbDef.catalogPercent % 1.0 == 0.0) "${dbDef.catalogPercent.toLong()}%" else "${dbDef.catalogPercent}%"
@@ -1103,7 +1131,9 @@ private fun CategoryReplacementOverrideSection(
         state.multiplierText.isNotBlank() ||
             state.floorText.isNotBlank() ||
             state.useCatalogBaseline != null ||
-            state.catalogPercentText.isNotBlank()
+            state.catalogPercentText.isNotBlank() ||
+            state.applyFloorToCatalogBaseline != null ||
+            state.roundingStep != null
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1176,6 +1206,33 @@ private fun CategoryReplacementOverrideSection(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth(0.5f),
         )
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Catalog % Floor:",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            androidx.compose.material3.FilterChip(
+                selected = state.applyFloorToCatalogBaseline == null,
+                onClick = { onApplyFloorToCatalogChange(null) },
+                label = { Text("Inherit (${if (dbDef.applyFloorToCatalogBaseline) "Apply Floor" else "No Floor"})") },
+            )
+            androidx.compose.material3.FilterChip(
+                selected = state.applyFloorToCatalogBaseline == true,
+                onClick = { onApplyFloorToCatalogChange(true) },
+                label = { Text("Apply Floor") },
+            )
+            androidx.compose.material3.FilterChip(
+                selected = state.applyFloorToCatalogBaseline == false,
+                onClick = { onApplyFloorToCatalogChange(false) },
+                label = { Text("No Floor") },
+            )
+        }
     }
 
     Spacer(modifier = Modifier.height(12.dp))
@@ -1202,5 +1259,38 @@ private fun CategoryReplacementOverrideSection(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f),
         )
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = "Calculated Price Rounding Step (optional)",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            androidx.compose.material3.FilterChip(
+                selected = state.roundingStep == null,
+                onClick = { onRoundingStepChange(null) },
+                label = { Text("Inherit ($dbStepStr)") },
+            )
+            org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.ALLOWED_ROUNDING_STEPS.forEach { step ->
+                val stepLabel =
+                    if (step == 0.01) {
+                        "0.01 (Exact)"
+                    } else {
+                        org.edranor.omnix.core.utils.formatTwoDecimals(step)
+                    }
+                androidx.compose.material3.FilterChip(
+                    selected = state.roundingStep == step,
+                    onClick = { onRoundingStepChange(step) },
+                    label = { Text(stepLabel) },
+                )
+            }
+        }
     }
 }

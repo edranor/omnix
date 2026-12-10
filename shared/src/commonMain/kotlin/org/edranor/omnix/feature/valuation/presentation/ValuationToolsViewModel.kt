@@ -321,6 +321,8 @@ class ValuationToolsViewModel(
                     replacementFloor = replacementSettings.databaseDefault.floor,
                     replacementUseCatalogBaseline = replacementSettings.databaseDefault.useCatalogBaseline,
                     replacementCatalogPercent = replacementSettings.databaseDefault.catalogPercent,
+                    replacementApplyFloorToCatalogBaseline = replacementSettings.databaseDefault.applyFloorToCatalogBaseline,
+                    valuationRoundingStep = replacementSettings.databaseDefault.roundingStep,
                     referenceItemsById = refMap,
                     categoryReplacementOverrides = replacementSettings.categoryOverrides,
                 )
@@ -333,6 +335,7 @@ class ValuationToolsViewModel(
                     ratesToBase = ratesToBase,
                     baseCurrency = baseCurrency,
                     protectedStorefrontInventoryIds = protectedIds,
+                    roundingStep = replacementSettings.databaseDefault.roundingStep,
                 )
 
             val (refreshQuery, refreshCategoryId, refreshCountryId) =
@@ -653,6 +656,8 @@ class ValuationToolsViewModel(
                 replacementFloor = currentState.replacementSettings.databaseDefault.floor,
                 replacementUseCatalogBaseline = currentState.replacementSettings.databaseDefault.useCatalogBaseline,
                 replacementCatalogPercent = currentState.replacementSettings.databaseDefault.catalogPercent,
+                replacementApplyFloorToCatalogBaseline = currentState.replacementSettings.databaseDefault.applyFloorToCatalogBaseline,
+                valuationRoundingStep = currentState.replacementSettings.databaseDefault.roundingStep,
                 referenceItemsById = refMap,
                 categoryReplacementOverrides = currentState.replacementSettings.categoryOverrides,
             )
@@ -672,6 +677,7 @@ class ValuationToolsViewModel(
                 ratesToBase = ratesToBase,
                 baseCurrency = currentState.baseCurrency,
                 protectedStorefrontInventoryIds = cachedProtectedIds,
+                roundingStep = currentState.replacementSettings.databaseDefault.roundingStep,
             )
         _state.update {
             it.copy(
@@ -914,6 +920,8 @@ class ValuationToolsViewModel(
                 replacementFloor = currentState.replacementSettings.databaseDefault.floor,
                 replacementUseCatalogBaseline = currentState.replacementSettings.databaseDefault.useCatalogBaseline,
                 replacementCatalogPercent = currentState.replacementSettings.databaseDefault.catalogPercent,
+                replacementApplyFloorToCatalogBaseline = currentState.replacementSettings.databaseDefault.applyFloorToCatalogBaseline,
+                valuationRoundingStep = currentState.replacementSettings.databaseDefault.roundingStep,
                 referenceItemsById = refMap,
                 categoryReplacementOverrides = currentState.replacementSettings.categoryOverrides,
             )

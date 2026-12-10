@@ -136,6 +136,7 @@ fun AssistedValuationPanel(
             MeltValueCalculator.extractSpecFromDetails(map)
         }
 
+    val effectiveDefaults = state.effectiveReplacementDefaults(referenceItem?.categoryId?.value)
     val suggestions =
         remember(
             currency,
@@ -148,6 +149,7 @@ fun AssistedValuationPanel(
             state.marketComps,
             state.catalogBaselines,
             state.valuationRules,
+            effectiveDefaults.roundingStep,
         ) {
             ValuationWorkbenchEngine.buildSuggestions(
                 targetCurrency = currency,
@@ -162,6 +164,7 @@ fun AssistedValuationPanel(
                 comps = state.marketComps,
                 baselines = state.catalogBaselines,
                 rules = state.valuationRules,
+                roundingStep = effectiveDefaults.roundingStep,
             )
         }
 

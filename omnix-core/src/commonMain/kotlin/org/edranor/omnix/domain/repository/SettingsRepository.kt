@@ -87,6 +87,18 @@ interface SettingsRepository {
     /** Updates the percentage of catalog baseline applied when computing replacement/insurance value. */
     fun updateReplacementCatalogPercent(percent: Double)
 
+    /** Observable flag indicating whether the minimum retail floor applies to catalog-% replacement values. */
+    val replacementApplyFloorToCatalogBaseline: StateFlow<Boolean>
+
+    /** Updates whether the minimum retail floor applies to catalog-% replacement values. */
+    fun updateReplacementApplyFloorToCatalogBaseline(enabled: Boolean)
+
+    /** Observable rounding increment for calculated valuation amounts (e.g. 0.05; 0.01 for exact cents). */
+    val valuationRoundingStep: StateFlow<Double>
+
+    /** Updates the rounding increment for calculated valuation amounts. */
+    fun updateValuationRoundingStep(step: Double)
+
     /** Resets replacement/insurance valuation defaults to built-in values. */
     fun resetReplacementValueDefaults()
 
@@ -103,6 +115,10 @@ interface SettingsRepository {
             org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE
         const val DEFAULT_REPLACEMENT_CATALOG_PERCENT =
             org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_CATALOG_PERCENT
+        const val DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG =
+            org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG
+        const val DEFAULT_VALUATION_ROUNDING_STEP =
+            org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_VALUATION_ROUNDING_STEP
     }
 
     /** Observable state of the default storage location name for newly acquired items (e.g. "New Acquisitions"). */

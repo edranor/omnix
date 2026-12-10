@@ -33,12 +33,30 @@ object ValuationWorkbenchEngine {
     const val DEFAULT_REPLACEMENT_FLOOR: Double = 0.10
     const val DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE: Boolean = true
     const val DEFAULT_REPLACEMENT_CATALOG_PERCENT: Double = 100.0
+    const val DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG: Boolean = true
+    const val DEFAULT_VALUATION_ROUNDING_STEP: Double = 0.05
+    val ALLOWED_ROUNDING_STEPS: List<Double> = listOf(0.01, 0.05, 0.10, 0.25, 0.50, 1.00)
+
+    /**
+     * Rounds [value] to the nearest multiple of [step] (e.g. `0.05`), snapping to 2 decimal places
+     * to avoid binary floating-point drift. Falls back to `0.01` if [step] is non-positive.
+     */
+    fun roundToStep(
+        value: Double,
+        step: Double = DEFAULT_VALUATION_ROUNDING_STEP,
+    ): Double {
+        val safeStep = if (step > 0.0) step else 0.01
+        val rounded = round(value / safeStep) * safeStep
+        return round(rounded * 100.0) / 100.0
+    }
 
     /**
      * Resolves a specimen's replacement / insurance value in [targetCurrency] using the hybrid hierarchy:
-     * 1. Explicit per-item [replacementValueOverride] (if set)
-     * 2. [catalogReplacementPercent]% of matching state catalog baseline (when [useCatalogBaseline] is `true` and a baseline exists)
-     * 3. Derived from [currentValue]: `max(currentValue * replacementMultiplier, replacementFloor)`
+     * 1. Explicit per-item [replacementValueOverride] (if set — exact, not step-rounded)
+     * 2. [catalogReplacementPercent]% of matching state catalog baseline (when [useCatalogBaseline] is `true`
+     *    and a baseline exists), rounded to [roundingStep] and clamped to [replacementFloor] when
+     *    [applyFloorToCatalogBaseline] is `true`
+     * 3. Derived from [currentValue]: `max(roundToStep(currentValue * replacementMultiplier, roundingStep), replacementFloor)`
      */
     @Suppress("LongParameterList")
     fun resolveReplacementValue(
@@ -53,6 +71,8 @@ object ValuationWorkbenchEngine {
         replacementFloor: Double = DEFAULT_REPLACEMENT_FLOOR,
         useCatalogBaseline: Boolean = DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
         catalogReplacementPercent: Double = DEFAULT_REPLACEMENT_CATALOG_PERCENT,
+        applyFloorToCatalogBaseline: Boolean = DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
+        roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
     ): ResolvedReplacementValue? {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedItemCurrency = itemCurrency.trim().uppercase().ifBlank { normalizedTarget }
@@ -83,14 +103,20 @@ object ValuationWorkbenchEngine {
             }
         if (matchingBaseline != null && baselineConverted != null && baselineConverted >= 0.0) {
             val safePercent = catalogReplacementPercent.coerceAtLeast(0.0)
-            val scaled = baselineConverted * (safePercent / 100.0)
+            val scaled = roundToStep(baselineConverted * (safePercent / 100.0), roundingStep)
+            val safeFloor = roundCents(replacementFloor.coerceAtLeast(0.0))
+            val floorApplied = applyFloorToCatalogBaseline && safeFloor > scaled
+            val effective = if (floorApplied) safeFloor else scaled
             val pctLabel =
                 if (safePercent % 1.0 == 0.0) "${safePercent.toLong()}%" else "$safePercent%"
+            val floorNote = if (floorApplied) ", min ${formatMoney(safeFloor, normalizedTarget)}" else ""
             return ResolvedReplacementValue(
-                amount = roundCents(scaled),
+                amount = effective,
                 currencyCode = normalizedTarget,
                 source = ReplacementValueSource.CATALOG_BASELINE,
-                explanation = "$pctLabel of ${matchingBaseline.catalogSource} (${MarketStates.displayName(matchingBaseline.marketState)})",
+                explanation = "$pctLabel of ${matchingBaseline.catalogSource} (${MarketStates.displayName(
+                    matchingBaseline.marketState,
+                )}$floorNote)",
             )
         }
 
@@ -98,12 +124,14 @@ object ValuationWorkbenchEngine {
             val resaleInTarget =
                 convertCurrency(currentValue, normalizedItemCurrency, normalizedTarget, ratesToBase)
                     ?: currentValue
-            val derived = maxOf(resaleInTarget * replacementMultiplier, replacementFloor)
+            val scaled = roundToStep(resaleInTarget * replacementMultiplier, roundingStep)
+            val safeFloor = roundCents(replacementFloor.coerceAtLeast(0.0))
+            val derived = maxOf(scaled, safeFloor)
             return ResolvedReplacementValue(
-                amount = roundCents(derived),
+                amount = derived,
                 currencyCode = normalizedTarget,
                 source = ReplacementValueSource.DERIVED_FROM_RESALE,
-                explanation = "Derived (${replacementMultiplier}x resale, min ${formatMoney(replacementFloor, normalizedTarget)})",
+                explanation = "Derived (${replacementMultiplier}x resale, min ${formatMoney(safeFloor, normalizedTarget)})",
             )
         }
 
@@ -136,6 +164,7 @@ object ValuationWorkbenchEngine {
         comps: List<MarketCompModel>,
         targetCurrency: String,
         ratesToBase: Map<String, Double>,
+        roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
     ): List<StateCompSummary> {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val grouped = comps.groupBy { it.marketState.trim().lowercase() }
@@ -165,7 +194,7 @@ object ValuationWorkbenchEngine {
                 marketState = state,
                 includedCount = normalizedTotals.size,
                 excludedCount = excludedCount,
-                median = roundCents(median),
+                median = roundToStep(median, roundingStep),
                 low = roundCents(low),
                 high = roundCents(high),
                 currencyCode = normalizedTarget,
@@ -214,6 +243,7 @@ object ValuationWorkbenchEngine {
         baseline: CatalogBaselineModel?,
         targetCurrency: String,
         ratesToBase: Map<String, Double>,
+        roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
     ): ValuationSuggestion? {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         return when (rule.ruleType) {
@@ -223,7 +253,7 @@ object ValuationWorkbenchEngine {
                 val convertedBaseline =
                     convertCurrency(base.catalogValue, base.currencyCode, normalizedTarget, ratesToBase)
                         ?: return null
-                val computed = roundCents(convertedBaseline * mult)
+                val computed = roundToStep(convertedBaseline * mult, roundingStep)
                 val pct = round(mult * 100.0).toInt()
                 ValuationSuggestion(
                     basis = ValuationBasis.CATALOG_RULE,
@@ -271,13 +301,14 @@ object ValuationWorkbenchEngine {
         comps: List<MarketCompModel> = emptyList(),
         baselines: List<CatalogBaselineModel> = emptyList(),
         rules: List<ValuationRuleModel> = emptyList(),
+        roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
     ): List<ValuationSuggestion> {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedState = marketState?.trim()?.lowercase()
         val suggestions = mutableListOf<ValuationSuggestion>()
 
         // 1. Logged Comps (matching state first, otherwise all available states)
-        val summaries = summarizeCompsByState(comps, normalizedTarget, ratesToBase)
+        val summaries = summarizeCompsByState(comps, normalizedTarget, ratesToBase, roundingStep)
         val stateSummary =
             if (!normalizedState.isNullOrBlank()) {
                 summaries.firstOrNull { it.marketState == normalizedState }
@@ -339,7 +370,7 @@ object ValuationWorkbenchEngine {
                 ratesToBase = ratesToBase,
             )
         if (matchedRule != null) {
-            evaluateRule(matchedRule, matchingBaseline, normalizedTarget, ratesToBase)?.let {
+            evaluateRule(matchedRule, matchingBaseline, normalizedTarget, ratesToBase, roundingStep)?.let {
                 suggestions.add(it)
             }
         } else if (matchingBaseline != null && baselineInTarget != null) {
@@ -365,7 +396,7 @@ object ValuationWorkbenchEngine {
                         ValuationSuggestion(
                             basis = ValuationBasis.MELT_FLOOR,
                             label = "Melt Value Floor (${metalSpec.metalCode})",
-                            amount = melt,
+                            amount = roundToStep(melt, roundingStep),
                             currencyCode = normalizedTarget,
                             explanation = "$ozRounded oz fine ${metalSpec.metalCode} @ ${formatMoney(
                                 spot.pricePerTroyOz,

@@ -1832,6 +1832,8 @@ open class GenerateReportUseCase(
                         replacementFloor = effectiveDefaults.floor,
                         useCatalogBaseline = effectiveDefaults.useCatalogBaseline,
                         catalogReplacementPercent = effectiveDefaults.catalogPercent,
+                        applyFloorToCatalogBaseline = effectiveDefaults.applyFloorToCatalogBaseline,
+                        roundingStep = effectiveDefaults.roundingStep,
                     )?.amount
             mapOf(
                 "purchasePrice" to details.purchasePrice,

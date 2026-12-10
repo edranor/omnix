@@ -19,6 +19,8 @@ package org.edranor.omnix.feature.settings.ui.tabs
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -53,6 +56,7 @@ import org.edranor.omnix.ui.components.DesktopFormField
  * defaults (`max(resale * multiplier, floor)`). Per-database and per-category overrides are
  * managed in Reference Data -> Valuation Defaults.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 @Suppress("LongMethod")
 internal fun ReplacementValuationDefaultsCard(
@@ -66,6 +70,12 @@ internal fun ReplacementValuationDefaultsCard(
     var catalogPercentText by remember(valState.appDefaultReplacementCatalogPercent) {
         val pct = valState.appDefaultReplacementCatalogPercent
         mutableStateOf(if (pct % 1.0 == 0.0) pct.toLong().toString() else pct.toString())
+    }
+    var applyFloorToCatalog by remember(valState.appDefaultReplacementApplyFloorToCatalog) {
+        mutableStateOf(valState.appDefaultReplacementApplyFloorToCatalog)
+    }
+    var roundingStep by remember(valState.appDefaultValuationRoundingStep) {
+        mutableStateOf(valState.appDefaultValuationRoundingStep)
     }
     var multiplierText by remember(valState.appDefaultReplacementMultiplier) {
         mutableStateOf(valState.appDefaultReplacementMultiplier.toString())
@@ -93,12 +103,16 @@ internal fun ReplacementValuationDefaultsCard(
             parsedFloor != valState.appDefaultReplacementFloor ||
             useCatalogBaseline != valState.appDefaultReplacementUseCatalogBaseline ||
             effectiveCatPct != valState.appDefaultReplacementCatalogPercent ||
+            applyFloorToCatalog != valState.appDefaultReplacementApplyFloorToCatalog ||
+            roundingStep != valState.appDefaultValuationRoundingStep ||
             parsedYear != valState.defaultCatalogEditionYear
     val isCustomAppDefault =
         valState.appDefaultReplacementMultiplier != SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER ||
             valState.appDefaultReplacementFloor != SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR ||
             valState.appDefaultReplacementUseCatalogBaseline != SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE ||
             valState.appDefaultReplacementCatalogPercent != SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT ||
+            valState.appDefaultReplacementApplyFloorToCatalog != SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG ||
+            valState.appDefaultValuationRoundingStep != SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP ||
             valState.defaultCatalogEditionYear != null
 
     Card(
@@ -154,6 +168,28 @@ internal fun ReplacementValuationDefaultsCard(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(0.5f),
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Apply minimum retail floor to Catalog %",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "Ensures catalog-based replacement values never drop below the minimum retail floor.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = applyFloorToCatalog,
+                        onCheckedChange = { applyFloorToCatalog = it },
+                    )
+                }
             }
 
             Row(
@@ -176,6 +212,36 @@ internal fun ReplacementValuationDefaultsCard(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f),
                 )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Calculated Price Rounding Step",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = "Rounds auto-calculated valuations (rules, comps median, melt, replacement) to this increment. Manual overrides and fixed bulk floors stay exact.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.ALLOWED_ROUNDING_STEPS.forEach { step ->
+                        val stepLabel =
+                            if (step == 0.01) {
+                                "0.01 (Exact)"
+                            } else {
+                                org.edranor.omnix.core.utils.formatTwoDecimals(step)
+                            }
+                        FilterChip(
+                            selected = roundingStep == step,
+                            onClick = { roundingStep = step },
+                            label = { Text(stepLabel) },
+                        )
+                    }
+                }
             }
 
             DesktopFormField(
@@ -209,6 +275,8 @@ internal fun ReplacementValuationDefaultsCard(
                                 floor = parsedFloor,
                                 useCatalogBaseline = useCatalogBaseline,
                                 catalogPercent = effectiveCatPct,
+                                applyFloorToCatalogBaseline = applyFloorToCatalog,
+                                roundingStep = roundingStep,
                             )
                             viewModel.updateDefaultCatalogEditionYear(parsedYear)
                         }

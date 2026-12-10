@@ -179,11 +179,53 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _replacementCatalogPercent.value = safe
     }
 
+    private val _replacementApplyFloorToCatalogBaseline =
+        MutableStateFlow(
+            org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseBoolean(
+                getSetting(
+                    org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_APPLY_FLOOR_TO_CATALOG,
+                    SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG.toString(),
+                ),
+            ) ?: SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
+        )
+    override val replacementApplyFloorToCatalogBaseline: StateFlow<Boolean> =
+        _replacementApplyFloorToCatalogBaseline.asStateFlow()
+
+    override fun updateReplacementApplyFloorToCatalogBaseline(enabled: Boolean) {
+        upsertSetting(
+            org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_APPLY_FLOOR_TO_CATALOG,
+            enabled.toString(),
+        )
+        _replacementApplyFloorToCatalogBaseline.value = enabled
+    }
+
+    private val _valuationRoundingStep =
+        MutableStateFlow(
+            org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parsePositiveDouble(
+                getSetting(
+                    org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_ROUNDING_STEP,
+                    SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP.toString(),
+                ),
+            ) ?: SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
+        )
+    override val valuationRoundingStep: StateFlow<Double> = _valuationRoundingStep.asStateFlow()
+
+    override fun updateValuationRoundingStep(step: Double) {
+        val safe = if (step > 0.0) step else SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP
+        upsertSetting(
+            org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_ROUNDING_STEP,
+            safe.toString(),
+        )
+        _valuationRoundingStep.value = safe
+    }
+
     override fun resetReplacementValueDefaults() {
         updateReplacementValueMultiplier(SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER)
         updateReplacementValueFloor(SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR)
         updateReplacementUseCatalogBaseline(SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE)
         updateReplacementCatalogPercent(SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT)
+        updateReplacementApplyFloorToCatalogBaseline(SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG)
+        updateValuationRoundingStep(SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP)
     }
 
     override fun updateActiveDatabaseName(name: String) {

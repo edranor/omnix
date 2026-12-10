@@ -494,4 +494,134 @@ class ValuationEnginesTest {
         assertEquals(ReplacementValueSource.DERIVED_FROM_RESALE, resaleOnly.source)
         assertEquals(15.0, resaleOnly.amount, 0.01)
     }
+
+    @Test
+    fun roundToStepRoundsCalculatedValuesToConfiguredIncrement() {
+        assertEquals(0.10, ValuationWorkbenchEngine.roundToStep(0.09, 0.05), 0.0001)
+        assertEquals(0.20, ValuationWorkbenchEngine.roundToStep(0.1875, 0.05), 0.0001)
+        assertEquals(0.09, ValuationWorkbenchEngine.roundToStep(0.09, 0.01), 0.0001)
+        assertEquals(1.30, ValuationWorkbenchEngine.roundToStep(1.27, 0.10), 0.0001)
+        assertEquals(12.25, ValuationWorkbenchEngine.roundToStep(12.34, 0.25), 0.0001)
+        assertEquals(13.00, ValuationWorkbenchEngine.roundToStep(12.60, 1.00), 0.0001)
+        // Non-positive step falls back safely to 0.01
+        assertEquals(0.09, ValuationWorkbenchEngine.roundToStep(0.09, 0.0), 0.0001)
+    }
+
+    @Test
+    fun resolveReplacementValueAppliesCatalogFloorToggleAndRoundingStepWhileKeepingOverridesExact() {
+        val lowBaseline =
+            listOf(
+                CatalogBaselineModel(
+                    id = "b_low",
+                    referenceItemId = "gb464",
+                    marketState = "used",
+                    catalogValue = 0.30,
+                    currencyCode = "GBP",
+                    catalogSource = "SG 2015",
+                ),
+            )
+
+        // 1. 30% of 0.30 = 0.09; with applyFloorToCatalogBaseline=true and floor=0.10 -> 0.10 (even at exact 0.01 step)
+        val withFloorExact =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                currentValue = 0.02,
+                marketState = "used",
+                baselines = lowBaseline,
+                replacementFloor = 0.10,
+                useCatalogBaseline = true,
+                catalogReplacementPercent = 30.0,
+                applyFloorToCatalogBaseline = true,
+                roundingStep = 0.01,
+            )
+        assertNotNull(withFloorExact)
+        assertEquals(ReplacementValueSource.CATALOG_BASELINE, withFloorExact.source)
+        assertEquals(0.10, withFloorExact.amount, 0.0001)
+        assertTrue(withFloorExact.explanation.contains("min GBP 0.10"))
+
+        // 2. With applyFloorToCatalogBaseline=false and roundingStep=0.01 -> exact 0.09
+        val noFloorExact =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                currentValue = 0.02,
+                marketState = "used",
+                baselines = lowBaseline,
+                replacementFloor = 0.10,
+                useCatalogBaseline = true,
+                catalogReplacementPercent = 30.0,
+                applyFloorToCatalogBaseline = false,
+                roundingStep = 0.01,
+            )
+        assertNotNull(noFloorExact)
+        assertEquals(0.09, noFloorExact.amount, 0.0001)
+
+        // 3. With applyFloorToCatalogBaseline=false and default roundingStep=0.05 -> 0.09 rounds to 0.10
+        val noFloorRounded =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                currentValue = 0.02,
+                marketState = "used",
+                baselines = lowBaseline,
+                replacementFloor = 0.10,
+                useCatalogBaseline = true,
+                catalogReplacementPercent = 30.0,
+                applyFloorToCatalogBaseline = false,
+                roundingStep = 0.05,
+            )
+        assertNotNull(noFloorRounded)
+        assertEquals(0.10, noFloorRounded.amount, 0.0001)
+
+        // 4. Manual override stays exact (not rounded to 0.05 step)
+        val manualOverride =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                replacementValueOverride = 0.07,
+                roundingStep = 0.05,
+            )
+        assertNotNull(manualOverride)
+        assertEquals(0.07, manualOverride.amount, 0.0001)
+    }
+
+    @Test
+    fun evaluateRuleRoundsCatalogPercentageButKeepsBulkFloorExact() {
+        val baseline =
+            CatalogBaselineModel(
+                id = "b1",
+                referenceItemId = "r1",
+                marketState = "used",
+                catalogValue = 0.30,
+                currencyCode = "GBP",
+                catalogSource = "SG 2015",
+            )
+        val pctRule =
+            ValuationRuleModel(
+                id = "r_pct",
+                name = "30% Catalog",
+                ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                multiplier = 0.30,
+                currencyCode = "GBP",
+            )
+        val bulkRule =
+            ValuationRuleModel(
+                id = "r_bulk",
+                name = "2p Bulk Floor",
+                ruleType = ValuationRuleType.BULK_FLOOR,
+                fixedFloorValue = 0.02,
+                currencyCode = "GBP",
+            )
+
+        // 30% of 0.30 = 0.09 -> rounds to 0.10 with 0.05 step
+        val pctResult = ValuationWorkbenchEngine.evaluateRule(pctRule, baseline, "GBP", ratesToBase, roundingStep = 0.05)
+        assertNotNull(pctResult)
+        assertEquals(0.10, pctResult.amount, 0.0001)
+
+        // Fixed bulk floor of 0.02 stays exact even when roundingStep is 0.05
+        val bulkResult = ValuationWorkbenchEngine.evaluateRule(bulkRule, baseline, "GBP", ratesToBase, roundingStep = 0.05)
+        assertNotNull(bulkResult)
+        assertEquals(0.02, bulkResult.amount, 0.0001)
+    }
 }

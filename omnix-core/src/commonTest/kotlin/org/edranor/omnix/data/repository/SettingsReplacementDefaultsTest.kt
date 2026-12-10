@@ -292,4 +292,62 @@ class SettingsReplacementDefaultsTest {
         assertEquals(SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE, appSettings.replacementUseCatalogBaseline.value)
         assertEquals(SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT, appSettings.replacementCatalogPercent.value, 0.0001)
     }
+
+    @Test
+    fun catalogFloorToggleAndRoundingStepResolveAcrossAppDbAndCategoryHierarchy() {
+        val appSettings = SettingsRepository(MapSettings())
+        val db = InMemoryDatabaseSettingsRepository()
+
+        // Built-in defaults
+        assertEquals(true, appSettings.replacementApplyFloorToCatalogBaseline.value)
+        assertEquals(0.05, appSettings.valuationRoundingStep.value, 0.0001)
+
+        // Update app-wide defaults
+        appSettings.updateReplacementApplyFloorToCatalogBaseline(false)
+        appSettings.updateValuationRoundingStep(0.10)
+        val snapApp = ReplacementValuationSettings.load(db, appSettings)
+        assertEquals(false, snapApp.databaseDefault.applyFloorToCatalogBaseline)
+        assertEquals(0.10, snapApp.databaseDefault.roundingStep, 0.0001)
+
+        // DB-wide override
+        ReplacementValuationSettings.saveDatabaseOverrides(
+            db,
+            multiplier = 1.5,
+            floor = 0.10,
+            useCatalogBaseline = true,
+            catalogPercent = 30.0,
+            applyFloorToCatalogBaseline = true,
+            roundingStep = 0.05,
+        )
+        val snapDb = ReplacementValuationSettings.load(db, appSettings)
+        assertEquals(true, snapDb.databaseDefault.applyFloorToCatalogBaseline)
+        assertEquals(0.05, snapDb.databaseDefault.roundingStep, 0.0001)
+
+        // Per-category override: coins use exact 0.01 rounding and no catalog floor
+        ReplacementValuationSettings.saveCategoryOverrides(
+            db,
+            categoryId = "cat_coins",
+            multiplier = null,
+            floor = null,
+            applyFloorToCatalogBaseline = false,
+            roundingStep = 0.01,
+        )
+        val snapCat = ReplacementValuationSettings.load(db, appSettings)
+        assertEquals(false, snapCat.effectiveFor("cat_coins").applyFloorToCatalogBaseline)
+        assertEquals(0.01, snapCat.effectiveFor("cat_coins").roundingStep, 0.0001)
+        assertEquals(true, snapCat.effectiveFor("cat_other").applyFloorToCatalogBaseline)
+        assertEquals(0.05, snapCat.effectiveFor("cat_other").roundingStep, 0.0001)
+
+        // Resetting app defaults restores built-in values
+        appSettings.resetReplacementValueDefaults()
+        assertEquals(
+            SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
+            appSettings.replacementApplyFloorToCatalogBaseline.value,
+        )
+        assertEquals(
+            SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
+            appSettings.valuationRoundingStep.value,
+            0.0001,
+        )
+    }
 }
