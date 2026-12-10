@@ -115,14 +115,17 @@ fun CompanionIdentifyTab(
                 isSearching = true
                 scope.launch {
                     val payload =
-                        withContext(Dispatchers.Default) {
-                            try {
+                        try {
+                            withContext(Dispatchers.Default) {
                                 nativeVisualSearchUseCase.execute(bytes)
-                            } catch (e: Exception) {
-                                null
                             }
+                        } catch (ce: kotlinx.coroutines.CancellationException) {
+                            throw ce
+                        } catch (_: Exception) {
+                            null
+                        } finally {
+                            isSearching = false
                         }
-                    isSearching = false
                     if (payload != null) {
                         searchMatches = payload.matches
                     } else {

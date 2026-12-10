@@ -180,6 +180,8 @@ fun CompanionSyncTab(
                             pushStatusMessage =
                                 "Failed to push: ${result.exceptionOrNull()?.message}"
                         }
+                    } catch (ce: kotlinx.coroutines.CancellationException) {
+                        throw ce
                     } catch (e: Exception) {
                         pushStatusMessage = "Error: ${e.message}"
                     } finally {

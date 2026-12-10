@@ -119,7 +119,7 @@ fun CompanionShell(
             remember(currentDestination, catalogState.items, inventoryItems) {
                 when (currentDestination) {
                     CompanionDestination.CATALOG -> catalogState.items ?: emptyList()
-                    CompanionDestination.WANT_LIST -> (inventoryItems ?: emptyList()).mapNotNull { it.referenceItem }
+                    CompanionDestination.WANT_LIST -> inventoryItems.mapNotNull { it.referenceItem }
                     else -> emptyList()
                 }
             }

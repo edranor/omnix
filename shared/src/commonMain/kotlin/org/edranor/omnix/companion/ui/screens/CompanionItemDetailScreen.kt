@@ -158,8 +158,9 @@ fun CompanionItemDetailScreen(
     val defaultLocationName by (settingsRepository?.defaultAcquisitionLocation ?: MutableStateFlow(SettingsRepository.DEFAULT_ACQUISITION_LOCATION)).collectAsState()
     val baseCurrency by (inventoryRepository?.getBaseCurrency()?.collectAsState(initial = null) ?: remember { mutableStateOf(null) })
     val effectiveCurrency = remember(baseCurrency) { baseCurrency?.ifBlank { null } ?: getDefaultSystemCurrency() }
-    val isLoadedTargetItem = state.item?.id == item.id
-    val activeItem = if (isLoadedTargetItem) state.item!! else item
+    val loadedItem = state.item
+    val isLoadedTargetItem = loadedItem?.id == item.id
+    val activeItem = if (isLoadedTargetItem && loadedItem != null) loadedItem else item
 
     // Real-time ownership information computed from inventory summaries
     val ownershipInfo =
