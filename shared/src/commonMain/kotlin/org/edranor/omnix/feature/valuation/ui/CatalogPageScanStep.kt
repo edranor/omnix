@@ -28,6 +28,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +78,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.core.utils.QrCodeGenerator
 import org.edranor.omnix.core.utils.decodeImageBitmap
+import org.edranor.omnix.core.utils.getFormattedTimestamp
 import org.edranor.omnix.core.utils.readClipboardImageBytes
 import org.edranor.omnix.core.utils.readLocalImageFileBytes
 import org.edranor.omnix.core.utils.rotateImage90Clockwise
@@ -91,12 +95,16 @@ internal data class CatalogPageScanFormState(
     val imageBase64: String? = null,
     val imagePath: String? = null,
     val imageLabel: String? = null,
+    val imageExportBaseName: String? = null,
+    val photoTimestamp: String? = null,
+    val isFromPhone: Boolean = false,
     val mimeType: String = "image/jpeg",
     val aiProvider: String = BaselineExtractorRequest.PROVIDER_OLLAMA,
     val aiModel: String = BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
     val ollamaUrl: String = BaselineExtractorRequest.DEFAULT_OLLAMA_URL,
     val opencodeUrl: String = BaselineExtractorRequest.DEFAULT_OPENCODE_URL,
     val saveToFile: Boolean = false,
+    val savePhoneImage: Boolean = false,
     val saveFormat: String = BaselineExtractorRequest.FORMAT_JSON,
     val showQrCode: Boolean = true,
     val isExtracting: Boolean = false,
@@ -112,12 +120,13 @@ internal data class CatalogPageScanFormState(
  * via phone `/camera` QR code, local image file, or desktop clipboard paste, then extracting
  * structured baselines through the bundled `catalog_page_extractor.py` plugin.
  */
-@OptIn(ExperimentalEncodingApi::class)
+@OptIn(ExperimentalEncodingApi::class, ExperimentalLayoutApi::class)
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 internal fun CatalogPageScanStep(
     state: ValuationToolsUiState,
     scanForm: CatalogPageScanFormState,
+    photoContextLabel: String = "Catalog",
     onUpdateScanForm: ((CatalogPageScanFormState) -> CatalogPageScanFormState) -> Unit,
     onBindPhotoBridge: (((bytes: ByteArray, filename: String) -> Unit) -> Unit)?,
     onUnbindPhotoBridge: (() -> Unit)?,
@@ -125,6 +134,7 @@ internal fun CatalogPageScanStep(
     onViewImage: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val latestPhotoContext by rememberUpdatedState(photoContextLabel)
     var showApiReceivedFlash by remember { mutableStateOf(false) }
 
     LaunchedEffect(scanForm.apiReceivedCounter) {
@@ -139,11 +149,17 @@ internal fun CatalogPageScanStep(
         onBindPhotoBridge?.invoke { bytes, filename ->
             val mime = if (filename.endsWith(".png", ignoreCase = true)) "image/png" else "image/jpeg"
             val encoded = Base64.encode(bytes)
+            val timestamp = getFormattedTimestamp()
             onUpdateScanForm { current ->
+                val prefix = latestPhotoContext.trim().ifEmpty { "Catalog" }
+                val exportBase = "$prefix $timestamp"
                 current.copy(
                     imageBase64 = encoded,
                     imagePath = null,
-                    imageLabel = "Phone photo: $filename (${bytes.size / 1024} KB)",
+                    imageLabel = "$prefix — $timestamp (${bytes.size / 1024} KB)",
+                    imageExportBaseName = exportBase,
+                    photoTimestamp = timestamp,
+                    isFromPhone = true,
                     mimeType = mime,
                     errorMessage = null,
                     apiReceivedCounter = current.apiReceivedCounter + 1,
@@ -179,10 +195,13 @@ internal fun CatalogPageScanStep(
                         if (bytes != null && bytes.isNotEmpty()) {
                             val encoded = Base64.encode(bytes)
                             onUpdateScanForm { current ->
+                                val prefix = latestPhotoContext.trim().ifEmpty { "Catalog" }
                                 current.copy(
                                     imageBase64 = encoded,
                                     imagePath = null,
-                                    imageLabel = "Clipboard image (${bytes.size / 1024} KB)",
+                                    imageLabel = "Clipboard: $prefix (${bytes.size / 1024} KB)",
+                                    imageExportBaseName = "$prefix Clipboard",
+                                    isFromPhone = false,
                                     mimeType = "image/png",
                                     errorMessage = null,
                                 )
@@ -328,19 +347,22 @@ internal fun CatalogPageScanStep(
             }
         }
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Checkbox(
-                checked = scanForm.saveToFile,
-                onCheckedChange = { checked -> onUpdateScanForm { it.copy(saveToFile = checked) } },
-            )
-            Text(
-                text = "Save extracted copy",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = scanForm.saveToFile,
+                    onCheckedChange = { checked -> onUpdateScanForm { it.copy(saveToFile = checked) } },
+                )
+                Text(
+                    text = "Save extracted copy",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             FilterChip(
                 selected = scanForm.saveFormat == BaselineExtractorRequest.FORMAT_JSON,
                 enabled = scanForm.saveToFile,
@@ -353,6 +375,16 @@ internal fun CatalogPageScanStep(
                 onClick = { onUpdateScanForm { it.copy(saveFormat = BaselineExtractorRequest.FORMAT_CSV) } },
                 label = { Text("CSV") },
             )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = scanForm.savePhoneImage,
+                    onCheckedChange = { checked -> onUpdateScanForm { it.copy(savePhoneImage = checked) } },
+                )
+                Text(
+                    text = "Save phone photo",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
 
         scanForm.errorMessage?.let { err ->
@@ -513,12 +545,13 @@ internal fun ScanImageLightbox(
             else -> return
         }
     val previewUri = "db://image/scan-preview-$cacheKey"
+    val lightboxCaption = scanForm.imageExportBaseName ?: scanForm.imageLabel
     val item =
-        remember(previewUri, scanForm.imageLabel) {
+        remember(previewUri, lightboxCaption) {
             GalleryLightboxItem(
                 imagePath = previewUri,
                 provenanceBadge = "Scanned Catalog Page",
-                caption = scanForm.imageLabel,
+                caption = lightboxCaption,
             )
         }
     CatalogLightbox(

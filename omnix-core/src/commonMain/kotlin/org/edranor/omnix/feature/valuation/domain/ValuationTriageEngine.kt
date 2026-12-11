@@ -462,7 +462,33 @@ object ValuationTriageEngine {
                 (ref.categoryId?.value?.let { categoryReplacementOverrides[it]?.keyItemThreshold } ?: lowConfidenceValueThreshold)
                     .coerceAtLeast(0.0)
 
-            evaluateHighValueUnvalued(item, ref, itemCurrency, highValueThreshold)?.let { results.add(it) }
+            val refBaselines = baselinesByRefId[refId].orEmpty()
+            val inferredState = marketStateForItem(item)
+            val preferredCatalogNames = preferredCatalogNamesForRef(ref)
+            val catalogBaselineInBase =
+                resolveHighestRelevantBaselineInBase(
+                    baselines = refBaselines,
+                    inferredState = inferredState,
+                    preferredCatalogNames = preferredCatalogNames,
+                    baseCurrency = baseCurrency,
+                    ratesToBase = ratesToBase,
+                )
+            val catalogHighThreshold =
+                if (effectiveLowConfidenceThreshold > 0.0) {
+                    minOf(highValueThreshold, effectiveLowConfidenceThreshold)
+                } else {
+                    highValueThreshold
+                }
+
+            evaluateHighValueUnvalued(
+                item = item,
+                ref = ref,
+                itemCurrency = itemCurrency,
+                baseCurrency = baseCurrency,
+                highValueThreshold = highValueThreshold,
+                catalogBaselineInBase = catalogBaselineInBase,
+                catalogHighThreshold = catalogHighThreshold,
+            )?.let { results.add(it) }
             evaluateBelowMelt(item, ref, itemCurrency, spotRates, ratesToBase)?.let { results.add(it) }
             evaluateLowConfidence(
                 item = item,
@@ -471,39 +497,25 @@ object ValuationTriageEngine {
                 baseCurrency = baseCurrency,
                 ratesToBase = ratesToBase,
                 todayIso = todayIso,
-                baselines = baselinesByRefId[refId].orEmpty(),
+                baselines = refBaselines,
                 comps = compsByRefId[refId].orEmpty(),
                 rules = rules,
-                preferredCatalogNames = preferredCatalogNamesForRef(ref),
-                inferredState = marketStateForItem(item),
+                preferredCatalogNames = preferredCatalogNames,
+                inferredState = inferredState,
                 lowConfidenceValueThreshold = effectiveLowConfidenceThreshold,
             )?.let { results.add(it) }
             evaluateStaleReview(item, ref, itemCurrency, todayDays, staleDaysThreshold)?.let { results.add(it) }
-            evaluateBulkCandidate(item, ref, itemCurrency, highValueThreshold)?.let { results.add(it) }
+            evaluateBulkCandidate(
+                item = item,
+                ref = ref,
+                itemCurrency = itemCurrency,
+                highValueThreshold = highValueThreshold,
+                catalogBaselineInBase = catalogBaselineInBase,
+                catalogHighThreshold = catalogHighThreshold,
+            )?.let { results.add(it) }
         }
 
         return results
-    }
-
-    private fun evaluateHighValueUnvalued(
-        item: InventoryItemModel,
-        ref: ReferenceItemModel,
-        itemCurrency: String,
-        highValueThreshold: Double,
-    ): TriageItem? {
-        if (item.currentValue != null) return null
-        val cert = item.certification
-        val cost = item.purchasePrice
-        val isHighCost = cost != null && cost >= highValueThreshold
-        if (cert == null && !isHighCost) return null
-
-        val reason =
-            if (cert != null) {
-                "Certified (${cert.service}) with no valuation"
-            } else {
-                "Purchase cost $itemCurrency ${cost ?: 0.0} with no valuation"
-            }
-        return buildTriageItem(TriageCategory.HIGH_VALUE_UNVALUED, item, ref, itemCurrency, cost, reason)
     }
 
     private fun evaluateBelowMelt(
@@ -551,26 +563,6 @@ object ValuationTriageEngine {
                 "Last reviewed ${item.valuationReviewedAt?.take(10)}"
             }
         return buildTriageItem(TriageCategory.STALE_REVIEW, item, ref, itemCurrency, null, ageText)
-    }
-
-    private fun evaluateBulkCandidate(
-        item: InventoryItemModel,
-        ref: ReferenceItemModel,
-        itemCurrency: String,
-        highValueThreshold: Double,
-    ): TriageItem? {
-        if (item.currentValue != null || item.valuationLocked || item.certification != null) return null
-        val cost = item.purchasePrice
-        if (cost != null && cost >= highValueThreshold) return null
-
-        return buildTriageItem(
-            category = TriageCategory.BULK_CANDIDATE,
-            item = item,
-            ref = ref,
-            itemCurrency = itemCurrency,
-            suggestedFloorValue = null,
-            reason = "Unvalued common item eligible for bulk floor",
-        )
     }
 
     @Suppress("LongParameterList")
@@ -639,28 +631,6 @@ object ValuationTriageEngine {
             reason = "$formattedValue • ${assessment.reason}",
         )
     }
-
-    private fun buildTriageItem(
-        category: TriageCategory,
-        item: InventoryItemModel,
-        ref: ReferenceItemModel,
-        itemCurrency: String,
-        suggestedFloorValue: Double?,
-        reason: String,
-    ): TriageItem =
-        TriageItem(
-            category = category,
-            inventoryItemId = item.id,
-            referenceItemId = ref.id,
-            title = ref.displayTitle.ifBlank { "Untitled Item" },
-            catalogCode = ref.catalogCode,
-            conditionCode = item.conditionCode,
-            currencyCode = itemCurrency,
-            purchasePrice = item.purchasePrice,
-            currentValue = item.currentValue,
-            suggestedFloorValue = suggestedFloorValue,
-            reason = reason,
-        )
 
     /**
      * Generates a pre-flight diff of applying [rules] to owned inventory items.
@@ -1057,3 +1027,99 @@ object ValuationTriageEngine {
         return year * 365 + (year / 4) + (month - 1) * 30 + day
     }
 }
+
+private fun resolveHighestRelevantBaselineInBase(
+    baselines: List<CatalogBaselineModel>,
+    inferredState: String?,
+    preferredCatalogNames: List<String>,
+    baseCurrency: String,
+    ratesToBase: Map<String, Double>,
+): Double? {
+    if (baselines.isEmpty()) return null
+    val matched = ValuationWorkbenchEngine.selectPreferredBaseline(baselines, inferredState, preferredCatalogNames)
+    if (matched != null) {
+        return ValuationWorkbenchEngine.convertCurrency(matched.catalogValue, matched.currencyCode, baseCurrency, ratesToBase)
+            ?: matched.catalogValue
+    }
+    return baselines
+        .map { b ->
+            ValuationWorkbenchEngine.convertCurrency(b.catalogValue, b.currencyCode, baseCurrency, ratesToBase)
+                ?: b.catalogValue
+        }.maxOrNull()
+}
+
+@Suppress("LongParameterList")
+private fun evaluateHighValueUnvalued(
+    item: InventoryItemModel,
+    ref: ReferenceItemModel,
+    itemCurrency: String,
+    baseCurrency: String,
+    highValueThreshold: Double,
+    catalogBaselineInBase: Double?,
+    catalogHighThreshold: Double,
+): TriageItem? {
+    if (item.currentValue != null) return null
+    val cert = item.certification
+    val cost = item.purchasePrice
+    val isHighCost = cost != null && cost >= highValueThreshold
+    val isHighCatalog = catalogBaselineInBase != null && catalogBaselineInBase >= catalogHighThreshold
+    if (cert == null && !isHighCost && !isHighCatalog) return null
+
+    val reason =
+        when {
+            cert != null -> "Certified (${cert.service}) with no valuation"
+            isHighCost -> "Purchase cost $itemCurrency $cost with no valuation"
+            else -> {
+                val formatted = ValuationWorkbenchEngine.formatTrimmedNumber(catalogBaselineInBase ?: 0.0)
+                "Catalog baseline $baseCurrency $formatted with no valuation"
+            }
+        }
+    return buildTriageItem(TriageCategory.HIGH_VALUE_UNVALUED, item, ref, itemCurrency, cost, reason)
+}
+
+@Suppress("LongParameterList")
+private fun evaluateBulkCandidate(
+    item: InventoryItemModel,
+    ref: ReferenceItemModel,
+    itemCurrency: String,
+    highValueThreshold: Double,
+    catalogBaselineInBase: Double?,
+    catalogHighThreshold: Double,
+): TriageItem? {
+    if (item.currentValue != null || item.valuationLocked || item.certification != null) return null
+    val cost = item.purchasePrice
+    if (cost != null && cost >= highValueThreshold) return null
+    if (catalogBaselineInBase != null && catalogBaselineInBase >= catalogHighThreshold) return null
+
+    return buildTriageItem(
+        category = TriageCategory.BULK_CANDIDATE,
+        item = item,
+        ref = ref,
+        itemCurrency = itemCurrency,
+        suggestedFloorValue = null,
+        reason = "Unvalued common item eligible for bulk floor",
+    )
+}
+
+@Suppress("LongParameterList")
+private fun buildTriageItem(
+    category: TriageCategory,
+    item: InventoryItemModel,
+    ref: ReferenceItemModel,
+    itemCurrency: String,
+    suggestedFloorValue: Double?,
+    reason: String,
+): TriageItem =
+    TriageItem(
+        category = category,
+        inventoryItemId = item.id,
+        referenceItemId = ref.id,
+        title = ref.displayTitle.ifBlank { "Untitled Item" },
+        catalogCode = ref.catalogCode,
+        conditionCode = item.conditionCode,
+        currencyCode = itemCurrency,
+        purchasePrice = item.purchasePrice,
+        currentValue = item.currentValue,
+        suggestedFloorValue = suggestedFloorValue,
+        reason = reason,
+    )

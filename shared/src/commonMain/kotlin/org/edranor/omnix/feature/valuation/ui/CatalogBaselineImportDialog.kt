@@ -34,8 +34,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.Visibility
@@ -49,6 +52,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -113,6 +118,7 @@ internal fun CatalogBaselineImportDialog(
     var loadedFileName by remember { mutableStateOf<String?>(null) }
     var fileLoadError by remember { mutableStateOf<String?>(null) }
     var savedArchivePath by remember { mutableStateOf<String?>(null) }
+    var savedImageArchivePath by remember { mutableStateOf<String?>(null) }
 
     val initialCategoryId =
         savedPrefs.categoryId?.takeIf { id -> state.categories.any { it.id == id } }
@@ -161,6 +167,7 @@ internal fun CatalogBaselineImportDialog(
                 ollamaUrl = state.defaultOllamaUrl,
                 opencodeUrl = state.defaultOpenCodeUrl,
                 saveToFile = savedPrefs.saveToFile,
+                savePhoneImage = savedPrefs.savePhoneImage,
                 saveFormat = savedPrefs.saveFormat,
             ),
         )
@@ -177,6 +184,7 @@ internal fun CatalogBaselineImportDialog(
                 mintState = mintState,
                 scanMode = scanMode,
                 saveToFile = scanForm.saveToFile,
+                savePhoneImage = scanForm.savePhoneImage,
                 saveFormat = scanForm.saveFormat,
                 aiProvider = scanForm.aiProvider,
             ),
@@ -190,11 +198,20 @@ internal fun CatalogBaselineImportDialog(
 
     var preview by remember { mutableStateOf<CatalogBaselineImportPreview?>(null) }
     var selectedRowKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var editedValues by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var showImagePreview by remember { mutableStateOf(false) }
+    var sessionImportedCount by remember { mutableStateOf(0) }
+    var lastImportedCount by remember { mutableStateOf<Int?>(null) }
 
     val selectedPublisher = state.publishers.firstOrNull { it.id == publisherId }
     val selectedCountry = state.countries.firstOrNull { it.id == countryId }
     val resolvedEditionYear = editionYearText.trim().toIntOrNull()
+    val photoContextLabel =
+        listOfNotNull(
+            selectedPublisher?.code?.takeIf { it.isNotBlank() } ?: selectedPublisher?.name?.takeIf { it.isNotBlank() },
+            resolvedEditionYear?.toString(),
+            selectedCountry?.shortName?.takeIf { it.isNotBlank() } ?: selectedCountry?.name?.takeIf { it.isNotBlank() },
+        ).joinToString(" ").ifBlank { "Catalog" }
     val resolvedCatalogSource =
         if (selectedPublisher != null) {
             ValuationTriageEngine.formatCatalogSource(selectedPublisher.name, resolvedEditionYear)
@@ -221,9 +238,9 @@ internal fun CatalogBaselineImportDialog(
         OmnixDialogSurface(
             modifier =
                 Modifier
-                    .widthIn(min = 660.dp, max = 880.dp)
+                    .widthIn(min = 720.dp, max = 920.dp)
                     .heightIn(max = 900.dp)
-                    .fillMaxWidth(0.76f)
+                    .fillMaxWidth(0.78f)
                     .padding(16.dp),
         ) {
             Column(
@@ -277,6 +294,13 @@ internal fun CatalogBaselineImportDialog(
                                     label = { Text("Scan Page Image") },
                                 )
                             }
+                        }
+
+                        lastImportedCount?.takeIf { it > 0 }?.let { imported ->
+                            BaselineImportSessionBanner(
+                                lastImportedCount = imported,
+                                sessionImportedCount = sessionImportedCount,
+                            )
                         }
 
                         BaselineImportScopeSelectors(
@@ -347,6 +371,7 @@ internal fun CatalogBaselineImportDialog(
                             CatalogPageScanStep(
                                 state = state,
                                 scanForm = scanForm,
+                                photoContextLabel = photoContextLabel,
                                 onUpdateScanForm = { transform -> scanForm = transform(scanForm) },
                                 onBindPhotoBridge = callbacks.onBindPhotoBridge,
                                 onUnbindPhotoBridge = callbacks.onUnbindPhotoBridge,
@@ -360,6 +385,9 @@ internal fun CatalogBaselineImportDialog(
                                                         imageBase64 = null,
                                                         imagePath = path,
                                                         imageLabel = "File: $name",
+                                                        imageExportBaseName = name.substringBeforeLast('.').ifBlank { photoContextLabel },
+                                                        photoTimestamp = null,
+                                                        isFromPhone = false,
                                                         errorMessage = null,
                                                     )
                                             }
@@ -384,22 +412,39 @@ internal fun CatalogBaselineImportDialog(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(onClick = dismissWithSave) { Text("Cancel") }
+                        TextButton(onClick = dismissWithSave) {
+                            Text(if (sessionImportedCount > 0) "Done" else "Cancel")
+                        }
                         Spacer(Modifier.width(8.dp))
                         if (scanMode && callbacks.onExtractFromImage != null) {
                             Button(
                                 enabled = scanForm.hasImage && !scanForm.isExtracting,
                                 onClick = {
                                     persistCurrentPreferences()
+                                    lastImportedCount = null
                                     scope.launch {
                                         scanForm = scanForm.copy(isExtracting = true, errorMessage = null)
+                                        val scanSaveDir = state.catalogScansDir.ifBlank { state.defaultImportDir }
                                         val savePath =
                                             if (scanForm.saveToFile) {
                                                 buildBaselineSavePath(
-                                                    dir = state.defaultImportDir,
+                                                    dir = scanSaveDir,
                                                     publisher = selectedPublisher?.code ?: selectedPublisher?.name ?: "catalog",
                                                     year = resolvedEditionYear,
                                                     format = scanForm.saveFormat,
+                                                )
+                                            } else {
+                                                null
+                                            }
+                                        val saveImgPath =
+                                            if (scanForm.savePhoneImage && scanForm.isFromPhone) {
+                                                buildBaselineImageSavePath(
+                                                    dir = scanSaveDir,
+                                                    publisher = selectedPublisher?.code ?: selectedPublisher?.name ?: "catalog",
+                                                    country = selectedCountry?.shortName ?: selectedCountry?.name,
+                                                    year = resolvedEditionYear,
+                                                    timestamp = scanForm.photoTimestamp ?: org.edranor.omnix.core.utils.getFormattedTimestamp(),
+                                                    mimeType = scanForm.mimeType,
                                                 )
                                             } else {
                                                 null
@@ -420,6 +465,7 @@ internal fun CatalogBaselineImportDialog(
                                                 ollamaUrl = scanForm.ollamaUrl,
                                                 opencodeUrl = scanForm.opencodeUrl,
                                                 saveOutputPath = savePath,
+                                                saveImagePath = saveImgPath,
                                                 continuationParentCode = scanForm.lastParentCode,
                                             )
                                         val response = callbacks.onExtractFromImage.invoke(req)
@@ -427,6 +473,7 @@ internal fun CatalogBaselineImportDialog(
                                         if (response.isSuccess && extractedContent != null) {
                                             rawText = extractedContent
                                             savedArchivePath = response.savedPath
+                                            savedImageArchivePath = response.savedImagePath
                                             val computed = callbacks.onPreview(extractedContent, buildOptions())
                                             preview =
                                                 computed.copy(
@@ -437,6 +484,7 @@ internal fun CatalogBaselineImportDialog(
                                                     .filter { it.status != BaselineImportRowStatus.UNCHANGED }
                                                     .map { it.rowKey }
                                                     .toSet()
+                                            editedValues = emptyMap()
                                             val lastExtractedBaseCode =
                                                 (computed.matchedRows.map { it.rawCatalogCode } + computed.unmatchedRows.map { it.rawCatalogCode })
                                                     .asReversed()
@@ -479,6 +527,7 @@ internal fun CatalogBaselineImportDialog(
                                                 .filter { it.status != BaselineImportRowStatus.UNCHANGED }
                                                 .map { it.rowKey }
                                                 .toSet()
+                                        editedValues = emptyMap()
                                     }
                                 },
                             ) {
@@ -494,48 +543,78 @@ internal fun CatalogBaselineImportDialog(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
+                    savedImageArchivePath?.let { savedImg ->
+                        Text(
+                            text = "Saved phone photo: $savedImg",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     BaselineImportPreviewStep(
                         preview = activePreview,
                         selectedRowKeys = selectedRowKeys,
+                        editedValues = editedValues,
                         onToggleRow = { key, checked ->
                             selectedRowKeys = if (checked) selectedRowKeys + key else selectedRowKeys - key
+                        },
+                        onEditRowValue = { key, text ->
+                            editedValues = editedValues + (key to text)
+                            if (key !in selectedRowKeys && parseNonNegativePrice(text) != null) {
+                                selectedRowKeys = selectedRowKeys + key
+                            }
                         },
                     )
 
                     HorizontalDivider()
 
-                    val rowsToCommit = activePreview.matchedRows.filter { it.rowKey in selectedRowKeys }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { preview = null }) {
-                                Text("Back to Input")
-                            }
-                            if (scanForm.hasImage) {
-                                OutlinedButton(onClick = { showImagePreview = true }) {
-                                    Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("View Image")
-                                }
-                            }
+                    val selectedRows = activePreview.matchedRows.filter { it.rowKey in selectedRowKeys }
+                    val hasInvalidSelected =
+                        selectedRows.any { row ->
+                            val overrideText = editedValues[row.rowKey]
+                            overrideText != null && parseNonNegativePrice(overrideText) == null
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = dismissWithSave) { Text("Cancel") }
-                            Button(
-                                enabled = rowsToCommit.isNotEmpty(),
-                                onClick = {
-                                    persistCurrentPreferences()
-                                    callbacks.onCommit(rowsToCommit)
-                                    callbacks.onDismiss()
-                                },
-                            ) {
-                                Text("Import ${rowsToCommit.size} Baseline${if (rowsToCommit.size == 1) "" else "s"}")
-                            }
+                    val rowsToCommit =
+                        selectedRows.map { row ->
+                            val overrideVal = editedValues[row.rowKey]?.let(::parseNonNegativePrice)
+                            if (overrideVal != null) row.copy(newValue = overrideVal) else row
                         }
-                    }
+                    BaselineImportPreviewFooter(
+                        scanMode = scanMode && callbacks.onExtractFromImage != null,
+                        hasImage = scanForm.hasImage,
+                        selectedCount = rowsToCommit.size,
+                        canImport = rowsToCommit.isNotEmpty() && !hasInvalidSelected,
+                        hasSessionImports = sessionImportedCount > 0,
+                        onBack = { preview = null },
+                        onViewImage = { showImagePreview = true },
+                        onDismiss = dismissWithSave,
+                        onImportAndClose = {
+                            persistCurrentPreferences()
+                            callbacks.onCommit(rowsToCommit)
+                            callbacks.onDismiss()
+                        },
+                        onImportAndScanNext = {
+                            persistCurrentPreferences()
+                            callbacks.onCommit(rowsToCommit)
+                            sessionImportedCount += rowsToCommit.size
+                            lastImportedCount = rowsToCommit.size
+                            preview = null
+                            selectedRowKeys = emptySet()
+                            editedValues = emptyMap()
+                            rawText = ""
+                            savedArchivePath = null
+                            savedImageArchivePath = null
+                            scanForm =
+                                scanForm.copy(
+                                    imageBase64 = null,
+                                    imagePath = null,
+                                    imageLabel = null,
+                                    imageExportBaseName = null,
+                                    photoTimestamp = null,
+                                    isFromPhone = false,
+                                    errorMessage = null,
+                                )
+                        },
+                    )
                 }
             }
         }
@@ -548,6 +627,108 @@ internal fun CatalogBaselineImportDialog(
         )
     }
 }
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun BaselineImportSessionBanner(
+    lastImportedCount: Int,
+    sessionImportedCount: Int,
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.CheckCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            val plural = if (lastImportedCount == 1) "" else "s"
+            val totalSuffix =
+                if (sessionImportedCount > lastImportedCount) {
+                    " ($sessionImportedCount total this session)"
+                } else {
+                    ""
+                }
+            Text(
+                text = "Imported $lastImportedCount baseline$plural$totalSuffix. Ready for the next page photo.",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
+private fun BaselineImportPreviewFooter(
+    scanMode: Boolean,
+    hasImage: Boolean,
+    selectedCount: Int,
+    canImport: Boolean,
+    hasSessionImports: Boolean,
+    onBack: () -> Unit,
+    onViewImage: () -> Unit,
+    onDismiss: () -> Unit,
+    onImportAndClose: () -> Unit,
+    onImportAndScanNext: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onBack) {
+                Text(if (scanMode) "Back" else "Back to Input")
+            }
+            if (hasImage) {
+                OutlinedButton(onClick = onViewImage) {
+                    Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("View Image")
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onDismiss) {
+                Text(if (hasSessionImports) "Done" else "Cancel")
+            }
+            if (scanMode) {
+                OutlinedButton(
+                    enabled = canImport,
+                    onClick = onImportAndClose,
+                ) {
+                    Text("Import & Close")
+                }
+                Button(
+                    enabled = canImport,
+                    onClick = onImportAndScanNext,
+                ) {
+                    Text("Import $selectedCount & Scan Next")
+                }
+            } else {
+                Button(
+                    enabled = canImport,
+                    onClick = onImportAndClose,
+                ) {
+                    Text("Import $selectedCount Baseline${if (selectedCount == 1) "" else "s"}")
+                }
+            }
+        }
+    }
+}
+
+private fun parseNonNegativePrice(raw: String): Double? =
+    raw.trim().replace(",", "").toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
 
 private data class BaselineImportFormState(
     val rawText: String,
@@ -571,6 +752,32 @@ private fun buildBaselineSavePath(
     val yearPart = year?.let { "_$it" }.orEmpty()
     val ext = if (format.equals("csv", ignoreCase = true)) "csv" else "json"
     val fileName = "${slug}${yearPart}_baselines.$ext"
+    val cleanDir = dir.trim().trimEnd('/', '\\')
+    return if (cleanDir.isNotEmpty()) "$cleanDir/$fileName" else fileName
+}
+
+@Suppress("LongParameterList")
+internal fun buildBaselineImageSavePath(
+    dir: String,
+    publisher: String,
+    country: String?,
+    year: Int?,
+    timestamp: String,
+    mimeType: String,
+): String {
+    val pubSlug = publisher.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifEmpty { "catalog" }
+    val yearPart = year?.let { "_$it" }.orEmpty()
+    val countryPart =
+        country
+            ?.lowercase()
+            ?.replace(Regex("[^a-z0-9]+"), "_")
+            ?.trim('_')
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { "_$it" }
+            .orEmpty()
+    val stampSlug = timestamp.trim().replace(Regex("[^0-9A-Za-z_]+"), "_").trim('_').ifEmpty { "scan" }
+    val ext = if (mimeType.equals("image/png", ignoreCase = true)) "png" else "jpg"
+    val fileName = "${pubSlug}${yearPart}${countryPart}_$stampSlug.$ext"
     val cleanDir = dir.trim().trimEnd('/', '\\')
     return if (cleanDir.isNotEmpty()) "$cleanDir/$fileName" else fileName
 }
@@ -707,14 +914,16 @@ private fun BaselineImportTextStep(
 private fun BaselineImportPreviewStep(
     preview: CatalogBaselineImportPreview,
     selectedRowKeys: Set<String>,
+    editedValues: Map<String, String>,
     onToggleRow: (String, Boolean) -> Unit,
+    onEditRowValue: (String, String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text =
                 "Matched: ${preview.matchedRows.size} " +
                     "(${preview.newCount} new, ${preview.updateCount} updates, ${preview.unchangedCount} unchanged) • " +
-                    "Unmatched: ${preview.unmatchedRows.size}",
+                    "Unmatched: ${preview.unmatchedRows.size} • Prices are editable inline",
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
@@ -736,6 +945,9 @@ private fun BaselineImportPreviewStep(
                 if (preview.matchedRows.isNotEmpty()) {
                     items(preview.matchedRows, key = { it.rowKey }) { row ->
                         val checked = row.rowKey in selectedRowKeys
+                        val valueText = editedValues[row.rowKey] ?: formatTwoDecimals(row.newValue)
+                        val parsedValue = parseNonNegativePrice(valueText)
+                        val isEdited = row.rowKey in editedValues && parsedValue != row.newValue
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -751,23 +963,38 @@ private fun BaselineImportPreviewStep(
                                 modifier = Modifier.weight(1f),
                             )
                             val oldStr = row.oldValue?.let { formatTwoDecimals(it) } ?: "—"
-                            val newStr = formatTwoDecimals(row.newValue)
                             val badge =
-                                when (row.status) {
-                                    BaselineImportRowStatus.NEW -> "New"
-                                    BaselineImportRowStatus.UPDATE -> "Update"
-                                    BaselineImportRowStatus.UNCHANGED -> "Same"
+                                when {
+                                    isEdited -> "Edited"
+                                    row.status == BaselineImportRowStatus.NEW -> "New"
+                                    row.status == BaselineImportRowStatus.UPDATE -> "Update"
+                                    else -> "Same"
                                 }
                             Text(
-                                text = "$oldStr → ${row.currencyCode} $newStr ($badge)",
+                                text = "$oldStr → ${row.currencyCode}",
                                 style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedTextField(
+                                value = valueText,
+                                onValueChange = { onEditRowValue(row.rowKey, it) },
+                                isError = checked && parsedValue == null,
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.width(96.dp),
+                            )
+                            Text(
+                                text = "($badge)",
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color =
-                                    if (row.status == BaselineImportRowStatus.UNCHANGED) {
+                                    if (!isEdited && row.status == BaselineImportRowStatus.UNCHANGED) {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     } else {
                                         MaterialTheme.colorScheme.primary
                                     },
+                                modifier = Modifier.width(56.dp),
                             )
                         }
                     }

@@ -171,6 +171,12 @@ interface SettingsRepository {
     /** Updates the default import directory path. */
     fun updateDefaultImportLocation(path: String)
 
+    /** Observable state of the directory for saved catalog scan baselines and phone photos. */
+    val catalogScansLocation: StateFlow<String>
+
+    /** Updates the directory path for saved catalog scan baselines and phone photos. */
+    fun updateCatalogScansLocation(path: String)
+
     /** Observable state of the default directory for exported files. */
     val defaultExportLocation: StateFlow<String>
 

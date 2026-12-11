@@ -99,6 +99,15 @@ class SettingsViewModelTest {
         }
 
     @org.junit.Test
+    fun testUpdateCatalogScansLocation() =
+        kotlinx.coroutines.test.runTest {
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateCatalogScansLocation("/scans"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("/scans", viewModel.state.value.catalogScansLocation)
+            kotlin.test.assertEquals("/scans", settingsRepository.catalogScansLocation.value)
+        }
+
+    @org.junit.Test
     fun testUpdateDefaultExportLocation() =
         kotlinx.coroutines.test.runTest {
             viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultExportLocation("/export"))

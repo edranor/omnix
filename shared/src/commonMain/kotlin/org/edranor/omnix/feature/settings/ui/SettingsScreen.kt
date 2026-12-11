@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.PriceCheck
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.AlertDialog
@@ -89,13 +90,15 @@ import org.edranor.omnix.feature.settings.ui.tabs.SettingsGeneralTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsLocationsTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsReportTriggersTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsReportsTab
+import org.edranor.omnix.feature.settings.ui.tabs.SettingsValuationTab
+import org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Application settings and preferences screen with category tabs for general options,
- * database and tool locations, custom scripts/tools, APIs, and report triggers.
+ * financials, valuation, database and tool locations, custom scripts/tools, APIs, and report triggers.
  *
  * @param onBack Callback invoked to navigate back to the previous screen.
  * @param onOpenDrawer Optional callback to open the navigation drawer.
@@ -105,6 +108,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onSelectFile Optional callback to open a native file picker.
  * @param viewModel Injected [SettingsViewModel].
  * @param transformationRulesViewModel Optional [TransformationRulesViewModel] override for testing.
+ * @param valuationViewModel Optional [ValuationWorkbenchViewModel] override for testing.
  * @param supportsApis Whether host platform supports local daemon API server.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,6 +123,7 @@ fun SettingsScreen(
     onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     viewModel: SettingsViewModel = koinViewModel(),
     transformationRulesViewModel: TransformationRulesViewModel? = null,
+    valuationViewModel: ValuationWorkbenchViewModel? = null,
     supportsApis: Boolean = supportsLocalApiServer,
 ) {
     val state by viewModel.state.collectAsState()
@@ -169,10 +174,18 @@ fun SettingsScreen(
                 )
                 add(
                     SettingsCategory(
-                        id = "financial",
-                        title = "Financial",
-                        subtitle = "Default currency, valuations, and localized financial preferences",
+                        id = "financials",
+                        title = "Financials",
+                        subtitle = "Default currency, online exchange rate sources, and multi-currency preferences",
                         icon = Icons.Outlined.Payments,
+                    ),
+                )
+                add(
+                    SettingsCategory(
+                        id = "valuation",
+                        title = "Valuation",
+                        subtitle = "App-wide valuation defaults, precious metal spot rates, and marketplace research links",
+                        icon = Icons.Outlined.PriceCheck,
                     ),
                 )
                 add(
@@ -422,7 +435,7 @@ fun SettingsScreen(
                                 },
                             )
                         }
-                        "financial" -> {
+                        "financials" -> {
                             SettingsFinancialTab(
                                 state = state,
                                 onUpdateDefaultCurrency = {
@@ -446,6 +459,12 @@ fun SettingsScreen(
                                 onClearRatesScriptTestResult = {
                                     viewModel.processIntent(SettingsViewModel.Intent.ClearRatesScriptTestResult)
                                 },
+                            )
+                        }
+                        "valuation" -> {
+                            SettingsValuationTab(
+                                defaultCurrency = state.defaultCurrency,
+                                viewModel = valuationViewModel,
                             )
                         }
                         "selling", "storefront" -> {
@@ -517,6 +536,9 @@ fun SettingsScreen(
                                     },
                                     onUpdateDefaultImportLocation = {
                                         viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultImportLocation(it))
+                                    },
+                                    onUpdateCatalogScansLocation = {
+                                        viewModel.processIntent(SettingsViewModel.Intent.UpdateCatalogScansLocation(it))
                                     },
                                     onUpdateDefaultExportLocation = {
                                         viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultExportLocation(it))

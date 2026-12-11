@@ -154,6 +154,7 @@ data class ValuationToolsUiState(
     val defaultOpenCodeUrl: String = BaselineExtractorRequest.DEFAULT_OPENCODE_URL,
     val cameraBridgeUrl: String? = null,
     val defaultImportDir: String = "",
+    val catalogScansDir: String = "",
     val omcConverterPlugins: List<CustomTool> = emptyList(),
     val omcConverterDescriptions: Map<String, String> = emptyMap(),
     val baselineImportPrefs: BaselineImportPreferences = BaselineImportPreferences(),
@@ -225,6 +226,7 @@ class ValuationToolsViewModel(
             countryDefaults = countriesRepository.getAllCountryDefaultCatalogs(),
             settingsRepository = settingsRepository,
             cameraBridgeUrl = resolveCameraBridgeUrlForServer(apiServer),
+            fallbackImportDir = externalToolsLauncher?.getImportDir().orEmpty(),
         )
 
     /** Persists the user's last-used Import Catalog Baselines / Scan Page Image selections. */
@@ -468,26 +470,7 @@ class ValuationToolsViewModel(
     /** Applies all applicable previewed batch rule updates (automatically skipping locked and Storefront-protected items). */
     fun applyBatchPreview(selectedInventoryIds: Set<String>? = null) {
         viewModelScope.launch {
-            val targets =
-                _state.value.batchPreviewItems.filter { item ->
-                    item.isApplicable && (selectedInventoryIds == null || item.inventoryItemId in selectedInventoryIds)
-                }
-            var applied = 0
-            for (row in targets) {
-                val newVal = row.newValue ?: continue
-                val basis = row.basis ?: continue
-                valuationRepository.applyInventoryValuation(
-                    inventoryItemId = row.inventoryItemId,
-                    value = newVal,
-                    currencyCode = row.currencyCode,
-                    basis = basis,
-                    reviewedAt = "",
-                    locked = false,
-                    notes = "Batch rule: ${row.ruleName.orEmpty()}",
-                    recordHistory = true,
-                )
-                applied++
-            }
+            val applied = executeBatchPreviewUpdates(_state.value.batchPreviewItems, selectedInventoryIds, valuationRepository)
             refreshInventoryMetricsInPlace("Updated $applied item(s) via valuation rules.", PortfolioSnapshotTrigger.BATCH_APPLY)
         }
     }
@@ -514,28 +497,41 @@ class ValuationToolsViewModel(
     /** Applies melt floors to all currently flagged `BELOW_MELT` items in one pass. */
     fun applyAllMeltFloors() {
         val meltItems =
-            _state.value.triageItems.filter {
-                it.category == TriageCategory.BELOW_MELT && it.suggestedFloorValue != null
-            }
+            _state.value.triageItems.filter { it.category == TriageCategory.BELOW_MELT && it.suggestedFloorValue != null }
         if (meltItems.isEmpty()) return
         viewModelScope.launch {
-            var applied = 0
-            for (item in meltItems) {
-                val floor = item.suggestedFloorValue ?: continue
-                val existingLocked = cachedInventory.firstOrNull { it.id == item.inventoryItemId }?.valuationLocked ?: false
-                valuationRepository.applyInventoryValuation(
-                    inventoryItemId = item.inventoryItemId,
-                    value = floor,
-                    currencyCode = item.currencyCode,
-                    basis = ValuationBasis.MELT_FLOOR,
-                    reviewedAt = "",
-                    locked = existingLocked,
-                    notes = item.reason,
-                    recordHistory = true,
-                )
-                applied++
-            }
+            val applied = executeMeltFloors(meltItems, cachedInventory, valuationRepository)
             refreshInventoryMetricsInPlace("Applied melt floor to $applied item(s).", PortfolioSnapshotTrigger.BATCH_APPLY)
+        }
+    }
+
+    /**
+     * Applies a fixed [floorValue] (`ValuationBasis.BULK_FLOOR`) to all currently flagged
+     * [TriageCategory.BULK_CANDIDATE] items in one pass, skipping locked items and protected
+     * Storefront listings.
+     */
+    fun applyBulkFloorToCandidates(
+        floorValue: Double,
+        currencyCode: String = _state.value.baseCurrency,
+        notes: String? = null,
+    ) {
+        if (floorValue < 0.0 || !floorValue.isFinite()) return
+        val candidates = _state.value.triageItems.filter { it.category == TriageCategory.BULK_CANDIDATE }
+        if (candidates.isEmpty()) return
+        val effectiveCurrency = currencyCode.trim().uppercase().ifBlank { _state.value.baseCurrency }
+        val effectiveNotes = notes?.trim()?.takeIf { it.isNotEmpty() } ?: "Bulk floor applied from Needs Attention"
+        viewModelScope.launch {
+            val message =
+                executeBulkFloorCandidates(
+                    candidates = candidates,
+                    floorValue = floorValue,
+                    effectiveCurrency = effectiveCurrency,
+                    effectiveNotes = effectiveNotes,
+                    protectedIds = cachedProtectedIds,
+                    inventory = cachedInventory,
+                    valuationRepository = valuationRepository,
+                )
+            refreshInventoryMetricsInPlace(message, PortfolioSnapshotTrigger.BATCH_APPLY)
         }
     }
 
@@ -1059,6 +1055,93 @@ class ValuationToolsViewModel(
     }
 }
 
+private suspend fun executeBatchPreviewUpdates(
+    previewItems: List<BatchRulePreviewItem>,
+    selectedInventoryIds: Set<String>?,
+    valuationRepository: ValuationRepository,
+): Int {
+    val targets =
+        previewItems.filter { item ->
+            item.isApplicable && (selectedInventoryIds == null || item.inventoryItemId in selectedInventoryIds)
+        }
+    var applied = 0
+    for (row in targets) {
+        val newVal = row.newValue ?: continue
+        val basis = row.basis ?: continue
+        valuationRepository.applyInventoryValuation(
+            inventoryItemId = row.inventoryItemId,
+            value = newVal,
+            currencyCode = row.currencyCode,
+            basis = basis,
+            reviewedAt = "",
+            locked = false,
+            notes = "Batch rule: ${row.ruleName.orEmpty()}",
+            recordHistory = true,
+        )
+        applied++
+    }
+    return applied
+}
+
+private suspend fun executeMeltFloors(
+    meltItems: List<TriageItem>,
+    inventory: List<InventoryItemModel>,
+    valuationRepository: ValuationRepository,
+): Int {
+    var applied = 0
+    val lockedIds = inventory.filter { it.valuationLocked }.map { it.id }.toSet()
+    for (item in meltItems) {
+        val floor = item.suggestedFloorValue ?: continue
+        valuationRepository.applyInventoryValuation(
+            inventoryItemId = item.inventoryItemId,
+            value = floor,
+            currencyCode = item.currencyCode,
+            basis = ValuationBasis.MELT_FLOOR,
+            reviewedAt = "",
+            locked = item.inventoryItemId in lockedIds,
+            notes = item.reason,
+            recordHistory = true,
+        )
+        applied++
+    }
+    return applied
+}
+
+@Suppress("LongParameterList")
+private suspend fun executeBulkFloorCandidates(
+    candidates: List<TriageItem>,
+    floorValue: Double,
+    effectiveCurrency: String,
+    effectiveNotes: String,
+    protectedIds: Set<String>,
+    inventory: List<InventoryItemModel>,
+    valuationRepository: ValuationRepository,
+): String {
+    var applied = 0
+    var skippedProtected = 0
+    val lockedIds = inventory.filter { it.valuationLocked }.map { it.id }.toSet()
+    for (item in candidates) {
+        if (item.inventoryItemId in protectedIds || item.inventoryItemId in lockedIds) {
+            skippedProtected++
+            continue
+        }
+        valuationRepository.applyInventoryValuation(
+            inventoryItemId = item.inventoryItemId,
+            value = floorValue,
+            currencyCode = effectiveCurrency.ifBlank { item.currencyCode },
+            basis = ValuationBasis.BULK_FLOOR,
+            reviewedAt = "",
+            locked = false,
+            notes = effectiveNotes,
+            recordHistory = true,
+        )
+        applied++
+    }
+    val formattedFloor = org.edranor.omnix.core.utils.formatTwoDecimals(floorValue)
+    val skipNote = if (skippedProtected > 0) " ($skippedProtected protected/locked skipped)" else ""
+    return "Applied bulk floor ($effectiveCurrency $formattedFloor) to $applied item(s).$skipNote"
+}
+
 private fun mapPreviewRowsToBaselines(
     rows: List<BaselineImportPreviewRow>,
     existingByRef: Map<String, List<CatalogBaselineModel>>,
@@ -1338,6 +1421,7 @@ private fun applyScannerSettingsToState(
     countryDefaults: List<CountryDefaultCatalog>,
     settingsRepository: SettingsRepository?,
     cameraBridgeUrl: String?,
+    fallbackImportDir: String = "",
 ): ValuationToolsUiState =
     state.copy(
         countryDefaultCatalogs = countryDefaults,
@@ -1379,7 +1463,13 @@ private fun applyScannerSettingsToState(
                 BaselineExtractorRequest.DEFAULT_OPENCODE_URL,
             ),
         cameraBridgeUrl = cameraBridgeUrl,
-        defaultImportDir = settingsRepository?.defaultImportLocation?.value.orEmpty(),
+        defaultImportDir =
+            settingsRepository?.defaultImportLocation?.value?.trim()?.ifEmpty { null }
+                ?: fallbackImportDir,
+        catalogScansDir =
+            settingsRepository?.catalogScansLocation?.value?.trim()?.ifEmpty { null }
+                ?: settingsRepository?.defaultImportLocation?.value?.trim()?.ifEmpty { null }
+                ?: fallbackImportDir,
         baselineImportPrefs = ValuationPreferencesStore.loadBaselineImportPreferences(settingsRepository),
         quickPricingGrid =
             ValuationPreferencesStore.resolveQuickPricingDefaults(

@@ -46,6 +46,7 @@ data class SettingsViewState(
     val backupOnExit: Boolean = false,
     val defaultLayoutsLocation: String = "",
     val defaultImportLocation: String = "",
+    val catalogScansLocation: String = "",
     val defaultExportLocation: String = "",
     val referenceDataLocation: String = "",
     val pluginsLocation: String = "",
@@ -146,6 +147,9 @@ class SettingsViewModel(
 
         /** Updates default directory for importing CSV or JSON data files. */
         data class UpdateDefaultImportLocation(val path: String) : Intent
+
+        /** Updates directory for saved catalog scan baselines and phone photos. */
+        data class UpdateCatalogScansLocation(val path: String) : Intent
 
         /** Updates default directory for exporting collection files. */
         data class UpdateDefaultExportLocation(val path: String) : Intent
@@ -302,6 +306,11 @@ class SettingsViewModel(
             settingsRepository.defaultImportLocation.collect {
                     v ->
                 _state.update { it.copy(defaultImportLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.catalogScansLocation.collect { v ->
+                _state.update { it.copy(catalogScansLocation = v) }
             }
         }
         viewModelScope.launch(dispatcher) {
@@ -504,6 +513,7 @@ class SettingsViewModel(
             is Intent.UpdateBackupOnExit -> settingsRepository.updateBackupOnExit(intent.enabled)
             is Intent.UpdateDefaultLayoutsLocation -> settingsRepository.updateDefaultLayoutsLocation(intent.path)
             is Intent.UpdateDefaultImportLocation -> settingsRepository.updateDefaultImportLocation(intent.path)
+            is Intent.UpdateCatalogScansLocation -> settingsRepository.updateCatalogScansLocation(intent.path)
             is Intent.UpdateDefaultExportLocation -> settingsRepository.updateDefaultExportLocation(intent.path)
             is Intent.UpdateReferenceDataLocation -> settingsRepository.updateReferenceDataLocation(intent.path)
             is Intent.UpdatePluginsLocation -> settingsRepository.updatePluginsLocation(intent.path)

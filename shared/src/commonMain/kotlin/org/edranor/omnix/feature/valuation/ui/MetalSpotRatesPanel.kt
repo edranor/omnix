@@ -68,7 +68,7 @@ private val SUPPORTED_METALS =
     )
 
 /**
- * Settings > Financial panel for managing precious-metal spot rates per troy ounce
+ * Settings > Valuation panel for managing precious-metal spot rates per troy ounce
  * used by [org.edranor.omnix.feature.valuation.domain.MeltValueCalculator].
  */
 @Composable

@@ -72,8 +72,8 @@ import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
- * Settings tab for financial and regional preferences including default currency,
- * exchange rate references, and valuation formatting.
+ * Settings tab for financial and currency preferences including default currency,
+ * online exchange rate sources, and multi-currency context.
  *
  * @param state Current [SettingsViewState] holding configured settings.
  * @param onUpdateDefaultCurrency Callback invoked when the default currency preference changes.
@@ -119,7 +119,7 @@ fun SettingsFinancialTab(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "Configure fallback currency selection and localized valuation formatting.",
+                        text = "Configure fallback currency selection and localized financial formatting.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -232,22 +232,7 @@ fun SettingsFinancialTab(
             }
         }
 
-        val resolvedValuationViewModel = org.edranor.omnix.feature.valuation.ui.resolveValuationViewModel()
-        if (resolvedValuationViewModel != null) {
-            org.edranor.omnix.feature.valuation.ui.MetalSpotRatesPanel(
-                defaultCurrency = state.defaultCurrency,
-                viewModel = resolvedValuationViewModel,
-            )
-            ReplacementValuationDefaultsCard(
-                defaultCurrency = state.defaultCurrency,
-                viewModel = resolvedValuationViewModel,
-            )
-            ResearchLinkTemplatesCard(
-                viewModel = resolvedValuationViewModel,
-            )
-        }
-
-        // Multi-Currency & Valuation Context Card
+        // Multi-Currency & Exchange Rates Info Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),

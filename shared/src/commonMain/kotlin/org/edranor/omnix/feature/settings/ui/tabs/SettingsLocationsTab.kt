@@ -51,12 +51,14 @@ import org.edranor.omnix.ui.components.TooltipIconButton
  * including databases, backups, imports, exports, reports, layouts, templates, and plugins.
  */
 @Composable
+@Suppress("LongParameterList")
 fun SettingsLocationsTab(
     state: SettingsViewState,
     onSelectDirectory: (title: String, current: String, onSelected: (String) -> Unit) -> Unit,
     onUpdateDefaultDatabaseLocation: (String) -> Unit,
     onUpdateDefaultBackupLocation: (String) -> Unit,
     onUpdateDefaultImportLocation: (String) -> Unit,
+    onUpdateCatalogScansLocation: (String) -> Unit = {},
     onUpdateDefaultExportLocation: (String) -> Unit,
     onUpdateEditorDocumentsLocation: (String) -> Unit,
     onUpdateAlbumEasyOutputLocation: (String) -> Unit,
@@ -86,7 +88,7 @@ fun SettingsLocationsTab(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "Databases, backups, import/export files, generated reports, and album pages.",
+                        text = "Databases, backups, imports, catalog scans, exports, reports, and album pages.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -129,6 +131,19 @@ fun SettingsLocationsTab(
                     defaultPath = "Documents/Omnix/Data/Imports",
                     onSelectDirectory = onSelectDirectory,
                     onUpdatePath = onUpdateDefaultImportLocation,
+                )
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
+                )
+
+                LocationSettingRow(
+                    title = "Catalog Scans Location",
+                    path = state.catalogScansLocation,
+                    defaultPath = state.defaultImportLocation.ifEmpty { "Documents/Omnix/Data/Imports" },
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdateCatalogScansLocation,
                 )
 
                 HorizontalDivider(

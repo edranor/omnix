@@ -84,6 +84,7 @@ private const val MAX_PREVIEW_SKIPPED = 50
 internal data class TriageCallbacks(
     val onApplyMeltFloor: (TriageItem) -> Unit,
     val onApplyAllMeltFloors: () -> Unit,
+    val onApplyBulkFloorToCandidates: (floorValue: Double, currencyCode: String, notes: String?) -> Unit = { _, _, _ -> },
     val onSetInlineValue: (TriageItem, Double) -> Unit,
     val onMarkReviewed: (TriageItem) -> Unit,
     val onOpenRulesTab: () -> Unit,
@@ -99,10 +100,15 @@ internal data class TriageCallbacks(
 internal fun ValuationTriageTab(
     triageItems: List<TriageItem>,
     callbacks: TriageCallbacks,
+    baseCurrency: String = "USD",
+    rules: List<ValuationRuleModel> = emptyList(),
 ) {
     var selectedCategory by remember { mutableStateOf<TriageCategory?>(null) }
+    var showBulkFloorDialog by remember { mutableStateOf(false) }
     val counts = remember(triageItems) { TriageCategory.entries.associateWith { c -> triageItems.count { it.category == c } } }
     val meltCount = counts[TriageCategory.BELOW_MELT] ?: 0
+    val bulkCount = counts[TriageCategory.BULK_CANDIDATE] ?: 0
+    val bulkFloorRules = remember(rules) { rules.filter { it.ruleType == ValuationRuleType.BULK_FLOOR } }
     val filtered =
         remember(triageItems, selectedCategory) {
             if (selectedCategory == null) triageItems else triageItems.filter { it.category == selectedCategory }
@@ -134,6 +140,11 @@ internal fun ValuationTriageTab(
                     Text("Apply All Melt Floors ($meltCount)")
                 }
             }
+            if (bulkCount > 0) {
+                FilledTonalButton(onClick = { showBulkFloorDialog = true }) {
+                    Text("Apply Bulk Floor ($bulkCount)")
+                }
+            }
         }
 
         if (filtered.isEmpty()) {
@@ -161,6 +172,102 @@ internal fun ValuationTriageTab(
             }
         }
     }
+
+    if (showBulkFloorDialog && bulkCount > 0) {
+        ApplyBulkFloorCandidatesDialog(
+            candidateCount = bulkCount,
+            defaultCurrency = baseCurrency,
+            bulkFloorRules = bulkFloorRules,
+            onDismiss = { showBulkFloorDialog = false },
+            onApply = { floor, currency, notes ->
+                showBulkFloorDialog = false
+                callbacks.onApplyBulkFloorToCandidates(floor, currency, notes)
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun ApplyBulkFloorCandidatesDialog(
+    candidateCount: Int,
+    defaultCurrency: String,
+    bulkFloorRules: List<ValuationRuleModel>,
+    onDismiss: () -> Unit,
+    onApply: (floorValue: Double, currencyCode: String, notes: String?) -> Unit,
+) {
+    val defaultRule = bulkFloorRules.firstOrNull()
+    var floorStr by remember(defaultRule) {
+        mutableStateOf(defaultRule?.fixedFloorValue?.let { formatTwoDecimals(it) } ?: "0.05")
+    }
+    var currency by remember(defaultRule, defaultCurrency) {
+        mutableStateOf(defaultRule?.currencyCode?.ifBlank { defaultCurrency } ?: defaultCurrency)
+    }
+    var selectedRuleName by remember(defaultRule) { mutableStateOf(defaultRule?.name) }
+    val parsedFloor =
+        org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseNonNegativeDouble(floorStr)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Apply Bulk Floor ($candidateCount)") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text =
+                        "Set a fixed resale floor for $candidateCount unvalued bulk candidate" +
+                            "${if (candidateCount == 1) "" else "s"}. Locked items and active Storefront listings are skipped automatically.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (bulkFloorRules.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        bulkFloorRules.forEach { rule ->
+                            val value = rule.fixedFloorValue ?: return@forEach
+                            val ruleCurrency = rule.currencyCode.ifBlank { defaultCurrency }
+                            FilterChip(
+                                selected = selectedRuleName == rule.name && parsedFloor == value,
+                                onClick = {
+                                    floorStr = formatTwoDecimals(value)
+                                    currency = ruleCurrency
+                                    selectedRuleName = rule.name
+                                },
+                                label = { Text("${rule.name} ($ruleCurrency ${formatTwoDecimals(value)})") },
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = floorStr,
+                    onValueChange = {
+                        floorStr = it
+                        selectedRuleName = null
+                    },
+                    label = { Text("Fixed Bulk Floor ($currency)") },
+                    isError = floorStr.isNotBlank() && parsedFloor == null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = parsedFloor != null,
+                onClick = {
+                    val amount = parsedFloor ?: return@Button
+                    val notes = selectedRuleName?.let { "Bulk floor rule: $it" }
+                    onApply(amount, currency, notes)
+                },
+            ) {
+                Text("Apply to $candidateCount Item${if (candidateCount == 1) "" else "s"}")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable
@@ -410,6 +517,22 @@ internal fun ValuationRulesBatchTab(
                             )
                         }
                     }
+                } else {
+                    item(key = "empty_preview_hint") {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        val hintText =
+                            if (state.rules.isEmpty()) {
+                                "No valuation rules yet. Click Add Rule to create a % of Catalog or Bulk Floor rule—matching items will preview here before you apply."
+                            } else {
+                                "No owned items currently match your rules with a value change. Check that rule scope (Category, Country, Year, Market State) matches your inventory—and for Bulk Floor rules, leave Max Catalog blank to match items without a catalog baseline."
+                            }
+                        Text(
+                            text = hintText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                    }
                 }
             }
             OmnixVerticalScrollbar(
@@ -600,7 +723,7 @@ private fun AddEditValuationRuleDialog(
         mutableStateOf(existingRule?.fixedFloorValue?.let { formatTwoDecimals(it) } ?: "0.05")
     }
     var thresholdStr by remember(existingRule) {
-        mutableStateOf(existingRule?.maxCatalogThreshold?.let { formatTwoDecimals(it) } ?: "1.00")
+        mutableStateOf(existingRule?.maxCatalogThreshold?.let { formatTwoDecimals(it) }.orEmpty())
     }
     var categoryId by remember(existingRule) { mutableStateOf(existingRule?.categoryId) }
     var countryId by remember(existingRule) { mutableStateOf(existingRule?.countryId) }
@@ -610,6 +733,7 @@ private fun AddEditValuationRuleDialog(
     var sourceBaselineState by remember(existingRule) { mutableStateOf(existingRule?.sourceBaselineState.orEmpty()) }
     var catalogSourceFilter by remember(existingRule) { mutableStateOf(existingRule?.catalogSourceFilter.orEmpty()) }
     var priorityStr by remember(existingRule) { mutableStateOf((existingRule?.priority ?: 10).toString()) }
+    var priorityManuallyEdited by remember(existingRule) { mutableStateOf(existingRule != null) }
 
     val sortedCountries = remember(countries) { countries.sortedBy { it.name.lowercase() } }
     val stateOptions =
@@ -659,12 +783,20 @@ private fun AddEditValuationRuleDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = ruleType == ValuationRuleType.CATALOG_PERCENTAGE,
-                        onClick = { ruleType = ValuationRuleType.CATALOG_PERCENTAGE },
+                        onClick = {
+                            ruleType = ValuationRuleType.CATALOG_PERCENTAGE
+                            if (!priorityManuallyEdited) priorityStr = "10"
+                        },
                         label = { Text("% of Catalog") },
                     )
                     FilterChip(
                         selected = ruleType == ValuationRuleType.BULK_FLOOR,
-                        onClick = { ruleType = ValuationRuleType.BULK_FLOOR },
+                        onClick = {
+                            ruleType = ValuationRuleType.BULK_FLOOR
+                            if (!priorityManuallyEdited) {
+                                priorityStr = if (thresholdStr.isBlank()) "1" else "20"
+                            }
+                        },
                         label = { Text("Bulk Floor") },
                     )
                 }
@@ -689,13 +821,24 @@ private fun AddEditValuationRuleDialog(
                         )
                         OutlinedTextField(
                             value = thresholdStr,
-                            onValueChange = { thresholdStr = it },
-                            label = { Text("Max Catalog") },
+                            onValueChange = {
+                                thresholdStr = it
+                                if (!priorityManuallyEdited) {
+                                    priorityStr = if (it.isBlank()) "1" else "20"
+                                }
+                            },
+                            label = { Text("Max Catalog (optional)") },
+                            placeholder = { Text("Any (incl. unpriced)") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    Text(
+                        text = "Leave Max Catalog blank to also match items without a catalog baseline. Setting a cap restricts this rule to items with a baseline ≤ that value.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     val parsedBulkFloor =
                         org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseNonNegativeDouble(
                             floorStr,
@@ -752,7 +895,10 @@ private fun AddEditValuationRuleDialog(
                     )
                     OutlinedTextField(
                         value = priorityStr,
-                        onValueChange = { priorityStr = it },
+                        onValueChange = {
+                            priorityStr = it
+                            priorityManuallyEdited = true
+                        },
                         label = { Text("Priority") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

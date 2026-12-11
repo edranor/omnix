@@ -395,6 +395,127 @@ class TestCatalogPageExtractor(unittest.TestCase):
         parsed = json.loads(resp["content"])
         self.assertEqual(parsed["baselines"][0], {"catalog_code": "479", "mint": 0.30, "used": 0.75})
 
+    def test_row_anchor_label_prompt_and_stripping(self):
+        prompt = extractor.build_extraction_prompt(
+            publisher_name="Stanley Gibbons",
+            country_name="Great Britain",
+            edition_year=2026,
+            currency_code="GBP",
+            default_mint_state="mint_unhinged",
+        )
+        self.assertIn("aligned horizontally", prompt)
+        self.assertIn("italic suffix", prompt)
+        # Ensure synthetic numeric placeholders are used instead of real KGVI GB catalog codes like 467/468
+        self.assertIn('"901"', prompt)
+        self.assertIn('"902a"', prompt)
+        self.assertNotIn('"467"', prompt)
+        self.assertNotIn('"468"', prompt)
+        self.assertNotIn('"468a"', prompt)
+
+        raw = json.dumps(
+            {
+                "baselines": [
+                    {
+                        "catalog_code": "509",
+                        "label": "2s.6d. yellow-green",
+                        "mint": "7.50",
+                        "used": "1.25",
+                    },
+                    {
+                        "catalog_code": "510",
+                        "description": "5s. red",
+                        "mint": "35.00",
+                        "used": "4.50",
+                    },
+                ]
+            }
+        )
+        parsed = extractor.parse_ai_baselines_json(raw)
+        self.assertEqual(parsed[0], {"catalog_code": "509", "mint": "7.50", "used": "1.25"})
+        self.assertEqual(parsed[1], {"catalog_code": "510", "mint": "35.00", "used": "4.50"})
+
+    def test_save_image_path_saves_photo_and_avoids_overwrite(self):
+        img_target = os.path.join(self.tmp_dir.name, "sg_2026_gb_page.jpg")
+        Path(img_target).write_bytes(b"existing-page-1")
+
+        def fake_vision(_b64, _mime, _prompt, _req):
+            return json.dumps({"baselines": [{"catalog_code": "509", "mint": "7.50"}]})
+
+        resp = extractor.process_request(
+            {
+                "imageBase64": TINY_PNG_B64,
+                "mimeType": "image/png",
+                "publisherName": "Stanley Gibbons",
+                "currencyCode": "GBP",
+                "saveImagePath": img_target,
+            },
+            vision_caller=fake_vision,
+        )
+
+        self.assertEqual(resp["status"], "success")
+        expected_second = os.path.join(self.tmp_dir.name, "sg_2026_gb_page_2.jpg")
+        self.assertEqual(resp["savedImagePath"], expected_second)
+        self.assertTrue(os.path.isfile(expected_second))
+        self.assertGreater(os.path.getsize(expected_second), 0)
+        self.assertEqual(Path(img_target).read_bytes(), b"existing-page-1")
+
+    def test_duplicate_catalog_codes_emit_alignment_warning(self):
+        def fake_vision(_b64, _mime, _prompt, _req):
+            return json.dumps(
+                {
+                    "baselines": [
+                        {"catalog_code": "468", "mint": "5.00", "used": "1.00"},
+                        {"catalog_code": "468", "mint": "60", "used": "75"},
+                    ]
+                }
+            )
+
+        resp = extractor.process_request(
+            {
+                "imageBase64": TINY_PNG_B64,
+                "mimeType": "image/png",
+                "publisherName": "Stanley Gibbons",
+                "currencyCode": "GBP",
+            },
+            vision_caller=fake_vision,
+        )
+
+        self.assertEqual(resp["status"], "success")
+        self.assertTrue(
+            any("duplicate catalog code" in w.lower() and "468" in w for w in resp["warnings"]),
+            f"Expected duplicate code warning, got: {resp['warnings']}",
+        )
+
+    def test_detect_fine_skew_ccw_degrees_recovers_tilted_table_and_skips_level_table(self):
+        try:
+            import cv2  # noqa: F401
+            from PIL import Image, ImageDraw
+        except ImportError:
+            self.skipTest("Pillow/OpenCV not installed")
+
+        # Synthesize a crisp catalog-like page with horizontal text-sized bars & leader dots
+        base = Image.new("RGB", (700, 500), (255, 255, 255))
+        draw = ImageDraw.Draw(base)
+        for row_idx in range(10):
+            y = 60 + row_idx * 36
+            # Simulate catalog number glyphs on left, description glyphs in middle, dots, prices on right
+            for x in range(40, 95, 10):
+                draw.rectangle([x, y, x + 6, y + 14], fill=(0, 0, 0))
+            for x in range(140, 320, 12):
+                draw.rectangle([x, y + 2, x + 7, y + 14], fill=(0, 0, 0))
+            for x in range(340, 510, 12):
+                draw.rectangle([x, y + 11, x + 3, y + 14], fill=(0, 0, 0))
+            for x in range(540, 650, 12):
+                draw.rectangle([x, y, x + 7, y + 14], fill=(0, 0, 0))
+
+        # Already level page should report 0.0
+        self.assertEqual(extractor.detect_fine_skew_ccw_degrees(base), 0.0)
+
+        # Tilt page +4.0 deg CCW (right edge higher, just like angled phone photos)
+        tilted = base.rotate(4.0, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=(255, 255, 255))
+        correction = extractor.detect_fine_skew_ccw_degrees(tilted)
+        self.assertAlmostEqual(correction, -4.0, delta=0.75)
+
 
 if __name__ == "__main__":
     unittest.main()

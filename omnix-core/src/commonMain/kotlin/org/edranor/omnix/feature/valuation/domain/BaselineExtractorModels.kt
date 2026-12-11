@@ -44,6 +44,7 @@ data class BaselineExtractorRequest(
     val opencodeUrl: String = DEFAULT_OPENCODE_URL,
     val opencodeApiKey: String? = null,
     val saveOutputPath: String? = null,
+    val saveImagePath: String? = null,
     val continuationParentCode: String? = null,
 ) {
     companion object {
@@ -79,6 +80,7 @@ data class BaselineExtractorResponse(
     val format: String = BaselineExtractorRequest.FORMAT_JSON,
     val content: String? = null,
     val savedPath: String? = null,
+    val savedImagePath: String? = null,
     val warnings: List<String> = emptyList(),
     val error: String? = null,
 ) {
@@ -97,6 +99,7 @@ data class BaselineImportPreferences(
     val mintState: String? = null,
     val scanMode: Boolean = false,
     val saveToFile: Boolean = false,
+    val savePhoneImage: Boolean = false,
     val saveFormat: String = BaselineExtractorRequest.FORMAT_JSON,
     val aiProvider: String? = null,
 ) {
@@ -109,6 +112,7 @@ data class BaselineImportPreferences(
         const val KEY_MINT_STATE = "baseline_import_mint_state"
         const val KEY_SCAN_MODE = "baseline_import_scan_mode"
         const val KEY_SAVE_TO_FILE = "baseline_import_save_to_file"
+        const val KEY_SAVE_PHONE_IMAGE = "baseline_import_save_phone_image"
         const val KEY_SAVE_FORMAT = "baseline_import_save_format"
         const val KEY_AI_PROVIDER = "baseline_import_ai_provider"
         const val KEY_DEFAULT_EDITION_YEAR = "default_catalog_edition_year"

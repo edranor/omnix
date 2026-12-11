@@ -90,7 +90,7 @@ fun ValuationDefaultsEditor(
                 style = MaterialTheme.typography.titleLarge,
             )
             Text(
-                text = "Configure the database-wide replacement/insurance valuation defaults: uses the higher of a percentage of the matching state catalog baseline (e.g. 30%) and resale × multiplier (with minimum floor), or resale × multiplier only when catalog baseline is disabled. When unset, this database inherits the app-wide default from Settings > Financial. For category-specific overrides, edit individual categories in Reference Data → Categories.",
+                text = "Configure the database-wide replacement/insurance valuation defaults: uses the higher of a percentage of the matching state catalog baseline (e.g. 30%) and resale × multiplier (with minimum floor), or resale × multiplier only when catalog baseline is disabled. When unset, this database inherits the app-wide default from Settings > Valuation. For category-specific overrides, edit individual categories in Reference Data → Categories.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -43,6 +43,7 @@ internal object ValuationPreferencesStore {
             mintState = readOpt(BaselineImportPreferences.KEY_MINT_STATE),
             scanMode = repo.getSetting(BaselineImportPreferences.KEY_SCAN_MODE).equals("true", ignoreCase = true),
             saveToFile = repo.getSetting(BaselineImportPreferences.KEY_SAVE_TO_FILE).equals("true", ignoreCase = true),
+            savePhoneImage = repo.getSetting(BaselineImportPreferences.KEY_SAVE_PHONE_IMAGE).equals("true", ignoreCase = true),
             saveFormat =
                 readOpt(BaselineImportPreferences.KEY_SAVE_FORMAT)
                     ?: BaselineExtractorRequest.FORMAT_JSON,
@@ -63,6 +64,7 @@ internal object ValuationPreferencesStore {
         repo.upsertSetting(BaselineImportPreferences.KEY_MINT_STATE, prefs.mintState.orEmpty())
         repo.upsertSetting(BaselineImportPreferences.KEY_SCAN_MODE, prefs.scanMode.toString())
         repo.upsertSetting(BaselineImportPreferences.KEY_SAVE_TO_FILE, prefs.saveToFile.toString())
+        repo.upsertSetting(BaselineImportPreferences.KEY_SAVE_PHONE_IMAGE, prefs.savePhoneImage.toString())
         repo.upsertSetting(BaselineImportPreferences.KEY_SAVE_FORMAT, prefs.saveFormat)
         repo.upsertSetting(BaselineImportPreferences.KEY_AI_PROVIDER, prefs.aiProvider.orEmpty())
     }

@@ -996,4 +996,68 @@ class ValuationTriageEngineTest {
         assertTrue(lowConfidence.first { it.inventoryItemId == "inv_old_cat" }.reason.contains("2015"))
         assertTrue(lowConfidence.first { it.inventoryItemId == "inv_stale_comp" }.reason.contains("stale"))
     }
+
+    @Test
+    fun evaluateTriage_routesHighCatalogBaselineUnvaluedItemsOutOfBulkCandidates() {
+        val refHigh = sampleRef(id = "ref_509", title = "GB 509 2s.6d. yellow-green", categoryId = "cat_stamps", issueYear = 1951L)
+        val refLow = sampleRef(id = "ref_common", title = "GB Common 1d", categoryId = "cat_stamps", issueYear = 1951L)
+
+        val invHigh =
+            InventoryItemModel(
+                id = "inv_509",
+                referenceItemId = "ref_509",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                conditionCode = "MH",
+                customAttributes = "{}",
+                financialDetails = FinancialDetails(currency = "GBP", purchasePrice = null, currentValue = null),
+            )
+        val invLow =
+            InventoryItemModel(
+                id = "inv_common",
+                referenceItemId = "ref_common",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                conditionCode = "Used",
+                customAttributes = "{}",
+                financialDetails = FinancialDetails(currency = "GBP", purchasePrice = null, currentValue = null),
+            )
+
+        val highBaseline =
+            CatalogBaselineModel(
+                id = "b_509",
+                referenceItemId = "ref_509",
+                marketState = "mint_unhinged",
+                catalogValue = 7.50,
+                currencyCode = "GBP",
+                catalogSource = "Stanley Gibbons 2026",
+            )
+        val lowBaseline =
+            CatalogBaselineModel(
+                id = "b_common",
+                referenceItemId = "ref_common",
+                marketState = "used",
+                catalogValue = 0.40,
+                currencyCode = "GBP",
+                catalogSource = "Stanley Gibbons 2026",
+            )
+
+        val triage =
+            ValuationTriageEngine.evaluateTriage(
+                inventoryItems = listOf(invHigh, invLow),
+                referenceItemsById = mapOf(refHigh.id to refHigh, refLow.id to refLow),
+                spotRates = emptyList(),
+                ratesToBase = mapOf("GBP" to 1.0),
+                baseCurrency = "GBP",
+                todayIso = "2026-12-11",
+                baselinesByRefId = mapOf(refHigh.id to listOf(highBaseline), refLow.id to listOf(lowBaseline)),
+            )
+
+        val highUnvalued = triage.filter { it.category == TriageCategory.HIGH_VALUE_UNVALUED }
+        val bulkCandidates = triage.filter { it.category == TriageCategory.BULK_CANDIDATE }
+
+        assertEquals(listOf("inv_509"), highUnvalued.map { it.inventoryItemId })
+        assertTrue(highUnvalued.single().reason.contains("7.5"))
+        assertEquals(listOf("inv_common"), bulkCandidates.map { it.inventoryItemId })
+    }
 }

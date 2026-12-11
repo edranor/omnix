@@ -38,6 +38,8 @@ import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager
 import org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
+import org.edranor.omnix.feature.valuation.data.ValuationRepositoryImpl
+import org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -52,6 +54,7 @@ class SettingsScreenNavigationTest {
     private lateinit var settingsViewModel: SettingsViewModel
     private lateinit var gradingViewModel: DefaultGradingViewModel
     private lateinit var transformationRulesViewModel: org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel
+    private lateinit var valuationViewModel: ValuationWorkbenchViewModel
 
     @Before
     fun setup() {
@@ -87,6 +90,14 @@ class SettingsScreenNavigationTest {
                 dataSourcesRepository = dataSourcesRepository,
                 categoriesRepository = categoriesRepository,
                 transformationRulesRepository = transformationRulesRepository,
+            )
+
+        val valuationRepository = ValuationRepositoryImpl(database, testDispatcher)
+        valuationViewModel =
+            ValuationWorkbenchViewModel(
+                valuationRepository = valuationRepository,
+                settingsRepository = settingsRepository,
+                databaseSettingsRepository = databaseSettingsRepository,
             )
     }
 
@@ -242,25 +253,81 @@ class SettingsScreenNavigationTest {
     }
 
     @Test
-    fun testSettingsScreen_selectFinancialCategory_showsFinancialTabContent() {
+    fun testSettingsScreen_selectFinancialsCategory_showsFinancialsTabOnly() {
         composeTestRule.setContent {
             MaterialTheme {
                 SettingsScreen(
                     onBack = {},
+                    viewModel = settingsViewModel,
+                    valuationViewModel = valuationViewModel,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Financials category item in navigation drawer
+        composeTestRule.onAllNodesWithText("Financials")[0].assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Financials")[0].performClick()
+        composeTestRule.waitForIdle()
+
+        // Displays Financials tab content
+        composeTestRule.onNodeWithText("Currency Preferences").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Default Currency").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Online Exchange Rate Sources").assertExists()
+        composeTestRule.onNodeWithText("Multi-Currency & Exchange Rates").assertExists()
+
+        // Valuation cards live on the separate Valuation tab, not Financials
+        composeTestRule.onAllNodesWithText("Replacement / Insurance Valuation Defaults (App-Wide)").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Precious Metal Spot Rates (per Troy Oz)").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Marketplace Research Links").assertCountEquals(0)
+    }
+
+    @Test
+    fun testSettingsScreen_selectValuationCategory_showsValuationTabOnly() {
+        composeTestRule.setContent {
+            MaterialTheme {
+                SettingsScreen(
+                    onBack = {},
+                    viewModel = settingsViewModel,
+                    valuationViewModel = valuationViewModel,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Valuation category item in navigation drawer
+        composeTestRule.onAllNodesWithText("Valuation")[0].assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Valuation")[0].performClick()
+        composeTestRule.waitForIdle()
+
+        // Displays Valuation tab content
+        composeTestRule.onNodeWithText("Replacement / Insurance Valuation Defaults (App-Wide)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Precious Metal Spot Rates (per Troy Oz)").assertExists()
+        composeTestRule.onNodeWithText("Marketplace Research Links").assertExists()
+
+        // Financials cards live on the separate Financials tab, not Valuation
+        composeTestRule.onAllNodesWithText("Currency Preferences").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Online Exchange Rate Sources").assertCountEquals(0)
+    }
+
+    @Test
+    fun testSettingsScreen_selectLocationsCategory_showsCatalogScansLocation() {
+        composeTestRule.setContent {
+            MaterialTheme {
+                SettingsScreen(
+                    onBack = {},
+                    onSelectDirectory = { _, _, _ -> },
                     viewModel = settingsViewModel,
                 )
             }
         }
         composeTestRule.waitForIdle()
 
-        // Financial category item in navigation drawer
-        composeTestRule.onAllNodesWithText("Financial")[0].assertIsDisplayed()
-        composeTestRule.onAllNodesWithText("Financial")[0].performClick()
+        composeTestRule.onAllNodesWithText("Locations")[0].assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Locations")[0].performClick()
         composeTestRule.waitForIdle()
 
-        // Displays Financial tab content
-        composeTestRule.onNodeWithText("Currency Preferences").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Default Currency").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Multi-Currency & Exchange Rates").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Incoming Imports Location").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Catalog Scans Location").assertIsDisplayed()
     }
 }

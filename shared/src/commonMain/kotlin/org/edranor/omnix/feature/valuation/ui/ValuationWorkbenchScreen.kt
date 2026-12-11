@@ -170,10 +170,15 @@ fun ValuationWorkbenchScreen(
                     0 ->
                         ValuationTriageTab(
                             triageItems = state.triageItems,
+                            baseCurrency = state.baseCurrency,
+                            rules = state.rules,
                             callbacks =
                                 TriageCallbacks(
                                     onApplyMeltFloor = { viewModel.applyMeltFloorToItem(it) },
                                     onApplyAllMeltFloors = { viewModel.applyAllMeltFloors() },
+                                    onApplyBulkFloorToCandidates = { floor, currency, notes ->
+                                        viewModel.applyBulkFloorToCandidates(floor, currency, notes)
+                                    },
                                     onSetInlineValue = { item, value -> viewModel.setQuickInventoryValuation(item, value) },
                                     onMarkReviewed = { viewModel.markItemValuationReviewed(it) },
                                     onOpenRulesTab = { selectedTab = 1 },

@@ -205,6 +205,88 @@ def _choose_upright_quarter_turn(img: Any) -> int:
     return 90 if score_90 > score_270 else 270
 
 
+def detect_fine_skew_ccw_degrees(img: Any) -> float:
+    """
+    Detects small page tilt in [-12°, +12°] and returns the counter-clockwise rotation
+    degrees (for `PIL.Image.rotate`) needed to level horizontal text and price leader lines.
+
+    Masks out high-saturation regions (colored stamp illustrations, desk background) and
+    large non-text blobs, then maximizes row-projection transition sharpness.
+    Returns 0.0 when OpenCV/NumPy are unavailable or the image is already level.
+    """
+    try:
+        import cv2  # type: ignore
+        import numpy as np  # type: ignore
+    except ImportError:
+        return 0.0
+
+    try:
+        rgb = np.array(img.convert("RGB"))
+        longest = max(rgb.shape[:2])
+        if longest < 120:
+            return 0.0
+        scale = min(1.0, 900.0 / float(longest))
+        if scale < 1.0:
+            rgb = cv2.resize(
+                rgb,
+                (max(1, int(rgb.shape[1] * scale)), max(1, int(rgb.shape[0] * scale))),
+            )
+
+        hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+        gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+
+        sat_mask = cv2.dilate(
+            (hsv[:, :, 1] > 80).astype(np.uint8) * 255,
+            np.ones((25, 25), np.uint8),
+        ) > 0
+        bw = cv2.adaptiveThreshold(
+            gray,
+            255,
+            cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+            cv2.THRESH_BINARY_INV,
+            21,
+            14,
+        )
+        bw[sat_mask] = 0
+
+        num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(bw)
+        text_bw = np.zeros_like(bw)
+        for i in range(1, num_labels):
+            wc = int(stats[i, cv2.CC_STAT_WIDTH])
+            hc = int(stats[i, cv2.CC_STAT_HEIGHT])
+            area = int(stats[i, cv2.CC_STAT_AREA])
+            if 2 <= area <= 1500 and hc <= 35 and wc <= 40:
+                text_bw[labels == i] = 255
+
+        if int(np.count_nonzero(text_bw)) < 150:
+            return 0.0
+
+        h, w = text_bw.shape
+        center = (w / 2.0, h / 2.0)
+
+        def sharpness(angle: float) -> float:
+            matrix = cv2.getRotationMatrix2D(center, angle, 1.0)
+            rot = cv2.warpAffine(text_bw, matrix, (w, h), flags=cv2.INTER_NEAREST, borderValue=0)
+            row_sums = rot.sum(axis=1, dtype=np.float64)
+            diffs = np.diff(row_sums)
+            return float(np.mean(diffs * diffs))
+
+        zero_score = sharpness(0.0)
+        if zero_score <= 0.0:
+            return 0.0
+
+        best_coarse = max(range(-12, 13), key=sharpness)
+        fine_candidates = [best_coarse + k * 0.25 for k in range(-4, 5)]
+        best_angle = max(fine_candidates, key=sharpness)
+        best_score = sharpness(best_angle)
+
+        if abs(best_angle) < 0.5 or best_score <= zero_score * 1.10:
+            return 0.0
+        return float(best_angle)
+    except Exception:
+        return 0.0
+
+
 def clean_image_bytes(
     raw_bytes: bytes,
     mime_type: str = "image/jpeg",
@@ -227,6 +309,10 @@ def clean_image_bytes(
             if auto_rot in (90, 180, 270):
                 # PIL rotate() is counter-clockwise, so negate clockwise degrees
                 img = img.rotate(-auto_rot, expand=True)
+            fine_ccw = detect_fine_skew_ccw_degrees(img)
+            if abs(fine_ccw) >= 0.5:
+                resampling_rot = getattr(Image, "Resampling", Image).BICUBIC
+                img = img.rotate(fine_ccw, resample=resampling_rot, expand=True, fillcolor=(255, 255, 255))
             w, h = img.size
             longest = max(w, h)
             if longest > max_edge and longest > 0:
@@ -334,13 +420,13 @@ def build_extraction_prompt(
     if is_stanley_gibbons_gbp(publisher_name, currency_code):
         price_rule = (
             "- Copy prices verbatim as strings: \"30\" or \"75\" (no dot = pence), "
-            "\"5.00\" or \"75.00\" (with centered dot = pounds, keep .00), \"£110\" (whole pounds). "
+            "\"2.50\" or \"12.00\" (with centered dot = pounds, keep .00), \"£500\" (whole pounds). "
             "Use null for blank, —, or † (still include the row if the other column has a price).\n"
         )
         example_json = (
-            '{"baselines": [{"catalog_code": "467", "mint": "5.00", "used": "1.00"}, '
-            '{"catalog_code": "468", "mint": "60", "used": "75"}, '
-            '{"catalog_code": "468a", "mint": "£9000", "used": null}]}\n'
+            '{"baselines": [{"catalog_code": "901", "mint": "2.50", "used": "40"}, '
+            '{"catalog_code": "902", "mint": "30", "used": "75"}, '
+            '{"catalog_code": "902a", "mint": "£500", "used": null}]}\n'
         )
     else:
         price_rule = (
@@ -348,20 +434,22 @@ def build_extraction_prompt(
             "Use null for blank, —, or †.\n"
         )
         example_json = (
-            '{"baselines": [{"catalog_code": "485", "mint": 0.30, "used": 0.30}, '
-            '{"catalog_code": "485a", "mint": 18000, "used": null}]}\n'
+            '{"baselines": [{"catalog_code": "901", "mint": 0.30, "used": 0.30}, '
+            '{"catalog_code": "901a", "mint": 500, "used": null}]}\n'
         )
     return (
         f"Extract the catalog price table from this {pub}{year_str} ({currency_code}) page for {country}.\n"
         f"Each row has: catalog number on the left, description in the middle, and TWO price columns on the far right (left = {mint_hint}, right = Used).\n"
         "Rules:\n"
-        "- Extract EVERY priced row from top to bottom across all blocks.\n"
-        "- Combine indented variety letters (a., b., Wi.) with the parent number above them (e.g. 468a, 468b). "
+        "- Extract EVERY priced row from the very first priced line at the top down to the bottom across all blocks.\n"
+        "- Read each catalog_code verbatim including italic suffix letters attached to a number (e.g. 904a); never auto-increment sequential numbers.\n"
+        "- Combine indented variety letters (a., b., Wi.) with the parent number above them (e.g. 902a, 902b). "
         "If a variety letter appears at the very top before any full number, output just the letter (e.g. \"b\").\n"
         f"{price_rule}"
-        "- When a row starts with two numbers (e.g. '479  134  ½d. green'), the FIRST (leftmost, normal-weight) number is catalog_code ('479'); IGNORE the second bold design-type number ('134').\n"
+        "- Keep each row's catalog_code aligned horizontally with its own prices (never shift prices from an adjacent row).\n"
+        "- When a row starts with two numbers (e.g. '901  134  ½d. green'), the FIRST (leftmost, normal-weight) number is catalog_code ('901'); IGNORE the second bold design-type number ('134').\n"
         "- Ignore dates (e.g. 29.12.47), face values (e.g. 1s., 3d.), and 'Set of N' lines.\n"
-        "Return ONLY valid JSON:\n"
+        "Return ONLY valid JSON (format example only — extract actual codes/prices from the image):\n"
         f"{example_json}"
     )
 
@@ -404,12 +492,28 @@ NON_CODE_KEYS = frozenset(
         "value",
         "currency",
         "currency_code",
+        "label",
+        "face_value",
         "description",
         "notes",
         "note",
         "grade",
         "condition",
         "state",
+    }
+)
+
+IGNORED_METADATA_KEYS = frozenset(
+    {
+        "label",
+        "description",
+        "face_value",
+        "notes",
+        "note",
+        "title",
+        "design",
+        "colour",
+        "color",
     }
 )
 
@@ -479,7 +583,7 @@ def parse_ai_baselines_json(raw_text: str) -> List[Dict[str, Any]]:
             continue
         normalized: Dict[str, Any] = {"catalog_code": code}
         for key, val in entry.items():
-            if key == matched_code_key or val is None:
+            if key == matched_code_key or val is None or str(key).strip().lower() in IGNORED_METADATA_KEYS:
                 continue
             if isinstance(val, str):
                 cleaned_val = val.strip()
@@ -830,10 +934,24 @@ def process_request(
 ) -> Dict[str, Any]:
     """End-to-end plugin execution pipeline (injectable vision_caller for unit tests)."""
     warnings: List[str] = []
+    saved_image_path: Optional[str] = None
     try:
         raw_bytes, mime_type = load_input_image(request)
         cleaned_bytes, cleaned_mime, clean_warnings = clean_image_bytes(raw_bytes, mime_type)
         warnings.extend(clean_warnings)
+
+        requested_image_path = request.get("saveImagePath")
+        if requested_image_path:
+            img_target = str(requested_image_path).strip()
+            if img_target:
+                img_parent = os.path.dirname(img_target)
+                if img_parent:
+                    os.makedirs(img_parent, exist_ok=True)
+                unique_img_target = resolve_non_colliding_path(img_target)
+                with open(unique_img_target, "wb") as img_fh:
+                    img_fh.write(cleaned_bytes)
+                saved_image_path = unique_img_target
+
         cleaned_b64 = base64.b64encode(cleaned_bytes).decode("ascii")
 
         publisher_name = request.get("publisherName") or "Catalog"
@@ -879,6 +997,18 @@ def process_request(
             continuation_parent_code=request.get("continuationParentCode"),
         )
         warnings.extend(continuation_warnings)
+        seen_codes: set = set()
+        duplicate_codes: List[str] = []
+        for row in baselines:
+            c = str(row.get("catalog_code") or "").strip()
+            if c in seen_codes and c not in duplicate_codes:
+                duplicate_codes.append(c)
+            seen_codes.add(c)
+        if duplicate_codes:
+            warnings.append(
+                f"AI returned duplicate catalog code(s) ({', '.join(duplicate_codes[:5])}) — "
+                "verify row alignment against the image before importing."
+            )
         if not baselines:
             snippet = " ".join((raw_ai_text or "").split())[:220]
             warnings.append(
@@ -912,6 +1042,7 @@ def process_request(
             "format": fmt,
             "content": formatted_content,
             "savedPath": saved_path,
+            "savedImagePath": saved_image_path,
             "warnings": warnings,
             "error": None,
         }
@@ -921,6 +1052,7 @@ def process_request(
             "format": str(request.get("outputFormat") or "json"),
             "content": None,
             "savedPath": None,
+            "savedImagePath": saved_image_path,
             "warnings": warnings,
             "error": str(exc),
         }
