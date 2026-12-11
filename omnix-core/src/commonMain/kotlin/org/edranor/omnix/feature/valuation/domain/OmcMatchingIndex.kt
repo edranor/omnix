@@ -29,6 +29,7 @@ internal data class OmcParsedRange(
     val startNum: Int,
     val endNum: Int,
     val display: String,
+    val suffix: String = "",
 )
 
 internal data class OmcSetMatchCandidate(
@@ -40,10 +41,16 @@ internal data class OmcSetMatchCandidate(
 internal object OmcNormalization {
     val CODE_STRIP_REGEX = Regex("[\\s#\\-/_]+")
     val PUBLISHER_PREFIX_REGEX = Regex("^([A-Za-z]+)\\s*\\.?\\s*(\\d.*)$")
+    val COUNTRY_PREFIX_REGEX = Regex("^([A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?)[\\s\\-/]+([A-Za-z]{0,4}\\d.*)$")
+    val SUFFIX_DOT_REGEX = Regex("(?<=\\d)\\.(?=[a-z])")
     val NUMERIC_CODE_REGEX = Regex("^([a-z]{0,4})(\\d+)([a-z]{0,4})$")
-    val RANGE_REGEX = Regex("^([A-Za-z]{0,4})(\\d+)[A-Za-z]{0,3}\\s*[-/]\\s*([A-Za-z]{0,4})(\\d+)[A-Za-z]{0,3}$")
+    val RANGE_REGEX = Regex("^([A-Za-z]{0,4})(\\d+)([A-Za-z]{0,3})\\s*[-/]\\s*([A-Za-z]{0,4})(\\d+)([A-Za-z]{0,3})$")
     private val MULTI_SPACE_REGEX = Regex("\\s+")
     private val NON_ALNUM_SPACE_REGEX = Regex("[^a-z0-9\\s]")
+
+    /** Catalog series prefixes that must NOT be mistaken for a 2-letter country prefix when followed by space/hyphen. */
+    private val PROTECTED_CATALOG_PREFIXES: Set<String> =
+        setOf("ms", "sb", "pp", "fd", "bk", "pd", "os", "sg", "sc", "mi", "yt", "sn", "km")
 
     val PUBLISHER_ALIASES: Map<String, Set<String>> =
         mapOf(
@@ -55,26 +62,39 @@ internal object OmcNormalization {
             "km" to setOf("km", "krause", "krause mishler"),
         )
 
-    val COUNTRY_ALIASES: Map<String, Set<String>> =
-        mapOf(
-            "great britain" to setOf("great britain", "united kingdom", "uk", "gb", "britain"),
-            "united kingdom" to setOf("great britain", "united kingdom", "uk", "gb", "britain"),
-            "united states" to setOf("united states", "united states of america", "usa", "us"),
-            "usa" to setOf("united states", "united states of america", "usa", "us"),
-            "bechuanaland" to setOf("bechuanaland", "bechuanaland protectorate"),
-            "falkland islands" to setOf("falkland islands", "falkland is"),
-            "trinidad and tobago" to setOf("trinidad and tobago", "trinidad tobago"),
-            "antigua and barbuda" to setOf("antigua and barbuda", "antigua"),
-            "saint helena" to setOf("saint helena", "st helena"),
-            "saint kitts and nevis" to setOf("saint kitts and nevis", "st kitts and nevis", "st kitts nevis"),
-            "saint lucia" to setOf("saint lucia", "st lucia"),
-            "saint vincent" to setOf("saint vincent", "st vincent", "saint vincent and the grenadines"),
-            "turks and caicos islands" to setOf("turks and caicos islands", "turks and caicos"),
-            "british virgin islands" to setOf("british virgin islands", "virgin islands"),
-            "cayman islands" to setOf("cayman islands", "cayman is"),
-            "solomon islands" to setOf("solomon islands", "british solomon islands"),
-            "british solomon islands" to setOf("solomon islands", "british solomon islands"),
+    private val COUNTRY_ALIAS_GROUPS: List<Set<String>> =
+        listOf(
+            setOf(
+                "great britain",
+                "united kingdom",
+                "united kingdom of great britain and northern ireland",
+                "uk",
+                "gb",
+                "britain",
+            ),
+            setOf("united states", "united states of america", "usa", "us"),
+            setOf("bechuanaland", "bechuanaland protectorate"),
+            setOf("falkland islands", "falkland is"),
+            setOf("trinidad and tobago", "trinidad tobago"),
+            setOf("antigua and barbuda", "antigua"),
+            setOf("saint helena", "st helena"),
+            setOf("saint kitts and nevis", "st kitts and nevis", "st kitts nevis"),
+            setOf("saint lucia", "st lucia"),
+            setOf("saint vincent", "st vincent", "saint vincent and the grenadines"),
+            setOf("turks and caicos islands", "turks and caicos"),
+            setOf("british virgin islands", "virgin islands"),
+            setOf("cayman islands", "cayman is"),
+            setOf("solomon islands", "british solomon islands"),
         )
+
+    val COUNTRY_ALIASES: Map<String, Set<String>> =
+        buildMap {
+            for (group in COUNTRY_ALIAS_GROUPS) {
+                for (member in group) {
+                    put(member, group)
+                }
+            }
+        }
 
     fun normalizeCountryKey(raw: String): String =
         raw
@@ -90,19 +110,44 @@ internal object OmcNormalization {
     fun normalizeCatalogCode(
         rawCode: String,
         stripPublisherPrefix: String? = null,
+        stripCountryCode: String? = null,
     ): String {
         var cleaned = rawCode.trim()
         if (!stripPublisherPrefix.isNullOrBlank()) {
             val prefixTokens = publisherPrefixTokens(stripPublisherPrefix)
             val m = PUBLISHER_PREFIX_REGEX.matchEntire(cleaned)
             if (m != null && m.groupValues[1].lowercase() in prefixTokens) {
-                cleaned = m.groupValues[2]
+                cleaned = m.groupValues[2].trim()
+            } else {
+                val spaceIdx = cleaned.indexOf(' ')
+                if (spaceIdx > 0 && cleaned.substring(0, spaceIdx).trimEnd('.').lowercase() in prefixTokens) {
+                    cleaned = cleaned.substring(spaceIdx + 1).trim()
+                }
             }
         }
+        cleaned = stripLeadingCountryPrefix(cleaned, stripCountryCode)
         return cleaned
             .lowercase()
+            .replace(SUFFIX_DOT_REGEX, "")
             .replace(CODE_STRIP_REGEX, "")
             .trimEnd('.')
+    }
+
+    private fun stripLeadingCountryPrefix(
+        code: String,
+        countryCode: String?,
+    ): String {
+        val m = COUNTRY_PREFIX_REGEX.matchEntire(code) ?: return code
+        val lead = m.groupValues[1]
+        val rest = m.groupValues[2]
+        val leadLower = lead.lowercase()
+        val matchesExplicitCountry =
+            !countryCode.isNullOrBlank() && leadLower == countryCode.trim().lowercase()
+        val isGenericIsoCountryPrefix =
+            lead.length == 2 &&
+                lead.all { it.isUpperCase() } &&
+                leadLower !in PROTECTED_CATALOG_PREFIXES
+        return if (matchesExplicitCountry || isGenericIsoCountryPrefix) rest.trim() else code
     }
 
     fun parseRangeBounds(
@@ -110,37 +155,52 @@ internal object OmcNormalization {
         rangeEnd: String?,
         rawRange: String,
     ): OmcParsedRange? {
-        val s = rangeStart?.trim().orEmpty()
-        val e = rangeEnd?.trim().orEmpty()
-        if (s.isNotEmpty() && e.isNotEmpty()) {
-            val ms = NUMERIC_CODE_REGEX.matchEntire(normalizeCatalogCode(s))
-            val me = NUMERIC_CODE_REGEX.matchEntire(normalizeCatalogCode(e))
-            if (ms != null && me != null && ms.groupValues[1] == me.groupValues[1]) {
-                val n1 = ms.groupValues[2].toIntOrNull() ?: return null
-                val n2 = me.groupValues[2].toIntOrNull() ?: return null
-                if (n2 >= n1) {
-                    return OmcParsedRange(ms.groupValues[1], n1, n2, "$s-$e")
-                }
-            }
-        }
+        val explicit = parseExplicitRangeBounds(rangeStart?.trim().orEmpty(), rangeEnd?.trim().orEmpty())
+        if (explicit != null) return explicit
+
         val m = RANGE_REGEX.matchEntire(rawRange.trim()) ?: return null
         val p1 = m.groupValues[1].lowercase()
         val n1Str = m.groupValues[2]
-        val p2 = m.groupValues[3].lowercase().ifEmpty { p1 }
-        var n2Str = m.groupValues[4]
+        val suf1 = m.groupValues[3].lowercase()
+        val p2 = m.groupValues[4].lowercase().ifEmpty { p1 }
+        var n2Str = m.groupValues[5]
+        val suf2 = m.groupValues[6].lowercase()
         if (p1 != p2) return null
         val n1 = n1Str.toIntOrNull() ?: return null
         if (n2Str.length < n1Str.length) {
-            var expanded = n1Str.substring(0, n1Str.length - n2Str.length) + n2Str
-            if ((expanded.toIntOrNull() ?: 0) < n1) {
-                val prefixInt = (n1Str.substring(0, n1Str.length - n2Str.length).toIntOrNull() ?: 0) + 1
-                expanded = "$prefixInt$n2Str"
-            }
-            n2Str = expanded
+            n2Str = expandAbbreviatedEndNumber(n1Str, n1, n2Str)
         }
         val n2 = n2Str.toIntOrNull() ?: return null
         if (n2 < n1) return null
-        return OmcParsedRange(p1, n1, n2, rawRange)
+        val sharedSuffix = if (suf1 == suf2) suf1 else ""
+        return OmcParsedRange(p1, n1, n2, rawRange, sharedSuffix)
+    }
+
+    private fun parseExplicitRangeBounds(
+        start: String,
+        end: String,
+    ): OmcParsedRange? {
+        if (start.isEmpty() || end.isEmpty()) return null
+        val ms = NUMERIC_CODE_REGEX.matchEntire(normalizeCatalogCode(start)) ?: return null
+        val me = NUMERIC_CODE_REGEX.matchEntire(normalizeCatalogCode(end)) ?: return null
+        if (ms.groupValues[1] != me.groupValues[1]) return null
+        val n1 = ms.groupValues[2].toIntOrNull() ?: return null
+        val n2 = me.groupValues[2].toIntOrNull() ?: return null
+        if (n2 < n1) return null
+        val sharedSuffix = if (ms.groupValues[3] == me.groupValues[3]) ms.groupValues[3] else ""
+        return OmcParsedRange(ms.groupValues[1], n1, n2, "$start-$end", sharedSuffix)
+    }
+
+    private fun expandAbbreviatedEndNumber(
+        startStr: String,
+        startNum: Int,
+        endStr: String,
+    ): String {
+        val prefixLen = startStr.length - endStr.length
+        val expanded = startStr.substring(0, prefixLen) + endStr
+        if ((expanded.toIntOrNull() ?: 0) >= startNum) return expanded
+        val nextPrefix = (startStr.substring(0, prefixLen).toIntOrNull() ?: 0) + 1
+        return "$nextPrefix$endStr"
     }
 
     private fun publisherPrefixTokens(catalogSystem: String): Set<String> {
@@ -230,8 +290,8 @@ internal class OmcStrictCatalogIndex(
             for (ref in candidateRefs) {
                 val hasPublisherMatch =
                     ref.allCatalogs.any { c ->
-                        publisherMatchesSystem(c.code, c.name, matchingSystemTokens) &&
-                            OmcNormalization.normalizeCatalogCode(c.value, catalogSystem) == targetNorm
+                        catalogRefMatchesSystem(c.code, c.name, matchingSystemTokens) &&
+                            OmcNormalization.normalizeCatalogCode(c.value, catalogSystem, ref.countryCode) == targetNorm
                     }
                 if (hasPublisherMatch) refMatches.add(ref)
             }
@@ -244,8 +304,13 @@ internal class OmcStrictCatalogIndex(
             val allowedFallback =
                 matchingSystemTokens.isEmpty() ||
                     hasExplicitPrefix(code, matchingSystemTokens) ||
+                    catalogRefMatchesSystem(
+                        ref.defaultCatalogName.orEmpty(),
+                        ref.defaultCatalogFullName.orEmpty(),
+                        matchingSystemTokens,
+                    ) ||
                     isDefaultPublisherForCountry(ref.countryId?.value, matchingSystemTokens)
-            if (allowedFallback && OmcNormalization.normalizeCatalogCode(code, catalogSystem) == targetNorm) {
+            if (allowedFallback && OmcNormalization.normalizeCatalogCode(code, catalogSystem, ref.countryCode) == targetNorm) {
                 refMatches.add(ref)
             }
         }
@@ -260,17 +325,28 @@ internal class OmcStrictCatalogIndex(
         if (tokens.isNotEmpty()) {
             val explicit =
                 ref.allCatalogs.firstOrNull { c ->
-                    publisherMatchesSystem(c.code, c.name, tokens)
+                    catalogRefMatchesSystem(c.code, c.name, tokens)
                 }
-            if (explicit != null) return OmcNormalization.normalizeCatalogCode(explicit.value, catalogSystem)
+            if (explicit != null) {
+                return OmcNormalization.normalizeCatalogCode(explicit.value, catalogSystem, ref.countryCode)
+            }
         }
         val code = ref.catalogCode?.trim().orEmpty()
         if (code.isEmpty()) return null
         val allowedFallback =
             tokens.isEmpty() ||
                 hasExplicitPrefix(code, tokens) ||
+                catalogRefMatchesSystem(
+                    ref.defaultCatalogName.orEmpty(),
+                    ref.defaultCatalogFullName.orEmpty(),
+                    tokens,
+                ) ||
                 isDefaultPublisherForCountry(ref.countryId?.value, tokens)
-        return if (allowedFallback) OmcNormalization.normalizeCatalogCode(code, catalogSystem) else null
+        return if (allowedFallback) {
+            OmcNormalization.normalizeCatalogCode(code, catalogSystem, ref.countryCode)
+        } else {
+            null
+        }
     }
 
     fun bestDisplayCode(
@@ -281,9 +357,12 @@ internal class OmcStrictCatalogIndex(
         if (tokens.isNotEmpty()) {
             val explicit =
                 ref.allCatalogs.firstOrNull { c ->
-                    publisherMatchesSystem(c.code, c.name, tokens)
+                    catalogRefMatchesSystem(c.code, c.name, tokens)
                 }
-            if (explicit != null) return "${explicit.code} ${explicit.value}".trim()
+            if (explicit != null) {
+                val resolvedPubCode = publishersById[explicit.code]?.code?.ifBlank { null } ?: catalogSystem ?: explicit.code
+                return "$resolvedPubCode ${explicit.value}".trim()
+            }
         }
         return ref.catalogCode
     }
@@ -298,6 +377,16 @@ internal class OmcStrictCatalogIndex(
             val pub = publishersById[pubId] ?: return@any false
             publisherMatchesSystem(pub.code, pub.name, systemTokens)
         }
+    }
+
+    private fun catalogRefMatchesSystem(
+        refCodeOrId: String,
+        refName: String,
+        systemTokens: Set<String>,
+    ): Boolean {
+        if (publisherMatchesSystem(refCodeOrId, refName, systemTokens)) return true
+        val resolvedPub = publishersById[refCodeOrId] ?: return false
+        return publisherMatchesSystem(resolvedPub.code, resolvedPub.name, systemTokens)
     }
 
     private fun hasExplicitPrefix(
@@ -315,7 +404,8 @@ internal class OmcStrictCatalogIndex(
     ): Boolean {
         val c = pubCode.trim().lowercase()
         val n = pubName.trim().lowercase()
-        return c in systemTokens || n in systemTokens
+        if (c in systemTokens || n in systemTokens) return true
+        return n.isNotEmpty() && systemTokens.any { token -> token.length >= 4 && n.contains(token) }
     }
 
     private fun systemAliases(catalogSystem: String): Set<String> {
@@ -343,7 +433,7 @@ internal class OmcSetRangeMatcher(
             if (memberIds.size < 2) continue
             if (!matchesCountry(set, memberIds, allowedCountryIds)) continue
 
-            val parsedNumbers = extractMemberNumbers(memberIds, range.prefix, catalogSystem)
+            val parsedNumbers = extractMemberNumbers(memberIds, range.prefix, range.suffix, catalogSystem)
             if (parsedNumbers.size < 2) continue
 
             val inRangeCount = parsedNumbers.count { it in range.startNum..range.endNum }
@@ -380,6 +470,7 @@ internal class OmcSetRangeMatcher(
     private fun extractMemberNumbers(
         memberIds: Set<String>,
         prefix: String,
+        requiredSuffix: String,
         catalogSystem: String?,
     ): List<Int> =
         memberIds.mapNotNull { id ->
@@ -387,6 +478,7 @@ internal class OmcSetRangeMatcher(
             val code = catalogIndex.extractSystemCode(ref, catalogSystem) ?: return@mapNotNull null
             val m = OmcNormalization.NUMERIC_CODE_REGEX.matchEntire(code) ?: return@mapNotNull null
             if (m.groupValues[1] != prefix) return@mapNotNull null
+            if (requiredSuffix.isNotEmpty() && m.groupValues[3] != requiredSuffix) return@mapNotNull null
             m.groupValues[2].toIntOrNull()
         }
 }

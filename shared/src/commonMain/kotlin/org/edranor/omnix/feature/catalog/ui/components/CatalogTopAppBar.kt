@@ -523,7 +523,9 @@ fun CatalogTopAppBar(
 
                         val localPlugins =
                             tools.filter {
-                                it.type == org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN && it.showInTableContext
+                                it.type == org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN &&
+                                    it.supportsItemContext &&
+                                    it.showInTableContext
                             }
                         if (localPlugins.isNotEmpty()) {
                             HorizontalDivider()

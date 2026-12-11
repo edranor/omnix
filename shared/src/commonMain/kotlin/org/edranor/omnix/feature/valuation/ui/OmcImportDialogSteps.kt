@@ -44,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,17 +67,10 @@ import org.edranor.omnix.feature.valuation.presentation.ValuationToolsUiState
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList", "LongMethod")
 internal fun OmcSourceInputStep(
     state: ValuationToolsUiState,
-    canRunPlugin: Boolean,
     inputMode: OmcInputMode,
     onInputModeChange: (OmcInputMode) -> Unit,
     omcFilePath: String,
     onOmcFilePathChange: (String) -> Unit,
-    cataloguePdfPath: String,
-    onCataloguePdfPathChange: (String) -> Unit,
-    resultsPdfPath: String,
-    onResultsPdfPathChange: (String) -> Unit,
-    outputOmcPath: String,
-    onOutputOmcPathChange: (String) -> Unit,
     pastedJson: String,
     onPastedJsonChange: (String) -> Unit,
     selectedCategoryId: String?,
@@ -97,15 +91,8 @@ internal fun OmcSourceInputStep(
             FilterChip(
                 selected = inputMode == OmcInputMode.OMC_FILE,
                 onClick = { onInputModeChange(OmcInputMode.OMC_FILE) },
-                label = { Text("Load .omc.json File") },
+                label = { Text("Load OMC JSON") },
             )
-            if (canRunPlugin) {
-                FilterChip(
-                    selected = inputMode == OmcInputMode.UPA_PDF,
-                    onClick = { onInputModeChange(OmcInputMode.UPA_PDF) },
-                    label = { Text("Preprocess UPA Auction PDFs") },
-                )
-            }
             FilterChip(
                 selected = inputMode == OmcInputMode.PASTE_JSON,
                 onClick = { onInputModeChange(OmcInputMode.PASTE_JSON) },
@@ -116,44 +103,11 @@ internal fun OmcSourceInputStep(
         when (inputMode) {
             OmcInputMode.OMC_FILE -> {
                 FilePickerRow(
-                    label = "Omnix Market Comps File (.omc.json)",
+                    label = "OMC JSON File (.omc.json)",
                     value = omcFilePath,
                     onValueChange = onOmcFilePathChange,
-                    dialogTitle = "Select Omnix Market Comps (.omc.json)",
+                    dialogTitle = "Select OMC JSON File",
                     defaultDir = state.defaultImportDir,
-                    onSelectFile = onSelectFile,
-                )
-            }
-            OmcInputMode.UPA_PDF -> {
-                Text(
-                    text =
-                        "Runs the bundled UPA preprocessor plugin (upa_to_omc.py) to join the Catalogue PDF and " +
-                            "Prices Realised PDF into a reusable .omc.json feed.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FilePickerRow(
-                    label = "UPA Catalogue PDF",
-                    value = cataloguePdfPath,
-                    onValueChange = onCataloguePdfPathChange,
-                    dialogTitle = "Select UPA Catalogue PDF",
-                    defaultDir = state.defaultImportDir,
-                    onSelectFile = onSelectFile,
-                )
-                FilePickerRow(
-                    label = "UPA Prices Realised PDF",
-                    value = resultsPdfPath,
-                    onValueChange = onResultsPdfPathChange,
-                    dialogTitle = "Select UPA Prices Realised PDF",
-                    defaultDir = cataloguePdfPath.substringBeforeLast('/', state.defaultImportDir),
-                    onSelectFile = onSelectFile,
-                )
-                FilePickerRow(
-                    label = "Save Generated .omc.json To (optional)",
-                    value = outputOmcPath,
-                    onValueChange = onOutputOmcPathChange,
-                    dialogTitle = "Save Generated OMC File",
-                    defaultDir = cataloguePdfPath.substringBeforeLast('/', state.defaultImportDir),
                     onSelectFile = onSelectFile,
                 )
             }
@@ -161,7 +115,7 @@ internal fun OmcSourceInputStep(
                 OutlinedTextField(
                     value = pastedJson,
                     onValueChange = onPastedJsonChange,
-                    label = { Text("Omnix Market Comps JSON (omnix_market_comps_v1)") },
+                    label = { Text("OMC JSON Payload (omnix_market_comps_v1)") },
                     minLines = 6,
                     maxLines = 10,
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
@@ -247,7 +201,6 @@ private fun FilePickerRow(
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList", "LongMethod")
 internal fun OmcReviewMatchesStep(
     preview: OmcImportPreview,
-    extractorBanner: String?,
     selectedSingleKeys: Set<String>,
     onToggleSingle: (String) -> Unit,
     selectedSetKeys: Set<String>,
@@ -258,26 +211,26 @@ internal fun OmcReviewMatchesStep(
     modifier: Modifier = Modifier,
 ) {
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Singles, 1 = Sets, 2 = Unmatched
+    var unmatchedFilter by remember { mutableStateOf("") }
+    val filteredUnmatched =
+        remember(preview.unmatchedRows, unmatchedFilter) {
+            val q = unmatchedFilter.trim()
+            if (q.isEmpty()) {
+                preview.unmatchedRows
+            } else {
+                preview.unmatchedRows.filter { row ->
+                    row.country.contains(q, ignoreCase = true) ||
+                        row.rawCatalogCode.contains(q, ignoreCase = true) ||
+                        row.lotNumber.contains(q, ignoreCase = true) ||
+                        row.reason.contains(q, ignoreCase = true)
+                }
+            }
+        }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (!extractorBanner.isNullOrBlank()) {
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = extractorBanner,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(10.dp),
-                )
-            }
-        }
-
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -327,6 +280,23 @@ internal fun OmcReviewMatchesStep(
             }
         }
 
+        if (activeTab == 2 && preview.unmatchedRows.isNotEmpty()) {
+            OutlinedTextField(
+                value = unmatchedFilter,
+                onValueChange = { unmatchedFilter = it },
+                placeholder = { Text("Filter unmatched by country, lot, catalog code, or reason...") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (filteredUnmatched.size > 250) {
+                Text(
+                    text = "Showing first 250 of ${filteredUnmatched.size} unmatched entries — filter above to narrow down.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 380.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -373,17 +343,25 @@ internal fun OmcReviewMatchesStep(
                     }
                 }
                 else -> {
-                    if (preview.unmatchedRows.isEmpty()) {
+                    if (filteredUnmatched.isEmpty()) {
                         item {
                             Text(
-                                text = "All entries in this feed matched!",
+                                text =
+                                    if (preview.unmatchedRows.isEmpty()) {
+                                        "All entries in this feed matched!"
+                                    } else {
+                                        "No unmatched entries match \"$unmatchedFilter\"."
+                                    },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(12.dp),
                             )
                         }
                     } else {
-                        items(preview.unmatchedRows.take(250), key = { "${it.lotNumber}_${it.rawCatalogCode}_${it.country}" }) { row ->
+                        items(
+                            items = filteredUnmatched.take(250),
+                            key = { "${it.lotNumber}_${it.rawCatalogCode}_${it.country}_${it.lotScope}" },
+                        ) { row ->
                             OmcUnmatchedItemRow(row)
                         }
                     }

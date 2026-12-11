@@ -82,6 +82,7 @@ fun ValuationWorkbenchScreen(
     onOpenReferenceItem: (String) -> Unit,
     initialCategoryId: String? = null,
     onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+    onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     viewModel: ValuationToolsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -228,7 +229,6 @@ fun ValuationWorkbenchScreen(
                                 OmcImportDialogCallbacks(
                                     onSelectFile = onSelectFile,
                                     onReadFile = { path -> viewModel.readImportTextFile(path) },
-                                    onExtractFromPdfs = { req -> viewModel.omcImport.extractFromAuctionPdfs(req) },
                                     onPreviewOmc = { raw, opts -> viewModel.omcImport.previewImport(raw, opts) },
                                     onPreviewInventoryApply = { singles, sets ->
                                         viewModel.omcImport.previewInventoryApply(singles, sets)
@@ -237,6 +237,15 @@ fun ValuationWorkbenchScreen(
                                         viewModel.omcImport.commitAndApply(singles, sets, applyItems)
                                     },
                                     onDismiss = {},
+                                ),
+                            omcConverterCallbacks =
+                                OmcConverterCallbacks(
+                                    onSelectFile = onSelectFile,
+                                    onSelectDirectory = onSelectDirectory,
+                                    resolveInputFields = { tool -> viewModel.omcImport.resolveConverterInputFields(tool) },
+                                    onRunConverter = { tool, fields, values, rawJson ->
+                                        viewModel.omcImport.runConverterPlugin(tool, fields, values, rawJson)
+                                    },
                                 ),
                         )
                 }

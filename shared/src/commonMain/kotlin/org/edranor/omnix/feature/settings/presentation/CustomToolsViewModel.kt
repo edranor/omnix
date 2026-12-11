@@ -12,6 +12,11 @@ import org.edranor.omnix.core.domain.tools.BundledPluginsManager
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
+import org.edranor.omnix.core.domain.tools.PluginInputField
+import org.edranor.omnix.core.utils.FileSystemManager
+import org.edranor.omnix.core.utils.PlatformProcessLauncher
+import org.edranor.omnix.core.utils.tokenizeCommandLine
+import org.edranor.omnix.domain.repository.SettingsRepository
 
 /**
  * UI state for the custom tools configuration panel.
@@ -61,10 +66,16 @@ sealed interface CustomToolsAction {
  *
  * @param manager Domain manager handling custom tool persistence and execution.
  * @param bundledPluginsManager Optional manager for extracting and configuring built-in plugins.
+ * @param processLauncher Optional launcher for executing standalone/preprocessor plugins.
+ * @param fileSystemManager Optional filesystem manager for resolving default plugin directories.
+ * @param settingsRepository Optional settings repository for configured plugin/import paths.
  */
 class CustomToolsViewModel(
     private val manager: CustomToolsManager,
     private val bundledPluginsManager: BundledPluginsManager? = null,
+    private val processLauncher: PlatformProcessLauncher? = null,
+    private val fileSystemManager: FileSystemManager? = null,
+    private val settingsRepository: SettingsRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CustomToolsViewState())
     val state: StateFlow<CustomToolsViewState> = _state.asStateFlow()
@@ -109,6 +120,8 @@ class CustomToolsViewModel(
                             showInTableContext = intent.plugin.showInTableContext,
                             showInDetailContext = intent.plugin.showInDetailContext,
                             hook = intent.plugin.hook,
+                            outputExtension = intent.plugin.outputExtension,
+                            inputFields = intent.plugin.inputFields,
                         )
                 manager.addTool(tool)
             }
@@ -129,6 +142,52 @@ class CustomToolsViewModel(
             }
         }
     }
+
+    /** Returns true if [tool] can be launched directly from Settings > Tools. */
+    fun isStandaloneRunnable(tool: CustomTool): Boolean {
+        if (tool.type != CustomToolType.LOCAL_PLUGIN) return false
+        if (tool.isStandaloneRunnable) return true
+        return resolveEffectivePluginInputFields(tool, _state.value.availableBuiltInPlugins).isNotEmpty()
+    }
+
+    /** Returns the configured description for [tool] if it matches a bundled plugin definition. */
+    fun descriptionForTool(tool: CustomTool): String? = _state.value.availableBuiltInPlugins.firstOrNull { it.id == tool.id }?.description
+
+    /**
+     * Resolves declarative [PluginInputField] metadata for [tool] from the tool configuration,
+     * bundled plugin manifest, or by probing `--describe` for user-authored plugins.
+     */
+    suspend fun resolveInputFields(tool: CustomTool): List<PluginInputField> {
+        val staticFields = resolveEffectivePluginInputFields(tool, _state.value.availableBuiltInPlugins)
+        if (staticFields.isNotEmpty()) return staticFields
+        return probePluginInputFields(
+            tool = tool,
+            processLauncher = processLauncher,
+            fileSystemManager = fileSystemManager,
+            bundledPluginsManager = bundledPluginsManager,
+            settingsRepository = settingsRepository,
+            tokenizeCommandLine = ::tokenizeCommandLine,
+        )
+    }
+
+    /** Executes a standalone or preprocessor [tool] via JSON stdin/stdout IPC. */
+    suspend fun runStandalonePlugin(
+        tool: CustomTool,
+        fields: List<PluginInputField>,
+        inputValues: Map<String, String>,
+        rawJsonOverride: String? = null,
+    ): StandalonePluginRunResult =
+        executeStandalonePlugin(
+            tool = tool,
+            fields = fields,
+            inputValues = inputValues,
+            rawJsonOverride = rawJsonOverride,
+            processLauncher = processLauncher,
+            fileSystemManager = fileSystemManager,
+            bundledPluginsManager = bundledPluginsManager,
+            settingsRepository = settingsRepository,
+            tokenizeCommandLine = ::tokenizeCommandLine,
+        )
 
     private fun reduce(
         state: CustomToolsViewState,

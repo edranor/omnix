@@ -93,68 +93,6 @@ data class OmcCompEntry(
 )
 
 /**
- * JSON IPC stdin payload sent from Omnix to a [org.edranor.omnix.core.domain.tools.ToolHook.OMC_EXTRACTOR]
- * preprocessor plugin (such as the bundled `upa_to_omc.py`).
- */
-@Serializable
-data class OmcExtractorRequest(
-    @SerialName("catalogue_pdf")
-    val cataloguePdf: String,
-    @SerialName("results_pdf")
-    val resultsPdf: String,
-    @SerialName("output_path")
-    val outputPath: String? = null,
-    @SerialName("default_catalog_system")
-    val defaultCatalogSystem: String = "SG",
-    @SerialName("include_non_comparable")
-    val includeNonComparable: Boolean = false,
-) {
-    companion object {
-        const val DEFAULT_SCRIPT_NAME: String = "upa_to_omc.py"
-    }
-}
-
-/**
- * Summary counts returned by an OMC preprocessor plugin.
- */
-@Serializable
-data class OmcExtractorSummary(
-    @SerialName("source_name")
-    val sourceName: String = "",
-    @SerialName("event_date")
-    val eventDate: String = "",
-    @SerialName("catalogue_lots_parsed")
-    val catalogueLotsParsed: Int = 0,
-    @SerialName("results_lots_parsed")
-    val resultsLotsParsed: Int = 0,
-    @SerialName("joined_sold_lots")
-    val joinedSoldLots: Int = 0,
-    @SerialName("emitted_comps")
-    val emittedComps: Int = 0,
-    @SerialName("single_item_lots")
-    val singleItemLots: Int = 0,
-    @SerialName("set_lots")
-    val setLots: Int = 0,
-)
-
-/**
- * JSON IPC stdout response returned by an OMC preprocessor plugin.
- */
-@Serializable
-data class OmcExtractorResponse(
-    val status: String = "error",
-    @SerialName("omc_json")
-    val omcJson: String? = null,
-    @SerialName("output_path")
-    val outputPath: String? = null,
-    val summary: OmcExtractorSummary? = null,
-    val warnings: List<String> = emptyList(),
-    val error: String? = null,
-) {
-    val isOk: Boolean get() = status.equals("ok", ignoreCase = true) && !omcJson.isNullOrBlank()
-}
-
-/**
  * Configuration controlling how an OMC feed is matched against the workspace catalog.
  */
 data class OmcImportOptions(

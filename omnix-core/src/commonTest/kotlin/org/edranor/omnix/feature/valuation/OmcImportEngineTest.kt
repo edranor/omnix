@@ -469,4 +469,173 @@ class OmcImportEngineTest {
         assertTrue(bLocked.isLockedOrProtected)
         assertEquals("Valuation locked", bLocked.lockReason)
     }
+
+    @Test
+    fun testColnectCountryPrefixedCodes_publisherIdAndLongCountryNameMatchSinglesAndSets() {
+        val colnectUk =
+            CountryModel(
+                id = "co-uk",
+                name = "United Kingdom of Great Britain & Northern Ireland",
+                code = "GB",
+            )
+        val sgUuidPublisher =
+            PublisherModel(
+                id = "uuid-pub-sg",
+                code = "SG",
+                name = "Stanley Gibbons Concise",
+            )
+        val ref465b =
+            ReferenceItemModel(
+                id = "ref-465b",
+                categoryId = CategoryId("cat-stamps"),
+                countryId = CountryId("co-uk"),
+                countryName = colnectUk.name,
+                countryCode = "GB",
+                title = "KGVI 2½d Bisect",
+                catalogCode = "GB 465b",
+                allCatalogs = listOf(CatalogReference(code = "uuid-pub-sg", name = "Stanley Gibbons Concise", value = "GB 465b")),
+            )
+        val ref493 =
+            ReferenceItemModel(
+                id = "ref-493",
+                categoryId = CategoryId("cat-stamps"),
+                countryId = CountryId("co-uk"),
+                countryName = colnectUk.name,
+                countryCode = "GB",
+                title = "1948 Silver Wedding 2½d",
+                catalogCode = "GB 493",
+                allCatalogs = listOf(CatalogReference(code = "uuid-pub-sg", name = "Stanley Gibbons Concise", value = "GB 493")),
+            )
+        val ref494 =
+            ReferenceItemModel(
+                id = "ref-494",
+                categoryId = CategoryId("cat-stamps"),
+                countryId = CountryId("co-uk"),
+                countryName = colnectUk.name,
+                countryCode = "GB",
+                title = "1948 Silver Wedding £1",
+                catalogCode = "GB 494",
+                allCatalogs = listOf(CatalogReference(code = "uuid-pub-sg", name = "Stanley Gibbons Concise", value = "GB 494")),
+            )
+        val ref462a =
+            ReferenceItemModel(
+                id = "ref-462a",
+                categoryId = CategoryId("cat-stamps"),
+                countryId = CountryId("co-uk"),
+                countryName = colnectUk.name,
+                countryCode = "GB",
+                title = "1937 ½d Sideways",
+                catalogCode = "GB 462a",
+                allCatalogs = listOf(CatalogReference(code = "uuid-pub-sg", name = "Stanley Gibbons Concise", value = "GB 462a")),
+            )
+        val ref466a =
+            ReferenceItemModel(
+                id = "ref-466a",
+                categoryId = CategoryId("cat-stamps"),
+                countryId = CountryId("co-uk"),
+                countryName = colnectUk.name,
+                countryCode = "GB",
+                title = "1937 2½d Sideways",
+                catalogCode = "GB 466a",
+                allCatalogs = listOf(CatalogReference(code = "uuid-pub-sg", name = "Stanley Gibbons Concise", value = "GB 466a")),
+            )
+        val ref462Plain =
+            ReferenceItemModel(
+                id = "ref-462",
+                categoryId = CategoryId("cat-stamps"),
+                countryId = CountryId("co-uk"),
+                countryName = colnectUk.name,
+                countryCode = "GB",
+                title = "1937 ½d Normal",
+                catalogCode = "GB 462",
+                allCatalogs = listOf(CatalogReference(code = "uuid-pub-sg", name = "Stanley Gibbons Concise", value = "GB 462")),
+            )
+        val ref466Plain =
+            ReferenceItemModel(
+                id = "ref-466",
+                categoryId = CategoryId("cat-stamps"),
+                countryId = CountryId("co-uk"),
+                countryName = colnectUk.name,
+                countryCode = "GB",
+                title = "1937 2½d Normal",
+                catalogCode = "GB 466",
+                allCatalogs = listOf(CatalogReference(code = "uuid-pub-sg", name = "Stanley Gibbons Concise", value = "GB 466")),
+            )
+        val refMs =
+            ReferenceItemModel(
+                id = "ref-ms3272",
+                categoryId = CategoryId("cat-stamps"),
+                countryId = CountryId("co-uk"),
+                countryName = colnectUk.name,
+                countryCode = "GB",
+                title = "2012 Diamond Jubilee MS",
+                catalogCode = "GB MS3272",
+                allCatalogs = listOf(CatalogReference(code = "uuid-pub-sg", name = "Stanley Gibbons Concise", value = "GB MS3272")),
+            )
+
+        val rswSet =
+            CollectibleSetModel(
+                id = "set-rsw",
+                name = "1948 Royal Silver Wedding",
+                categoryId = "cat-stamps",
+                countryId = "co-uk",
+            )
+        val sidewaysSet =
+            CollectibleSetModel(
+                id = "set-sideways",
+                name = "1937-47 Watermark Sideways",
+                categoryId = "cat-stamps",
+                countryId = "co-uk",
+            )
+        val plainSet =
+            CollectibleSetModel(
+                id = "set-plain",
+                name = "1937-47 Low Values Normal",
+                categoryId = "cat-stamps",
+                countryId = "co-uk",
+            )
+
+        val json =
+            """
+            {
+              "format": "$OMC_FORMAT_V1",
+              "source_name": "UPA 103",
+              "event_date": "2026-10-06",
+              "currency": "GBP",
+              "default_catalog_system": "SG",
+              "comps": [
+                {"lot_number": "10536", "country": "Great Britain", "catalog_code": "465b", "lot_scope": "single", "market_state": "on_cover", "sale_price": 25.0},
+                {"lot_number": "10306", "country": "Great Britain", "catalog_code": "MS3272", "lot_scope": "single", "market_state": "used", "sale_price": 125.0},
+                {"lot_number": "10247", "country": "Great Britain", "catalog_code": "493-4", "range_start": "493", "range_end": "494", "item_count": 2, "lot_scope": "set", "market_state": "used", "sale_price": 11.2},
+                {"lot_number": "10225", "country": "Great Britain", "catalog_code": "462a-66a", "range_start": "462a", "range_end": "466a", "item_count": 2, "lot_scope": "set", "market_state": "mint_unhinged", "sale_price": 35.2}
+              ]
+            }
+            """.trimIndent()
+
+        val preview =
+            OmcImportEngine.buildPreview(
+                parseResult = OmcImportEngine.parseOmcJson(json),
+                context =
+                    OmcPreviewContext(
+                        referenceItems = listOf(ref465b, ref493, ref494, ref462a, ref466a, ref462Plain, ref466Plain, refMs),
+                        countries = listOf(colnectUk),
+                        publishers = listOf(sgUuidPublisher),
+                        sets = listOf(rswSet, sidewaysSet, plainSet),
+                        setMembersBySetId =
+                            mapOf(
+                                "set-rsw" to setOf("ref-493", "ref-494"),
+                                "set-sideways" to setOf("ref-462a", "ref-466a"),
+                                "set-plain" to setOf("ref-462", "ref-466"),
+                            ),
+                    ),
+            )
+
+        assertEquals(2, preview.singleMatches.size)
+        assertTrue(preview.singleMatches.any { it.referenceItemId == "ref-465b" && it.matchedCatalogCode == "SG GB 465b" })
+        assertTrue(preview.singleMatches.any { it.referenceItemId == "ref-ms3272" })
+        assertEquals(2, preview.setMatches.size)
+        assertTrue(preview.setMatches.any { it.setId == "set-rsw" && it.salePrice == 11.2 })
+        assertTrue(preview.setMatches.any { it.setId == "set-sideways" && it.salePrice == 35.2 })
+        assertTrue(preview.setMatches.none { it.setId == "set-plain" })
+    }
 }

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -42,14 +43,23 @@ import kotlin.uuid.ExperimentalUuidApi
  * Settings panel for managing external custom tools and built-in plugins.
  *
  * @param viewModel ViewModel orchestrating custom tools state.
+ * @param onSelectFile Optional callback to open a native file picker when launching standalone plugins.
+ * @param onSelectDirectory Optional callback to open a native directory picker when launching standalone plugins.
+ * @param defaultDir Optional default directory seeded into standalone plugin file pickers.
  */
 @OptIn(ExperimentalUuidApi::class)
 @Composable
-fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) {
+fun CustomToolsSettingsPanel(
+    viewModel: CustomToolsViewModel = koinViewModel(),
+    onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+    onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+    defaultDir: String = "",
+) {
     val state = viewModel.state.collectAsState()
     val tools = state.value.tools
     var editingTool by remember { mutableStateOf<CustomTool?>(null) }
     var isEditing by remember { mutableStateOf(false) }
+    var runningTool by remember { mutableStateOf<CustomTool?>(null) }
     var showBuiltInDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -160,17 +170,19 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(text = tool.name, style = MaterialTheme.typography.titleSmall)
+                                val isStandalone = viewModel.isStandaloneRunnable(tool)
                                 val contexts =
                                     buildList {
-                                        if (tool.showInTableContext) add("Table")
-                                        if (tool.showInRowMenu) add("Row")
-                                        if (tool.showInDetailContext) add("Detail")
+                                        if (tool.supportsItemContext && tool.showInTableContext) add("Table")
+                                        if (tool.supportsItemContext && tool.showInRowMenu) add("Row")
+                                        if (tool.supportsItemContext && tool.showInDetailContext) add("Detail")
                                     }
                                 val contextText =
-                                    if (contexts.isNotEmpty()) {
-                                        "Contexts: ${contexts.joinToString(", ")}"
-                                    } else {
-                                        "No contexts active"
+                                    when {
+                                        isStandalone -> "Standalone (Run here)"
+                                        !tool.supportsItemContext -> "Specialized hook"
+                                        contexts.isNotEmpty() -> "Contexts: ${contexts.joinToString(", ")}"
+                                        else -> "No contexts active"
                                     }
                                 Text(
                                     text = "${tool.type}: ${tool.path} • Hook: ${LifecycleHookRegistry.getDisplayName(
@@ -180,7 +192,26 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (supportsLocalPlugins && viewModel.isStandaloneRunnable(tool)) {
+                                    FilledTonalButton(
+                                        onClick = { runningTool = tool },
+                                        modifier = Modifier.height(30.dp),
+                                        shape = RoundedCornerShape(6.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.PlayArrow,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Run", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                                 TooltipIconButton(
                                     text = "Edit tool",
                                     onClick = {
@@ -220,6 +251,22 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
                 }
                 isEditing = false
             },
+        )
+    }
+
+    val activeRunningTool = runningTool
+    if (activeRunningTool != null) {
+        RunPluginDialog(
+            tool = activeRunningTool,
+            description = viewModel.descriptionForTool(activeRunningTool),
+            defaultDir = defaultDir,
+            resolveInputFields = { viewModel.resolveInputFields(it) },
+            onRunPlugin = { targetTool, fields, inputValues, rawJson ->
+                viewModel.runStandalonePlugin(targetTool, fields, inputValues, rawJson)
+            },
+            onSelectFile = onSelectFile,
+            onSelectDirectory = onSelectDirectory,
+            onDismiss = { runningTool = null },
         )
     }
 
@@ -489,65 +536,82 @@ fun CustomToolEditorDialog(
                         }
                     }
 
-                    // Visibility Contexts
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Visibility Contexts",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                    // Visibility Contexts (only for tools operating on catalog/inventory items)
+                    val hookSupportsItemContext =
+                        hook != ToolHook.OMC_EXTRACTOR &&
+                            hook != ToolHook.REPORT_EXPORTER &&
+                            hook != ToolHook.BASELINE_EXTRACTOR
+                    if (hookSupportsItemContext) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Visibility Contexts",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             Row(
-                                modifier =
-                                    Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .clickable { showInTableContext = !showInTableContext }
-                                        .padding(vertical = 4.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Checkbox(
-                                    checked = showInTableContext,
-                                    onCheckedChange = { showInTableContext = it },
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Table / List Context", style = MaterialTheme.typography.bodyMedium)
-                            }
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .clickable { showInRowMenu = !showInRowMenu }
-                                        .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = showInRowMenu,
-                                    onCheckedChange = { showInRowMenu = it },
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Row Context", style = MaterialTheme.typography.bodyMedium)
-                            }
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .clickable { showInDetailContext = !showInDetailContext }
-                                        .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = showInDetailContext,
-                                    onCheckedChange = { showInDetailContext = it },
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Detail Context", style = MaterialTheme.typography.bodyMedium)
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .clickable { showInTableContext = !showInTableContext }
+                                            .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = showInTableContext,
+                                        onCheckedChange = { showInTableContext = it },
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Table / List Context", style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .clickable { showInRowMenu = !showInRowMenu }
+                                            .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = showInRowMenu,
+                                        onCheckedChange = { showInRowMenu = it },
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Row Context", style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .clickable { showInDetailContext = !showInDetailContext }
+                                            .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = showInDetailContext,
+                                        onCheckedChange = { showInDetailContext = it },
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Detail Context", style = MaterialTheme.typography.bodyMedium)
+                                }
                             }
                         }
+                    } else {
+                        Text(
+                            text =
+                                if (hook == ToolHook.OMC_EXTRACTOR) {
+                                    "This plugin runs standalone via the Run button in Settings > Tools (not from item context menus)."
+                                } else {
+                                    "This plugin is invoked automatically by its specialized hook (not from item context menus)."
+                                },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
 
@@ -572,15 +636,19 @@ fun CustomToolEditorDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = {
+                            val saveItemContexts =
+                                hook != ToolHook.OMC_EXTRACTOR &&
+                                    hook != ToolHook.REPORT_EXPORTER &&
+                                    hook != ToolHook.BASELINE_EXTRACTOR
                             onSave(
                                 tool.copy(
                                     name = name,
                                     type = type,
                                     path = path,
                                     arguments = arguments.text,
-                                    showInRowMenu = showInRowMenu,
-                                    showInTableContext = showInTableContext,
-                                    showInDetailContext = showInDetailContext,
+                                    showInRowMenu = if (saveItemContexts) showInRowMenu else false,
+                                    showInTableContext = if (saveItemContexts) showInTableContext else false,
+                                    showInDetailContext = if (saveItemContexts) showInDetailContext else false,
                                     hook = hook,
                                 ),
                             )

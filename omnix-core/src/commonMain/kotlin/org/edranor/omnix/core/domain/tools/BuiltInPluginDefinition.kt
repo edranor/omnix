@@ -33,6 +33,7 @@ import kotlinx.serialization.Serializable
  * @property showInTableContext Whether the tool should appear in table/list action menus.
  * @property showInDetailContext Whether the tool should appear in item detail extension menus.
  * @property files List of file paths relative to `composeResources/files/plugins/`.
+ * @property inputFields Optional declarative input schema for standalone/preprocessor plugin execution.
  */
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
@@ -51,6 +52,7 @@ data class BuiltInPluginDefinition(
     @kotlinx.serialization.json.JsonNames("showInDetailsMenu", "showInDetailMenu")
     val showInDetailContext: Boolean = true,
     val files: List<String> = emptyList(),
+    val inputFields: List<PluginInputField> = emptyList(),
 ) {
     /** Alias for [showInRowMenu] matching row context terminology. */
     val showInRowContext: Boolean get() = showInRowMenu

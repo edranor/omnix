@@ -30,9 +30,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.core.domain.tools.BundledPluginsManager
+import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.core.domain.tools.ToolHook
+import org.edranor.omnix.core.utils.DefaultFileSystemManager
+import org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.core.utils.FileSystemManager
+import org.edranor.omnix.core.utils.PlatformProcessLauncher
 import org.edranor.omnix.core.utils.tokenizeCommandLine
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
@@ -149,6 +154,8 @@ data class ValuationToolsUiState(
     val defaultOpenCodeUrl: String = BaselineExtractorRequest.DEFAULT_OPENCODE_URL,
     val cameraBridgeUrl: String? = null,
     val defaultImportDir: String = "",
+    val omcConverterPlugins: List<CustomTool> = emptyList(),
+    val omcConverterDescriptions: Map<String, String> = emptyMap(),
     val baselineImportPrefs: BaselineImportPreferences = BaselineImportPreferences(),
     val replacementSettings: ResolvedReplacementSettings =
         ResolvedReplacementSettings(
@@ -189,6 +196,8 @@ class ValuationToolsViewModel(
     private val apiServer: ApiServer? = null,
     private val conditionsRepository: org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository? = null,
     private val collectibleSetRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository? = null,
+    private val processLauncher: PlatformProcessLauncher? = null,
+    private val fileSystemManager: FileSystemManager? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ValuationToolsUiState(canFetchSpotRatesOnline = metalSpotRateService != null))
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
@@ -203,6 +212,7 @@ class ValuationToolsViewModel(
     private var lastAppliedInitialCategoryId: String? = null
 
     init {
+        OmcImportCoordinator.observeOmcConverters(viewModelScope, _state, customToolsManager, bundledPluginsManager)
         refresh()
     }
 
@@ -816,20 +826,13 @@ class ValuationToolsViewModel(
         saveQuickBaselinesBatch(mapPreviewRowsToBaselines(rows, _state.value.baselinesByRefId))
     }
 
-    /** Delegate handling Omnix Market Comps (OMC) preprocessing, matching, and inventory apply. */
+    /** Delegate handling Omnix Market Comps (OMC) matching, converter plugins, and inventory apply. */
     val omcImport: OmcImportHandler by lazy {
         OmcImportHandler(
-            viewModelScope,
-            { _state.value },
-            { cachedInventory },
-            { cachedComps },
-            { cachedConditionsById },
-            { cachedProtectedIds },
-            valuationRepository,
-            collectibleSetRepository,
-            externalToolsLauncher,
-            bundledPluginsManager,
-            customToolsManager,
+            viewModelScope, { _state.value }, { cachedInventory }, { cachedComps }, { cachedConditionsById },
+            { cachedProtectedIds }, valuationRepository, collectibleSetRepository, referenceItemsRepository,
+            publishersRepository, processLauncher ?: externalToolsLauncher?.let(::DefaultPlatformProcessLauncher),
+            fileSystemManager ?: externalToolsLauncher?.let(::DefaultFileSystemManager), bundledPluginsManager,
             settingsRepository,
         ) { msg ->
             cachedComps = valuationRepository.getAllMarketComps().firstOrNull().orEmpty()

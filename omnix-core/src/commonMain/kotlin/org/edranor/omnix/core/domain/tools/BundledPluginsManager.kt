@@ -146,6 +146,7 @@ class BundledPluginsManager(
             showInDetailContext = plugin.showInDetailContext,
             hook = plugin.hook,
             outputExtension = plugin.outputExtension,
+            inputFields = plugin.inputFields,
         )
     }
 

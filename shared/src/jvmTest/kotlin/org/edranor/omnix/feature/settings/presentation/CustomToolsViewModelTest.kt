@@ -26,9 +26,12 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.core.domain.tools.BuiltInPluginDefinition
 import org.edranor.omnix.core.domain.tools.BundledPluginsManager
+import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.core.domain.tools.ToolHook
 import org.edranor.omnix.core.utils.FileSystemManager
+import org.edranor.omnix.core.utils.PlatformProcessLauncher
 import org.edranor.omnix.data.repository.SettingsRepository
 import java.io.File
 import java.nio.file.Files
@@ -36,6 +39,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -184,5 +188,90 @@ class CustomToolsViewModelTest {
 
             viewModel.processIntent(CustomToolsIntent.ClearExtractionMessage)
             assertNull(viewModel.state.value.extractionMessage)
+        }
+
+    @Test
+    fun testStandaloneRunnable_and_resolveInputFields_forBundledOmcPreprocessor() =
+        runTest(testDispatcher) {
+            testScheduler.runCurrent()
+
+            val upaPlugin = viewModel.state.value.availableBuiltInPlugins.first { it.id == "builtin_upa_to_omc" }
+            viewModel.processIntent(CustomToolsIntent.InstallBuiltInPlugin(upaPlugin))
+            testScheduler.runCurrent()
+
+            val installed = viewModel.state.value.tools.first { it.id == "builtin_upa_to_omc" }
+            assertTrue(viewModel.isStandaloneRunnable(installed))
+            assertFalse(installed.supportsItemContext)
+            val fields = viewModel.resolveInputFields(installed)
+            assertTrue(fields.any { it.key == "catalogue_pdf" })
+            assertTrue(fields.any { it.key == "results_pdf" })
+            assertTrue(fields.any { it.key == "output_path" })
+
+            val manualTool =
+                CustomTool(
+                    id = "manual_only",
+                    name = "Manual Tool",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = "manual.py",
+                    hook = ToolHook.MANUAL,
+                )
+            assertFalse(viewModel.isStandaloneRunnable(manualTool))
+            assertTrue(manualTool.supportsItemContext)
+        }
+
+    @Test
+    fun testRunStandalonePlugin_invokesLauncher() =
+        runTest(testDispatcher) {
+            var capturedStdin = ""
+            val fakeLauncher =
+                object : PlatformProcessLauncher {
+                    override val canExecutePlugins: Boolean = true
+
+                    override fun launchTextEditor(
+                        editorPath: String,
+                        filePath: String,
+                    ): Boolean = false
+
+                    override fun launchUrl(url: String): Boolean = false
+
+                    override fun launchCommand(
+                        executable: String,
+                        args: List<String>,
+                        environment: Map<String, String>,
+                    ): Boolean = false
+
+                    override fun executePlugin(
+                        executable: String,
+                        args: List<String>,
+                        stdin: String,
+                        workingDir: String?,
+                    ): String {
+                        capturedStdin = stdin
+                        return """{"status":"ok","message":"Generated OMC","output_path":"/tmp/test.omc.json"}"""
+                    }
+                }
+            val vm = CustomToolsViewModel(toolsManager, bundledPluginsManager, fakeLauncher, testFileSystemManager)
+            testScheduler.runCurrent()
+
+            val upaPlugin = vm.state.value.availableBuiltInPlugins.first { it.id == "builtin_upa_to_omc" }
+            val tool = bundledPluginsManager.createCustomTool(upaPlugin)
+            val fields = vm.resolveInputFields(tool)
+            val result =
+                vm.runStandalonePlugin(
+                    tool = tool,
+                    fields = fields,
+                    inputValues =
+                        mapOf(
+                            "catalogue_pdf" to "/tmp/cat.pdf",
+                            "results_pdf" to "/tmp/res.pdf",
+                            "output_path" to "/tmp/test.omc.json",
+                        ),
+                )
+
+            assertTrue(result.isOk)
+            assertEquals("Generated OMC", result.message)
+            assertEquals("/tmp/test.omc.json", result.outputPath)
+            assertTrue(capturedStdin.contains("\"omit_inline_json\":true"))
         }
 }

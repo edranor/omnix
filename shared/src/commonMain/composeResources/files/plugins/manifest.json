@@ -129,6 +129,39 @@
     "showInDetailContext": false,
     "files": [
       "upa_to_omc.py"
+    ],
+    "inputFields": [
+      {
+        "key": "catalogue_pdf",
+        "label": "UPA Catalogue PDF",
+        "type": "file",
+        "required": true,
+        "placeholder": "/path/to/UPA-Catalogue.pdf"
+      },
+      {
+        "key": "results_pdf",
+        "label": "UPA Prices Realised PDF",
+        "type": "file",
+        "required": true,
+        "placeholder": "/path/to/UPA-PricesRealised.pdf"
+      },
+      {
+        "key": "output_path",
+        "label": "Output .omc.json File",
+        "type": "output_file",
+        "required": true,
+        "placeholder": "/path/to/UPA.omc.json",
+        "suggestFromKey": "catalogue_pdf",
+        "suggestExtension": ".omc.json"
+      },
+      {
+        "key": "default_catalog_system",
+        "label": "Default Catalog System",
+        "type": "text",
+        "required": false,
+        "defaultValue": "SG",
+        "placeholder": "SG"
+      }
     ]
   }
 ]

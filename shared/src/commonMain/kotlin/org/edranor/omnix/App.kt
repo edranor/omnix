@@ -522,6 +522,7 @@ fun App(
                                     },
                                     initialCategoryId = activeCategoryId,
                                     onSelectFile = onSelectFile,
+                                    onSelectDirectory = onSelectDirectory,
                                 )
                             }
                             is AppDestination.TransformationRules ->

@@ -233,6 +233,13 @@ class BundledPluginsManagerTest {
             assertFalse(customReactTool.showInTableContext)
             assertFalse(customReactTool.showInDetailContext)
             assertTrue(customReactTool.isReportExporter)
+
+            val upaPlugin = plugins.first { it.id == "builtin_upa_to_omc" }
+            assertEquals(ToolHook.OMC_EXTRACTOR, upaPlugin.hook)
+            assertTrue(upaPlugin.inputFields.isNotEmpty(), "UPA plugin should declare declarative inputFields")
+            val customUpaTool = manager.createCustomTool(upaPlugin)
+            assertEquals(upaPlugin.inputFields, customUpaTool.inputFields)
+            assertTrue(customUpaTool.isStandaloneRunnable)
         }
 
     @Test

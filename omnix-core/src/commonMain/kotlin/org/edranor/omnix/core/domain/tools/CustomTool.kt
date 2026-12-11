@@ -56,6 +56,39 @@ enum class ToolHook {
 }
 
 /**
+ * Declarative input field specification for standalone or preprocessor plugins launched from
+ * **Settings > Tools** via JSON stdin/stdout IPC.
+ *
+ * @property key JSON field name written into the stdin request payload.
+ * @property label Human-readable label rendered in the plugin runner dialog.
+ * @property type Input widget type: `"file"`, `"output_file"`, `"directory"`, `"text"`, or `"boolean"`.
+ * @property required Whether a non-blank value is required before launching the plugin.
+ * @property defaultValue Optional initial value pre-filled in the dialog.
+ * @property placeholder Optional hint text shown in empty text fields.
+ * @property suggestFromKey Optional key of another input field whose chosen path seeds a default path for this field.
+ * @property suggestExtension Optional file extension (e.g. `".omc.json"`) used when auto-suggesting an output file path.
+ */
+@Serializable
+data class PluginInputField(
+    val key: String,
+    val label: String,
+    val type: String = TYPE_TEXT,
+    val required: Boolean = true,
+    val defaultValue: String? = null,
+    val placeholder: String? = null,
+    val suggestFromKey: String? = null,
+    val suggestExtension: String? = null,
+) {
+    companion object {
+        const val TYPE_FILE: String = "file"
+        const val TYPE_OUTPUT_FILE: String = "output_file"
+        const val TYPE_DIRECTORY: String = "directory"
+        const val TYPE_TEXT: String = "text"
+        const val TYPE_BOOLEAN: String = "boolean"
+    }
+}
+
+/**
  * Data model representing a user-defined custom tool or integration action.
  *
  * @property id Unique identifier for the custom tool.
@@ -68,6 +101,7 @@ enum class ToolHook {
  * @property showInDetailContext Whether this tool appears in the item detail extension menu.
  * @property hook The lifecycle trigger hook associated with this tool.
  * @property outputExtension Optional file extension (e.g. ".tsx") if this tool acts as a report exporter.
+ * @property inputFields Optional declarative input schema for standalone/preprocessor plugin execution.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -85,6 +119,7 @@ data class CustomTool(
     val showInDetailContext: Boolean = true,
     val hook: ToolHook = ToolHook.MANUAL,
     val outputExtension: String? = null,
+    val inputFields: List<PluginInputField> = emptyList(),
 ) {
     /** Alias for [showInRowMenu] matching row context terminology. */
     val showInRowContext: Boolean get() = showInRowMenu
@@ -97,6 +132,14 @@ data class CustomTool(
 
     /** True if this tool serves as an Omnix Market Comps (OMC) preprocessor/extractor plugin. */
     val isOmcExtractor: Boolean get() = hook == ToolHook.OMC_EXTRACTOR
+
+    /** True if this plugin can be launched directly from Settings > Tools as a standalone preprocessor. */
+    val isStandaloneRunnable: Boolean
+        get() = type == CustomToolType.LOCAL_PLUGIN && (hook == ToolHook.OMC_EXTRACTOR || inputFields.isNotEmpty())
+
+    /** True if this tool operates on catalog/inventory items and can appear in item or table context menus. */
+    val supportsItemContext: Boolean
+        get() = hook != ToolHook.OMC_EXTRACTOR && hook != ToolHook.REPORT_EXPORTER && hook != ToolHook.BASELINE_EXTRACTOR
 
     companion object {
         /**

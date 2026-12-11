@@ -20,22 +20,34 @@ package org.edranor.omnix.feature.valuation.presentation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.core.domain.tools.BundledPluginsManager
+import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
-import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.core.domain.tools.PluginInputField
+import org.edranor.omnix.core.domain.tools.ToolHook
+import org.edranor.omnix.core.utils.FileSystemManager
+import org.edranor.omnix.core.utils.PlatformProcessLauncher
 import org.edranor.omnix.core.utils.tokenizeCommandLine
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.feature.settings.presentation.StandalonePluginRunResult
+import org.edranor.omnix.feature.settings.presentation.executeStandalonePlugin
+import org.edranor.omnix.feature.settings.presentation.probePluginInputFields
+import org.edranor.omnix.feature.settings.presentation.resolveEffectivePluginInputFields
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.OmcApplyPreviewContext
-import org.edranor.omnix.feature.valuation.domain.OmcExtractorRequest
-import org.edranor.omnix.feature.valuation.domain.OmcExtractorResponse
 import org.edranor.omnix.feature.valuation.domain.OmcImportEngine
 import org.edranor.omnix.feature.valuation.domain.OmcImportOptions
 import org.edranor.omnix.feature.valuation.domain.OmcImportPreview
@@ -52,7 +64,39 @@ import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
  */
 internal object OmcImportCoordinator {
     /**
-     * Parses [rawJson] and matches single-item and complete-set entries against the workspace catalog.
+     * Observes configured [ToolHook.OMC_EXTRACTOR] plugins and loads their bundled descriptions
+     * into [stateFlow] for the Valuation Assistant OMC converter menu.
+     */
+    fun observeOmcConverters(
+        scope: CoroutineScope,
+        stateFlow: MutableStateFlow<ValuationToolsUiState>,
+        customToolsManager: CustomToolsManager?,
+        bundledPluginsManager: BundledPluginsManager?,
+    ) {
+        customToolsManager?.let { manager ->
+            scope.launch {
+                manager.tools.collect { tools ->
+                    val converters = tools.filter { it.type == CustomToolType.LOCAL_PLUGIN && it.isOmcExtractor }
+                    stateFlow.update { it.copy(omcConverterPlugins = converters) }
+                }
+            }
+        }
+        bundledPluginsManager?.let { bundled ->
+            scope.launch {
+                val descriptions =
+                    bundled
+                        .getAvailablePlugins()
+                        .filter { it.hook == ToolHook.OMC_EXTRACTOR }
+                        .associate { it.id to it.description }
+                stateFlow.update { it.copy(omcConverterDescriptions = descriptions) }
+            }
+        }
+    }
+
+    private const val REFERENCE_PAGE_SIZE = 5000L
+
+    /**
+     * Parses [rawJson] and matches single-item and complete-set entries against the full workspace catalog.
      */
     @Suppress("LongParameterList")
     suspend fun buildPreview(
@@ -62,6 +106,8 @@ internal object OmcImportCoordinator {
         existingComps: List<MarketCompModel>,
         valuationRepository: ValuationRepository,
         collectibleSetRepository: CollectibleSetRepository?,
+        referenceItemsRepository: ReferenceItemsRepository? = null,
+        publishersRepository: PublishersRepository? = null,
     ): OmcImportPreview =
         withContext(Dispatchers.Default) {
             val parsed = OmcImportEngine.parseOmcJson(rawJson)
@@ -97,14 +143,24 @@ internal object OmcImportCoordinator {
                     emptyMap()
                 }
 
-            val allRefs = (state.referenceItems + state.quickPricingResults).distinctBy { it.id }
+            val allRefs =
+                if (referenceItemsRepository != null) {
+                    loadAllScopedReferenceItems(referenceItemsRepository, state, options.categoryId)
+                } else {
+                    (state.referenceItems + state.quickPricingResults).distinctBy { it.id }
+                }
+            val allPublishers =
+                withContext(Dispatchers.IO) {
+                    publishersRepository?.getAllPublishers()?.firstOrNull().orEmpty()
+                }.ifEmpty { state.publishers }
+
             OmcImportEngine.buildPreview(
                 parseResult = parsed,
                 context =
                     OmcPreviewContext(
                         referenceItems = allRefs,
                         countries = state.countries,
-                        publishers = state.publishers,
+                        publishers = allPublishers,
                         countryDefaultCatalogs = state.countryDefaultCatalogs,
                         existingCompsByRefId = existingComps.groupBy { it.referenceItemId },
                         sets = sets,
@@ -113,6 +169,39 @@ internal object OmcImportCoordinator {
                     ),
                 options = options,
             )
+        }
+
+    private suspend fun loadAllScopedReferenceItems(
+        referenceItemsRepository: ReferenceItemsRepository,
+        state: ValuationToolsUiState,
+        categoryId: String?,
+    ): List<ReferenceItemModel> =
+        withContext(Dispatchers.IO) {
+            val categoryIds =
+                if (!categoryId.isNullOrBlank()) {
+                    listOf(categoryId)
+                } else {
+                    state.categories.map { it.id }
+                }
+            val collected = LinkedHashMap<String, ReferenceItemModel>()
+            for (catId in categoryIds) {
+                var offset = 0L
+                while (true) {
+                    val page =
+                        referenceItemsRepository
+                            .getReferenceItemsPaged(limit = REFERENCE_PAGE_SIZE, offset = offset, categoryId = catId)
+                            .firstOrNull()
+                            .orEmpty()
+                    if (page.isEmpty()) break
+                    page.forEach { collected[it.id] = it }
+                    if (page.size < REFERENCE_PAGE_SIZE) break
+                    offset += page.size
+                }
+            }
+            if (collected.isEmpty()) {
+                (state.referenceItems + state.quickPricingResults).forEach { collected[it.id] = it }
+            }
+            collected.values.toList()
         }
 
     /**
@@ -128,6 +217,7 @@ internal object OmcImportCoordinator {
         conditionsById: Map<Long, ConditionModel>,
         protectedStorefrontIds: Set<String>,
         collectibleSetRepository: CollectibleSetRepository?,
+        referenceItemsRepository: ReferenceItemsRepository? = null,
     ): List<OmcInventoryApplyPreviewItem> =
         withContext(Dispatchers.Default) {
             val setIds = selectedSets.map { it.setId }.distinct()
@@ -141,7 +231,25 @@ internal object OmcImportCoordinator {
                 } else {
                     emptyMap()
                 }
-            val refMap = (state.referenceItems + state.quickPricingResults).associateBy { it.id }
+            val refMap = (state.referenceItems + state.quickPricingResults).associateBy { it.id }.toMutableMap()
+            if (referenceItemsRepository != null) {
+                val neededIds =
+                    buildSet {
+                        selectedSingles.forEach { add(it.referenceItemId) }
+                        setItemsBySetId.values.flatten().forEach { add(it.referenceItemId) }
+                    }.filter { it !in refMap }
+                if (neededIds.isNotEmpty()) {
+                    withContext(Dispatchers.IO) {
+                        neededIds.chunked(500).forEach { chunk ->
+                            referenceItemsRepository
+                                .getReferenceItemsByIds(chunk)
+                                .firstOrNull()
+                                .orEmpty()
+                                .forEach { refMap[it.id] = it }
+                        }
+                    }
+                }
+            }
             val ratesToBase = state.currencies.associate { it.code.uppercase() to it.rateToBase }
             OmcImportEngine.buildInventoryApplyPreview(
                 selectedSingles = selectedSingles,
@@ -238,7 +346,7 @@ internal object OmcImportCoordinator {
 }
 
 /**
- * Encapsulates Omnix Market Comps (OMC) import, UPA PDF preprocessing, and inventory apply
+ * Encapsulates Omnix Market Comps (OMC) import, matching, and inventory apply
  * operations so [ValuationToolsViewModel] stays concise and modular.
  */
 @Suppress("LongParameterList")
@@ -251,19 +359,47 @@ class OmcImportHandler(
     private val protectedIdsProvider: () -> Set<String>,
     private val valuationRepository: ValuationRepository,
     private val collectibleSetRepository: CollectibleSetRepository?,
-    private val externalToolsLauncher: ExternalToolsLauncher?,
-    private val bundledPluginsManager: BundledPluginsManager?,
-    private val customToolsManager: CustomToolsManager?,
-    private val settingsRepository: SettingsRepository?,
+    private val referenceItemsRepository: ReferenceItemsRepository? = null,
+    private val publishersRepository: PublishersRepository? = null,
+    private val processLauncher: PlatformProcessLauncher? = null,
+    private val fileSystemManager: FileSystemManager? = null,
+    private val bundledPluginsManager: BundledPluginsManager? = null,
+    private val settingsRepository: SettingsRepository? = null,
     private val onCommitted: (suspend (String) -> Unit),
 ) {
-    /** Executes the configured OMC preprocessor plugin (default `upa_to_omc.py --ipc`). */
-    suspend fun extractFromAuctionPdfs(request: OmcExtractorRequest): OmcExtractorResponse =
-        executeOmcExtractorPlugin(
-            request = request,
-            externalToolsLauncher = externalToolsLauncher,
+    /**
+     * Resolves declarative [PluginInputField] definitions for an enabled OMC converter [tool],
+     * falling back to bundled manifest metadata or probing `--describe`.
+     */
+    suspend fun resolveConverterInputFields(tool: CustomTool): List<PluginInputField> {
+        val bundled = bundledPluginsManager?.getAvailablePlugins().orEmpty()
+        val staticFields = resolveEffectivePluginInputFields(tool, bundled)
+        if (staticFields.isNotEmpty()) return staticFields
+        return probePluginInputFields(
+            tool = tool,
+            processLauncher = processLauncher,
+            fileSystemManager = fileSystemManager,
             bundledPluginsManager = bundledPluginsManager,
-            customToolsManager = customToolsManager,
+            settingsRepository = settingsRepository,
+            tokenizeCommandLine = ::tokenizeCommandLine,
+        )
+    }
+
+    /** Executes an enabled OMC converter [tool] via JSON stdin/stdout IPC to generate an `.omc.json` file. */
+    suspend fun runConverterPlugin(
+        tool: CustomTool,
+        fields: List<PluginInputField>,
+        inputValues: Map<String, String>,
+        rawJsonOverride: String? = null,
+    ): StandalonePluginRunResult =
+        executeStandalonePlugin(
+            tool = tool,
+            fields = fields,
+            inputValues = inputValues,
+            rawJsonOverride = rawJsonOverride,
+            processLauncher = processLauncher,
+            fileSystemManager = fileSystemManager,
+            bundledPluginsManager = bundledPluginsManager,
             settingsRepository = settingsRepository,
             tokenizeCommandLine = ::tokenizeCommandLine,
         )
@@ -280,6 +416,8 @@ class OmcImportHandler(
             existingComps = compsProvider(),
             valuationRepository = valuationRepository,
             collectibleSetRepository = collectibleSetRepository,
+            referenceItemsRepository = referenceItemsRepository,
+            publishersRepository = publishersRepository,
         )
 
     /** Computes pre-flight inventory valuation updates from approved OMC single comps and sets. */
@@ -296,6 +434,7 @@ class OmcImportHandler(
             conditionsById = conditionsProvider(),
             protectedStorefrontIds = protectedIdsProvider(),
             collectibleSetRepository = collectibleSetRepository,
+            referenceItemsRepository = referenceItemsRepository,
         )
 
     /** Persists approved OMC comps/sets, applies selected inventory updates, and triggers a refresh. */

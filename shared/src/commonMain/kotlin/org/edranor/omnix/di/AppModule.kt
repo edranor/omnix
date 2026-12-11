@@ -247,6 +247,8 @@ val appModule =
                 apiServer = getOrNull(),
                 conditionsRepository = getOrNull(),
                 collectibleSetRepository = getOrNull(),
+                processLauncher = getOrNull(),
+                fileSystemManager = getOrNull(),
             )
         }
         factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull(), exchangeRateService = getOrNull()) }
@@ -255,6 +257,9 @@ val appModule =
             org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel(
                 manager = get(),
                 bundledPluginsManager = getOrNull(),
+                processLauncher = getOrNull(),
+                fileSystemManager = getOrNull(),
+                settingsRepository = getOrNull(),
             )
         }
         factory { org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel(get()) }

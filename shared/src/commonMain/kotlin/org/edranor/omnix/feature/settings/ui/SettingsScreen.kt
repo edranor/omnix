@@ -543,7 +543,11 @@ fun SettingsScreen(
                             }
                         }
                         "tools" -> {
-                            CustomToolsSettingsPanel()
+                            CustomToolsSettingsPanel(
+                                onSelectFile = onSelectFile,
+                                onSelectDirectory = onSelectDirectory,
+                                defaultDir = state.defaultImportLocation,
+                            )
                         }
                         "triggers" -> {
                             SettingsReportTriggersTab()

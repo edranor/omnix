@@ -53,9 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
-import org.edranor.omnix.core.utils.supportsLocalPlugins
-import org.edranor.omnix.feature.valuation.domain.OmcExtractorRequest
-import org.edranor.omnix.feature.valuation.domain.OmcExtractorResponse
 import org.edranor.omnix.feature.valuation.domain.OmcImportOptions
 import org.edranor.omnix.feature.valuation.domain.OmcImportPreview
 import org.edranor.omnix.feature.valuation.domain.OmcInventoryApplyPreviewItem
@@ -70,7 +67,6 @@ import org.edranor.omnix.ui.components.OmnixDialogSurface
 internal data class OmcImportDialogCallbacks(
     val onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     val onReadFile: suspend (String) -> String?,
-    val onExtractFromPdfs: (suspend (OmcExtractorRequest) -> OmcExtractorResponse)? = null,
     val onPreviewOmc: suspend (String, OmcImportOptions) -> OmcImportPreview,
     val onPreviewInventoryApply: suspend (
         List<OmcSingleMatchPreviewRow>,
@@ -86,14 +82,13 @@ internal data class OmcImportDialogCallbacks(
 
 internal enum class OmcInputMode {
     OMC_FILE,
-    UPA_PDF,
     PASTE_JSON,
 }
 
 /**
- * 3-step modal dialog for importing Omnix Market Comps (`.omc.json`) feeds—either directly
- * or by running the bundled UPA Auction PDF preprocessor plugin—reviewing single-item and
- * complete-set matches, and selectively applying updated valuations to owned inventory items.
+ * 3-step modal dialog for importing Omnix Market Comps (`.omc.json`) feeds,
+ * reviewing single-item and complete-set matches, and selectively applying
+ * updated valuations to owned inventory items.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -101,18 +96,13 @@ internal enum class OmcInputMode {
 internal fun OmcImportDialog(
     state: ValuationToolsUiState,
     callbacks: OmcImportDialogCallbacks,
+    initialOmcFilePath: String = "",
 ) {
     val scope = rememberCoroutineScope()
-    val canRunPlugin = supportsLocalPlugins && callbacks.onExtractFromPdfs != null
 
     var step by remember { mutableIntStateOf(0) } // 0 = Source, 1 = Review Matches, 2 = Apply Inventory
-    var inputMode by remember {
-        mutableStateOf(if (canRunPlugin) OmcInputMode.OMC_FILE else OmcInputMode.OMC_FILE)
-    }
-    var omcFilePath by remember { mutableStateOf("") }
-    var cataloguePdfPath by remember { mutableStateOf("") }
-    var resultsPdfPath by remember { mutableStateOf("") }
-    var outputOmcPath by remember { mutableStateOf("") }
+    var inputMode by remember { mutableStateOf(OmcInputMode.OMC_FILE) }
+    var omcFilePath by remember(initialOmcFilePath) { mutableStateOf(initialOmcFilePath) }
     var pastedJson by remember { mutableStateOf("") }
     var selectedCategoryId by remember { mutableStateOf<String?>(null) }
     var includeSets by remember { mutableStateOf(true) }
@@ -120,7 +110,6 @@ internal fun OmcImportDialog(
     var isBusy by remember { mutableStateOf(false) }
     var busyLabel by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var extractorBanner by remember { mutableStateOf<String?>(null) }
 
     var preview by remember { mutableStateOf<OmcImportPreview?>(null) }
     var selectedSingleKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -128,10 +117,7 @@ internal fun OmcImportDialog(
     var applyItems by remember { mutableStateOf<List<OmcInventoryApplyPreviewItem>>(emptyList()) }
     var selectedApplyIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    fun openPreviewFromJson(
-        rawJson: String,
-        banner: String? = null,
-    ) {
+    fun openPreviewFromJson(rawJson: String) {
         scope.launch {
             isBusy = true
             busyLabel = "Matching OMC entries against catalog..."
@@ -150,7 +136,6 @@ internal fun OmcImportDialog(
                 errorMessage = result.error
             } else {
                 preview = result
-                extractorBanner = banner
                 selectedSingleKeys = result.singleMatches.filter { it.defaultSelected }.map { it.rowKey }.toSet()
                 selectedSetKeys = result.setMatches.filter { it.defaultSelected }.map { it.rowKey }.toSet()
                 step = 1
@@ -163,12 +148,12 @@ internal fun OmcImportDialog(
             OmcInputMode.OMC_FILE -> {
                 val path = omcFilePath.trim()
                 if (path.isEmpty()) {
-                    errorMessage = "Choose an .omc.json file first."
+                    errorMessage = "Choose an OMC JSON file first."
                     return
                 }
                 scope.launch {
                     isBusy = true
-                    busyLabel = "Reading OMC file..."
+                    busyLabel = "Reading OMC JSON file..."
                     errorMessage = null
                     val content = callbacks.onReadFile(path)
                     if (content.isNullOrBlank()) {
@@ -182,48 +167,10 @@ internal fun OmcImportDialog(
             }
             OmcInputMode.PASTE_JSON -> {
                 if (pastedJson.isBlank()) {
-                    errorMessage = "Paste an Omnix Market Comps JSON payload first."
+                    errorMessage = "Paste an OMC JSON payload first."
                     return
                 }
                 openPreviewFromJson(pastedJson)
-            }
-            OmcInputMode.UPA_PDF -> {
-                val catPath = cataloguePdfPath.trim()
-                val resPath = resultsPdfPath.trim()
-                if (catPath.isEmpty() || resPath.isEmpty()) {
-                    errorMessage = "Select both the UPA Catalogue PDF and Prices Realised PDF."
-                    return
-                }
-                val extractor = callbacks.onExtractFromPdfs ?: return
-                scope.launch {
-                    isBusy = true
-                    busyLabel = "Preprocessing UPA PDFs into OMC..."
-                    errorMessage = null
-                    val response =
-                        extractor(
-                            OmcExtractorRequest(
-                                cataloguePdf = catPath,
-                                resultsPdf = resPath,
-                                outputPath = outputOmcPath.trim().ifBlank { null },
-                            ),
-                        )
-                    val extractedJson = response.omcJson
-                    if (!response.isOk || extractedJson.isNullOrBlank()) {
-                        isBusy = false
-                        busyLabel = ""
-                        errorMessage = response.error ?: "UPA preprocessor failed."
-                    } else {
-                        val s = response.summary
-                        val savedNote = response.outputPath?.let { " • Saved to $it" }.orEmpty()
-                        val banner =
-                            if (s != null) {
-                                "${s.sourceName} (${s.eventDate}): ${s.singleItemLots} single + ${s.setLots} set lots parsed from ${s.joinedSoldLots} sold lots$savedNote"
-                            } else {
-                                "Preprocessed UPA PDFs$savedNote"
-                            }
-                        openPreviewFromJson(extractedJson, banner = banner)
-                    }
-                }
             }
         }
     }
@@ -287,7 +234,7 @@ internal fun OmcImportDialog(
                         Text(
                             text =
                                 when (step) {
-                                    0 -> "Step 1 of 3 • Load .omc.json or preprocess UPA auction PDFs"
+                                    0 -> "Step 1 of 3 • Load or paste OMC JSON"
                                     1 -> "Step 2 of 3 • Review matched single-item comps and complete sets"
                                     else -> "Step 3 of 3 • Apply updated valuations to owned inventory items"
                                 },
@@ -325,7 +272,6 @@ internal fun OmcImportDialog(
                         0 ->
                             OmcSourceInputStep(
                                 state = state,
-                                canRunPlugin = canRunPlugin,
                                 inputMode = inputMode,
                                 onInputModeChange = {
                                     inputMode = it
@@ -333,17 +279,6 @@ internal fun OmcImportDialog(
                                 },
                                 omcFilePath = omcFilePath,
                                 onOmcFilePathChange = { omcFilePath = it },
-                                cataloguePdfPath = cataloguePdfPath,
-                                onCataloguePdfPathChange = { path ->
-                                    cataloguePdfPath = path
-                                    if (outputOmcPath.isBlank() && path.isNotBlank()) {
-                                        outputOmcPath = suggestOmcOutputPath(path)
-                                    }
-                                },
-                                resultsPdfPath = resultsPdfPath,
-                                onResultsPdfPathChange = { resultsPdfPath = it },
-                                outputOmcPath = outputOmcPath,
-                                onOutputOmcPathChange = { outputOmcPath = it },
                                 pastedJson = pastedJson,
                                 onPastedJsonChange = { pastedJson = it },
                                 selectedCategoryId = selectedCategoryId,
@@ -357,7 +292,6 @@ internal fun OmcImportDialog(
                             preview?.let { p ->
                                 OmcReviewMatchesStep(
                                     preview = p,
-                                    extractorBanner = extractorBanner,
                                     selectedSingleKeys = selectedSingleKeys,
                                     onToggleSingle = { key ->
                                         selectedSingleKeys =
@@ -429,7 +363,7 @@ internal fun OmcImportDialog(
                         when (step) {
                             0 -> {
                                 Button(enabled = !isBusy, onClick = ::runPreviewAction) {
-                                    Text(if (inputMode == OmcInputMode.UPA_PDF) "Preprocess & Preview" else "Preview Matches")
+                                    Text("Preview Matches")
                                 }
                             }
                             1 -> {
@@ -469,18 +403,4 @@ internal fun OmcImportDialog(
             }
         }
     }
-}
-
-internal fun suggestOmcOutputPath(cataloguePdfPath: String): String {
-    val trimmed = cataloguePdfPath.trim()
-    val sep = maxOf(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
-    val dir = if (sep > 0) trimmed.substring(0, sep + 1) else ""
-    val fileName = if (sep >= 0) trimmed.substring(sep + 1) else trimmed
-    val stem =
-        fileName
-            .removeSuffix(".pdf")
-            .removeSuffix(".PDF")
-            .replace(Regex("[-_ ]?Catalogue$", RegexOption.IGNORE_CASE), "")
-            .ifBlank { "auction" }
-    return "$dir$stem.omc.json"
 }

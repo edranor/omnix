@@ -1,0 +1,155 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.valuation.presentation
+
+import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.core.domain.tools.CustomToolType
+import org.edranor.omnix.core.domain.tools.CustomToolsManager
+import org.edranor.omnix.core.domain.tools.PluginInputField
+import org.edranor.omnix.core.domain.tools.ToolHook
+import org.edranor.omnix.core.utils.PlatformProcessLauncher
+import org.edranor.omnix.data.repository.SettingsRepository
+import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class OmcConverterIntegrationTest {
+    private val stubValuationRepository: ValuationRepository =
+        java.lang.reflect.Proxy.newProxyInstance(
+            ValuationRepository::class.java.classLoader,
+            arrayOf(ValuationRepository::class.java),
+        ) { _, _, _ -> throw UnsupportedOperationException("Not used in converter test") } as ValuationRepository
+
+    @Test
+    fun testOmcImportHandler_resolvesAndRunsConverterPlugin() =
+        runTest {
+            var capturedStdin = ""
+            val fakeLauncher =
+                object : PlatformProcessLauncher {
+                    override val canExecutePlugins: Boolean = true
+
+                    override fun launchTextEditor(
+                        editorPath: String,
+                        filePath: String,
+                    ): Boolean = false
+
+                    override fun launchUrl(url: String): Boolean = false
+
+                    override fun launchCommand(
+                        executable: String,
+                        args: List<String>,
+                        environment: Map<String, String>,
+                    ): Boolean = false
+
+                    override fun executePlugin(
+                        executable: String,
+                        args: List<String>,
+                        stdin: String,
+                        workingDir: String?,
+                    ): String {
+                        capturedStdin = stdin
+                        return """{"status":"ok","message":"Converted 25 lots","output_path":"/tmp/sale.omc.json"}"""
+                    }
+                }
+
+            val handler =
+                OmcImportHandler(
+                    scope = this,
+                    stateProvider = { ValuationToolsUiState() },
+                    inventoryProvider = { emptyList() },
+                    compsProvider = { emptyList() },
+                    conditionsProvider = { emptyMap() },
+                    protectedIdsProvider = { emptySet() },
+                    valuationRepository = stubValuationRepository,
+                    collectibleSetRepository = null,
+                    processLauncher = fakeLauncher,
+                    onCommitted = {},
+                )
+
+            val tool =
+                CustomTool(
+                    id = "custom_auction_converter",
+                    name = "Auction Converter",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = "converter.py --ipc",
+                    hook = ToolHook.OMC_EXTRACTOR,
+                    inputFields =
+                        listOf(
+                            PluginInputField(key = "source_file", label = "Source File", type = PluginInputField.TYPE_FILE),
+                            PluginInputField(key = "output_path", label = "Output", type = PluginInputField.TYPE_OUTPUT_FILE),
+                        ),
+                )
+
+            val fields = handler.resolveConverterInputFields(tool)
+            assertEquals(2, fields.size)
+            val result =
+                handler.runConverterPlugin(
+                    tool = tool,
+                    fields = fields,
+                    inputValues =
+                        mapOf(
+                            "source_file" to "/tmp/source.pdf",
+                            "output_path" to "/tmp/sale.omc.json",
+                        ),
+                )
+
+            assertTrue(result.isOk)
+            assertEquals("Converted 25 lots", result.message)
+            assertEquals("/tmp/sale.omc.json", result.outputPath)
+            assertTrue(capturedStdin.contains("/tmp/source.pdf"))
+            assertTrue(capturedStdin.contains("\"omit_inline_json\":true"))
+        }
+
+    @Test
+    fun testObserveOmcConverters_filtersOnlyLocalOmcExtractorPlugins() =
+        runTest {
+            val toolsManager = CustomToolsManager(SettingsRepository(MapSettings()))
+            toolsManager.addTool(
+                CustomTool(
+                    id = "manual_plugin",
+                    name = "Manual Plugin",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = "manual.py",
+                    hook = ToolHook.MANUAL,
+                ),
+            )
+            toolsManager.addTool(
+                CustomTool(
+                    id = "omc_plugin",
+                    name = "Auction OMC Converter",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = "auction_to_omc.py --ipc",
+                    hook = ToolHook.OMC_EXTRACTOR,
+                ),
+            )
+
+            val stateFlow = MutableStateFlow(ValuationToolsUiState())
+            OmcImportCoordinator.observeOmcConverters(backgroundScope, stateFlow, toolsManager, null)
+            testScheduler.runCurrent()
+
+            assertEquals(1, stateFlow.value.omcConverterPlugins.size)
+            assertEquals("omc_plugin", stateFlow.value.omcConverterPlugins.first().id)
+        }
+}

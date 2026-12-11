@@ -36,16 +36,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,7 +62,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.core.domain.tools.PluginInputField
+import org.edranor.omnix.core.utils.supportsLocalPlugins
+import org.edranor.omnix.feature.settings.presentation.StandalonePluginRunResult
+import org.edranor.omnix.feature.settings.ui.RunPluginDialog
 import org.edranor.omnix.feature.valuation.domain.CompValuationDriftItem
 import org.edranor.omnix.feature.valuation.domain.MarketStates
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
@@ -74,22 +84,42 @@ private val SPOT_METALS =
     )
 
 /**
+ * Callbacks for launching enabled [org.edranor.omnix.core.domain.tools.ToolHook.OMC_EXTRACTOR]
+ * converter plugins from [MarketCompsAndSpotTab].
+ */
+internal data class OmcConverterCallbacks(
+    val onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+    val onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+    val resolveInputFields: suspend (CustomTool) -> List<PluginInputField>,
+    val onRunConverter: suspend (
+        tool: CustomTool,
+        fields: List<PluginInputField>,
+        values: Map<String, String>,
+        rawJsonOverride: String?,
+    ) -> StandalonePluginRunResult,
+)
+
+/**
  * Tab 4: Collection-wide Market Comps overview paired with live Precious Metal Spot Rates.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-@Suppress("ktlint:standard:function-naming", "FunctionName")
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList", "LongMethod")
 internal fun MarketCompsAndSpotTab(
     state: ValuationToolsUiState,
     onFetchSpotRatesOnline: () -> Unit,
     onApplyCompMedian: (CompValuationDriftItem) -> Unit,
     onOpenReferenceItem: (String) -> Unit,
     omcImportCallbacks: OmcImportDialogCallbacks? = null,
+    omcConverterCallbacks: OmcConverterCallbacks? = null,
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var driftOnly by remember { mutableStateOf(false) }
     var staleOnly by remember { mutableStateOf(false) }
     var showOmcDialog by remember { mutableStateOf(false) }
+    var prefilledOmcPath by remember { mutableStateOf("") }
+    var showConverterMenu by remember { mutableStateOf(false) }
+    var activeConverterPlugin by remember { mutableStateOf<CustomTool?>(null) }
 
     val driftCount = remember(state.compSummaries) { state.compSummaries.count { it.disagreesWithValuation } }
     val staleCount = remember(state.compSummaries) { state.compSummaries.count { it.isStaleComps } }
@@ -144,16 +174,50 @@ internal fun MarketCompsAndSpotTab(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Filter comparable sales...") },
+                placeholder = {
+                    Text(
+                        text = "Filter comparable sales...",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
-                modifier = Modifier.width(240.dp),
+                modifier = Modifier.width(290.dp),
             )
             if (omcImportCallbacks != null) {
-                FilledTonalButton(onClick = { showOmcDialog = true }) {
+                FilledTonalButton(
+                    onClick = {
+                        prefilledOmcPath = ""
+                        showOmcDialog = true
+                    },
+                ) {
                     Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Import OMC / Auction Results")
+                    Text("Import Market Comps (OMC)")
+                }
+            }
+            if (supportsLocalPlugins && omcConverterCallbacks != null && state.omcConverterPlugins.isNotEmpty()) {
+                Box {
+                    OutlinedButton(onClick = { showConverterMenu = true }) {
+                        Icon(Icons.Outlined.Extension, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Run OMC Converter")
+                    }
+                    DropdownMenu(
+                        expanded = showConverterMenu,
+                        onDismissRequest = { showConverterMenu = false },
+                    ) {
+                        state.omcConverterPlugins.forEach { plugin ->
+                            DropdownMenuItem(
+                                text = { Text(plugin.name) },
+                                onClick = {
+                                    showConverterMenu = false
+                                    activeConverterPlugin = plugin
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -197,6 +261,32 @@ internal fun MarketCompsAndSpotTab(
         OmcImportDialog(
             state = state,
             callbacks = omcImportCallbacks.copy(onDismiss = { showOmcDialog = false }),
+            initialOmcFilePath = prefilledOmcPath,
+        )
+    }
+
+    val converterTool = activeConverterPlugin
+    if (converterTool != null && omcConverterCallbacks != null) {
+        RunPluginDialog(
+            tool = converterTool,
+            description = state.omcConverterDescriptions[converterTool.id],
+            defaultDir = state.defaultImportDir,
+            resolveInputFields = omcConverterCallbacks.resolveInputFields,
+            onRunPlugin = omcConverterCallbacks.onRunConverter,
+            onSelectFile = omcConverterCallbacks.onSelectFile,
+            onSelectDirectory = omcConverterCallbacks.onSelectDirectory,
+            onUseOutputPath =
+                if (omcImportCallbacks != null) {
+                    { generatedPath ->
+                        activeConverterPlugin = null
+                        prefilledOmcPath = generatedPath
+                        showOmcDialog = true
+                    }
+                } else {
+                    null
+                },
+            useOutputPathLabel = "Import OMC JSON",
+            onDismiss = { activeConverterPlugin = null },
         )
     }
 }

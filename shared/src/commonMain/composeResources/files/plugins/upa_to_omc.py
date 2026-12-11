@@ -110,7 +110,7 @@ PARTIAL_SET_DESC_RE = re.compile(
 )
 MULTIPLE_DESC_RE = re.compile(
     r"\b(?:horiz(?:ontal)?\.?\s+pair|vert(?:ical)?\.?\s+pair|imperf\.?\s+pair|"
-    r"se-?tenant\s+pair|block\s+of\s+\d|blocks\s+of|strip\s+of\s+\d|gutter\s+pair|"
+    r"se-?tenant\s+pair|block\s+of\s+\d|blocks\s+of|strips?\s+of\s+\d|gutter\s+pair|"
     r"tete-?beche\s+pair|plate\s+block|corner\s+block|marginal\s+block|"
     r"complete\s+sheet|full\s+sheet|half\s+sheet|pane\s+of|\bx\s*[2-9]\b|\bx\s*\d{2,}\b)\b",
     re.IGNORECASE,
@@ -827,6 +827,50 @@ def build_omc_document(
     return document, summary, warnings
 
 
+def describe_plugin() -> dict[str, Any]:
+    """Returns declarative input metadata for Omnix Settings > Tools standalone plugin runner."""
+    return {
+        "name": "UPA Auction PDF to OMC Preprocessor",
+        "description": (
+            "Converts Universal Philatelic Auctions (UPA) Catalogue and Prices Realised PDFs "
+            "into an Omnix Market Comps (.omc.json) feed."
+        ),
+        "inputs": [
+            {
+                "key": "catalogue_pdf",
+                "label": "UPA Catalogue PDF",
+                "type": "file",
+                "required": True,
+                "placeholder": "/path/to/UPA-Catalogue.pdf",
+            },
+            {
+                "key": "results_pdf",
+                "label": "UPA Prices Realised PDF",
+                "type": "file",
+                "required": True,
+                "placeholder": "/path/to/UPA-PricesRealised.pdf",
+            },
+            {
+                "key": "output_path",
+                "label": "Output .omc.json File",
+                "type": "output_file",
+                "required": True,
+                "placeholder": "/path/to/UPA.omc.json",
+                "suggestFromKey": "catalogue_pdf",
+                "suggestExtension": ".omc.json",
+            },
+            {
+                "key": "default_catalog_system",
+                "label": "Default Catalog System",
+                "type": "text",
+                "required": False,
+                "defaultValue": "SG",
+                "placeholder": "SG",
+            },
+        ],
+    }
+
+
 def run_ipc_mode() -> int:
     raw = sys.stdin.read().strip()
     if not raw:
@@ -835,7 +879,16 @@ def run_ipc_mode() -> int:
     try:
         req = json.loads(raw)
     except json.JSONDecodeError as exc:
-        print(json.dumps({"status": "error", "error": f"Invalid JSON request: {exc}"}))
+        err = f"Invalid JSON request: {exc}"
+        print(json.dumps({"success": False, "status": "error", "error": err, "errorMessage": err}))
+        return 1
+
+    if not isinstance(req, dict):
+        err = (
+            "UPA Auction PDF to OMC Preprocessor expects a JSON object with 'catalogue_pdf' and 'results_pdf', "
+            "not a list of catalog items. Run it from Settings > Tools > Run instead of an item/table menu."
+        )
+        print(json.dumps({"success": False, "status": "error", "error": err, "errorMessage": err}))
         return 1
 
     catalogue_pdf = str(req.get("catalogue_pdf") or "").strip()
@@ -843,6 +896,7 @@ def run_ipc_mode() -> int:
     output_path = str(req.get("output_path") or "").strip() or None
     default_catalog_system = str(req.get("default_catalog_system") or "SG").strip() or "SG"
     include_non_comparable = bool(req.get("include_non_comparable", False))
+    omit_inline_json = bool(req.get("omit_inline_json", False))
 
     if not catalogue_pdf or not os.path.isfile(catalogue_pdf):
         print(json.dumps({"status": "error", "error": f"Catalogue PDF not found: {catalogue_pdf}"}))
@@ -859,23 +913,29 @@ def run_ipc_mode() -> int:
             include_non_comparable=include_non_comparable,
         )
         omc_json = json.dumps(doc, indent=2, ensure_ascii=False)
+        written_path: str | None = None
         if output_path:
-            os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-            with open(output_path, "w", encoding="utf-8") as fh:
+            written_path = os.path.abspath(output_path)
+            os.makedirs(os.path.dirname(written_path), exist_ok=True)
+            with open(written_path, "w", encoding="utf-8") as fh:
                 fh.write(omc_json)
 
-        print(
-            json.dumps(
-                {
-                    "status": "ok",
-                    "omc_json": omc_json,
-                    "output_path": output_path,
-                    "summary": summary,
-                    "warnings": warnings,
-                },
-                ensure_ascii=False,
-            )
+        message = (
+            f"{summary['source_name']} ({summary['event_date']}): "
+            f"{summary['single_item_lots']} single + {summary['set_lots']} set lots "
+            f"parsed from {summary['joined_sold_lots']} sold lots"
         )
+        response: dict[str, Any] = {
+            "status": "ok",
+            "message": message,
+            "output_path": written_path or output_path,
+            "summary": summary,
+            "warnings": warnings,
+        }
+        if not omit_inline_json:
+            response["omc_json"] = omc_json
+
+        print(json.dumps(response, ensure_ascii=False))
         return 0
     except Exception as exc:  # noqa: BLE001
         print(json.dumps({"status": "error", "error": str(exc)}))
@@ -886,6 +946,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Convert UPA Catalogue + Prices Realised PDFs into Omnix Market Comps (.omc.json)."
     )
+    parser.add_argument("--describe", action="store_true", help="Print JSON input schema for Omnix plugin runner.")
     parser.add_argument("--ipc", action="store_true", help="Run in Omnix JSON stdin/stdout IPC mode.")
     parser.add_argument("--catalogue", "-c", help="Path to UPA Catalogue PDF.")
     parser.add_argument("--results", "-r", help="Path to UPA Prices Realised PDF.")
@@ -897,6 +958,10 @@ def main(argv: list[str] | None = None) -> int:
         help="Include collections, multiples, specimens, and partial sets in output.",
     )
     args = parser.parse_args(argv)
+
+    if args.describe:
+        print(json.dumps(describe_plugin(), ensure_ascii=False))
+        return 0
 
     if args.ipc or (not args.catalogue and not args.results and not sys.stdin.isatty()):
         return run_ipc_mode()

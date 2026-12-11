@@ -421,7 +421,7 @@ fun InventoryTopAppBar(
 
                         val localPlugins =
                             customTools.filter {
-                                it.type == CustomToolType.LOCAL_PLUGIN && it.showInTableContext
+                                it.type == CustomToolType.LOCAL_PLUGIN && it.supportsItemContext && it.showInTableContext
                             }
                         if (localPlugins.isNotEmpty()) {
                             HorizontalDivider()
