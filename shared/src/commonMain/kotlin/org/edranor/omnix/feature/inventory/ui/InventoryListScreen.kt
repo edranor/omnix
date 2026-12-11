@@ -98,6 +98,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onQuickSwitch Callback invoked to quick switch databases.
  * @param onBack Optional callback to navigate back to the previous screen when navigated as a sub-flow.
  * @param onNavigateToSets Optional callback to navigate to the collectible sets screen.
+ * @param onOpenValuationAssistant Optional callback to jump directly to the Valuation Assistant.
  * @param initialSearchQuery Optional search query to filter inventory upon navigation.
  * @param initialCategoryId Optional category identifier to switch to upon navigation.
  * @param clearThemeFilter Whether to clear the active theme filter on entry.
@@ -118,6 +119,7 @@ fun InventoryListScreen(
     onQuickSwitch: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     onNavigateToSets: (() -> Unit)? = null,
+    onOpenValuationAssistant: ((categoryId: String?, inventoryItemId: String?) -> Unit)? = null,
     initialSearchQuery: String? = null,
     initialCategoryId: String? = null,
     clearThemeFilter: Boolean = false,
@@ -269,6 +271,7 @@ fun InventoryListScreen(
         onShowAcquireLotDialogChange = { showAcquireLotDialog = it },
         selectedSet = selectedSet,
         conditions = conditions,
+        onOpenValuationAssistant = onOpenValuationAssistant,
     )
 
     if (showBulkPublishStorefrontDialog && bulkPublishCandidates != null && resolvedBulkPublishUseCase != null && resolvedSettingsRepo != null) {

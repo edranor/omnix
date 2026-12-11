@@ -381,6 +381,15 @@ fun App(
                                             ),
                                         )
                                     },
+                                    onOpenValuationAssistant = { categoryId, _ ->
+                                        navigationStack.navigateTo(
+                                            AppDestination.ValuationWorkbench(
+                                                initialCategoryId = categoryId ?: dest.initialCategoryId,
+                                                initialTab = org.edranor.omnix.ui.navigation.ValuationWorkbenchTab.RULES_AND_BATCH,
+                                                returnDestination = dest,
+                                            ),
+                                        )
+                                    },
                                     initialSearchQuery = dest.initialSearchQuery,
                                     initialCategoryId = dest.initialCategoryId,
                                     clearThemeFilter = dest.clearThemeFilter,
@@ -521,6 +530,7 @@ fun App(
                                         )
                                     },
                                     initialCategoryId = activeCategoryId,
+                                    initialTab = dest.initialTab,
                                     onSelectFile = onSelectFile,
                                     onSelectDirectory = onSelectDirectory,
                                 )
@@ -551,6 +561,23 @@ fun App(
                                                 initialCategoryId = categoryId,
                                                 returnDestination = returnDest,
                                                 clearThemeFilter = true,
+                                            ),
+                                        )
+                                    },
+                                    onOpenValuationAssistant = { categoryId, workbenchTab, returnTab, invId ->
+                                        val returnDest =
+                                            dest.copy(
+                                                initialTab = returnTab,
+                                                initialInventoryItemIdToEdit = invId,
+                                                initialAllocationTabIndex = if (invId != null) 2 else 0,
+                                                openRequestId = if (invId != null) dest.openRequestId + 1 else dest.openRequestId,
+                                            )
+                                        navigationStack.replaceCurrent(returnDest)
+                                        navigationStack.navigateTo(
+                                            AppDestination.ValuationWorkbench(
+                                                initialCategoryId = categoryId,
+                                                initialTab = workbenchTab,
+                                                returnDestination = returnDest,
                                             ),
                                         )
                                     },

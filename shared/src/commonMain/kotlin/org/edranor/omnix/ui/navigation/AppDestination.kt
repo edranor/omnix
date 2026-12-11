@@ -57,6 +57,25 @@ enum class ItemDetailsTab(val tabName: String) {
 }
 
 /**
+ * Tab destinations available within the Valuation Assistant workbench screen.
+ *
+ * @property tabIndex Zero-based tab index in [org.edranor.omnix.feature.valuation.ui.ValuationWorkbenchScreen].
+ */
+enum class ValuationWorkbenchTab(val tabIndex: Int) {
+    /** Triage queue of high-impact valuation items needing attention. */
+    NEEDS_ATTENTION(0),
+
+    /** Realization % and bulk-floor rules with selective batch apply preview. */
+    RULES_AND_BATCH(1),
+
+    /** Inline catalog baseline pricing grid and page scanner. */
+    CATALOG_PRICING(2),
+
+    /** Comparable sales overview, OMC importer/converters, and metal spot rates. */
+    COMPARABLE_SALES(3),
+}
+
+/**
  * Represents the main navigation destinations within the application.
  */
 sealed class AppDestination {
@@ -262,10 +281,12 @@ sealed class AppDestination {
      * Destination for the Collector-Assisted Valuation Workbench (Triage, Rules & Batch Apply, Quick-Pricing Grid).
      *
      * @property initialCategoryId Optional category ID to pre-select in Catalog Pricing.
+     * @property initialTab Initial tab to open in the Valuation Assistant.
      * @property returnDestination Optional destination to navigate back to upon closing the workbench.
      */
     data class ValuationWorkbench(
         val initialCategoryId: String? = null,
+        val initialTab: ValuationWorkbenchTab = ValuationWorkbenchTab.NEEDS_ATTENTION,
         val returnDestination: AppDestination? = null,
     ) : AppDestination()
 
@@ -318,6 +339,7 @@ sealed class AppDestination {
      * @property returnDestination Optional destination to navigate back to when closing the details view.
      * @property initialTab The initially active tab on the item details screen.
      * @property initialInventoryItemIdToEdit Optional inventory item ID to open immediately in the allocation editor.
+     * @property initialAllocationTabIndex Initial sidebar tab index when opening [initialInventoryItemIdToEdit].
      * @property openRequestId Monotonic request token used to re-trigger external open/edit requests for the same item.
      */
     data class ItemDetails(
@@ -332,6 +354,7 @@ sealed class AppDestination {
                 ItemDetailsTab.Details
             },
         val initialInventoryItemIdToEdit: String? = null,
+        val initialAllocationTabIndex: Int = 0,
         val openRequestId: Long = 0L,
     ) : AppDestination()
 }

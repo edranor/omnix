@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.valuation.domain.PortfolioValuationSnapshotModel
 import org.edranor.omnix.feature.valuation.domain.ValuationPortfolioSummary
 import org.edranor.omnix.feature.valuation.presentation.ValuationToolsViewModel
+import org.edranor.omnix.ui.navigation.ValuationWorkbenchTab
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -76,17 +77,18 @@ import org.koin.compose.viewmodel.koinViewModel
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@Suppress("ktlint:standard:function-naming", "FunctionName")
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
 fun ValuationWorkbenchScreen(
     onBack: () -> Unit,
     onOpenReferenceItem: (String) -> Unit,
     initialCategoryId: String? = null,
+    initialTab: ValuationWorkbenchTab = ValuationWorkbenchTab.NEEDS_ATTENTION,
     onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     viewModel: ValuationToolsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.tabIndex) }
     var showTrendChart by remember { mutableStateOf(false) }
     val tabs = listOf("Needs Attention", "Rules & Batch Apply", "Catalog Pricing", "Comparable Sales & Spot")
     val snackbarHostState = remember { SnackbarHostState() }

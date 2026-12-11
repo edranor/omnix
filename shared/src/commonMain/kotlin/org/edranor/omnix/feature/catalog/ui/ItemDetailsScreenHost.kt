@@ -33,6 +33,8 @@ import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
 import org.edranor.omnix.ui.navigation.AppDestination
 import org.edranor.omnix.ui.navigation.ItemDetailsSource
+import org.edranor.omnix.ui.navigation.ItemDetailsTab
+import org.edranor.omnix.ui.navigation.ValuationWorkbenchTab
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -47,6 +49,14 @@ fun ItemDetailsScreenHost(
     onBack: () -> Unit,
     onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
     onSearchInCatalog: ((String) -> Unit)? = null,
+    onOpenValuationAssistant: (
+        (
+            categoryId: String?,
+            workbenchTab: ValuationWorkbenchTab,
+            returnTab: ItemDetailsTab,
+            inventoryItemId: String?,
+        ) -> Unit
+    )? = null,
 ) {
     if (dest.source == ItemDetailsSource.Inventory) {
         InventoryItemDetailsRoute(
@@ -54,6 +64,7 @@ fun ItemDetailsScreenHost(
             onBack = onBack,
             onViewInInventory = onViewInInventory,
             onSearchInCatalog = onSearchInCatalog,
+            onOpenValuationAssistant = onOpenValuationAssistant,
         )
     } else {
         CatalogItemDetailsRoute(
@@ -61,6 +72,7 @@ fun ItemDetailsScreenHost(
             onBack = onBack,
             onViewInInventory = onViewInInventory,
             onSearchInCatalog = onSearchInCatalog,
+            onOpenValuationAssistant = onOpenValuationAssistant,
         )
     }
 }
@@ -71,6 +83,14 @@ private fun InventoryItemDetailsRoute(
     onBack: () -> Unit,
     onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
     onSearchInCatalog: ((String) -> Unit)? = null,
+    onOpenValuationAssistant: (
+        (
+            categoryId: String?,
+            workbenchTab: ValuationWorkbenchTab,
+            returnTab: ItemDetailsTab,
+            inventoryItemId: String?,
+        ) -> Unit
+    )? = null,
 ) {
     val inventoryViewModel = koinViewModel<InventoryListViewModel>()
     val inventoryState by inventoryViewModel.state.collectAsState()
@@ -96,6 +116,7 @@ private fun InventoryItemDetailsRoute(
         onBack = onBack,
         onViewInInventory = onViewInInventory,
         onSearchInCatalog = onSearchInCatalog,
+        onOpenValuationAssistant = onOpenValuationAssistant,
         searchQuery = effectiveSearchQuery,
         sortQuery = inventoryState.sortQuery,
         activeCategoryId = inventoryState.activeCategoryId,
@@ -114,6 +135,14 @@ private fun CatalogItemDetailsRoute(
     onBack: () -> Unit,
     onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
     onSearchInCatalog: ((String) -> Unit)? = null,
+    onOpenValuationAssistant: (
+        (
+            categoryId: String?,
+            workbenchTab: ValuationWorkbenchTab,
+            returnTab: ItemDetailsTab,
+            inventoryItemId: String?,
+        ) -> Unit
+    )? = null,
 ) {
     val catalogViewModel = koinViewModel<CatalogViewModel>()
     val datasetsViewModel = koinViewModel<SavedDatasetsViewModel>()
@@ -142,6 +171,7 @@ private fun CatalogItemDetailsRoute(
         onBack = onBack,
         onViewInInventory = onViewInInventory,
         onSearchInCatalog = onSearchInCatalog,
+        onOpenValuationAssistant = onOpenValuationAssistant,
         searchQuery = effectiveSearchQuery,
         sortQuery = catalogState.sortQuery,
         activeCategoryId = catalogState.activeCategoryId,
@@ -170,6 +200,14 @@ private fun ItemDetailsScreenContent(
     initialItemIds: List<String> = emptyList(),
     onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
     onSearchInCatalog: ((String) -> Unit)? = null,
+    onOpenValuationAssistant: (
+        (
+            categoryId: String?,
+            workbenchTab: ValuationWorkbenchTab,
+            returnTab: ItemDetailsTab,
+            inventoryItemId: String?,
+        ) -> Unit
+    )? = null,
     coreSchemaManager: CoreSchemaManager = koinInject(),
 ) {
     val itemViewModel = koinViewModel<ItemDetailsViewModel>()
@@ -197,6 +235,7 @@ private fun ItemDetailsScreenContent(
                 onBack = onBack,
                 onViewInInventory = onViewInInventory,
                 onSearchInCatalog = onSearchInCatalog,
+                onOpenValuationAssistant = onOpenValuationAssistant,
                 searchQuery = searchQuery,
                 sortQuery = sortQuery,
                 activeCategoryId = activeCategoryId,
@@ -208,6 +247,7 @@ private fun ItemDetailsScreenContent(
                 initialTab = dest.initialTab,
                 initialItemIds = initialItemIds,
                 initialInventoryItemIdToEdit = dest.initialInventoryItemIdToEdit,
+                initialAllocationTabIndex = dest.initialAllocationTabIndex,
                 openRequestId = dest.openRequestId,
             ),
         displayState =

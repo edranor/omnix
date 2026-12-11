@@ -54,6 +54,7 @@ fun DetailsTab(
     columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
     catalogBaselines: List<CatalogBaselineModel> = emptyList(),
     currencies: List<CurrencyModel> = emptyList(),
+    onOpenValuationAssistant: (() -> Unit)? = null,
 ) {
     Column(
         modifier =
@@ -180,6 +181,7 @@ fun DetailsTab(
                     item = item,
                     currencies = currencies,
                     viewModel = resolvedValuationViewModel,
+                    onOpenValuationAssistant = onOpenValuationAssistant,
                 )
             } else if (catalogBaselines.isNotEmpty()) {
                 Spacer(Modifier.height(Dimens.paddingSmall))

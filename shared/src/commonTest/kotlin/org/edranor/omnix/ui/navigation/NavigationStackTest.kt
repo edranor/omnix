@@ -381,4 +381,55 @@ class NavigationStackTest {
         assertEquals("item-base-fallback", current.itemId)
         assertEquals(ItemDetailsTab.Inventory, current.initialTab)
     }
+
+    @Test
+    fun testRoundTripFromItemDetailsCatalogsAndInventoryValuationToValuationWorkbench() {
+        val nav = NavigationStack(AppDestination.Catalog)
+        val itemDetails = AppDestination.ItemDetails(itemId = "item-kgvi", initialTab = ItemDetailsTab.Details)
+        nav.navigateTo(itemDetails)
+
+        // Jump from Catalogs tab -> Valuation Assistant (Catalog Pricing) -> Back
+        val catalogsReturn = itemDetails.copy(initialTab = ItemDetailsTab.Catalogs)
+        nav.replaceCurrent(catalogsReturn)
+        nav.navigateTo(
+            AppDestination.ValuationWorkbench(
+                initialCategoryId = "cat-stamps",
+                initialTab = ValuationWorkbenchTab.CATALOG_PRICING,
+                returnDestination = catalogsReturn,
+            ),
+        )
+        val workbenchFromCatalogs = nav.currentDestination as AppDestination.ValuationWorkbench
+        assertEquals(ValuationWorkbenchTab.CATALOG_PRICING, workbenchFromCatalogs.initialTab)
+        assertEquals("cat-stamps", workbenchFromCatalogs.initialCategoryId)
+
+        assertTrue(nav.popBack(fallback = workbenchFromCatalogs.returnDestination ?: AppDestination.Catalog))
+        val returnedToCatalogs = nav.currentDestination as AppDestination.ItemDetails
+        assertEquals("item-kgvi", returnedToCatalogs.itemId)
+        assertEquals(ItemDetailsTab.Catalogs, returnedToCatalogs.initialTab)
+
+        // Jump from Inventory Valuation dialog -> Valuation Assistant (Rules & Batch Apply) -> Back
+        val invValuationReturn =
+            returnedToCatalogs.copy(
+                initialTab = ItemDetailsTab.Inventory,
+                initialInventoryItemIdToEdit = "inv-123",
+                initialAllocationTabIndex = 2,
+                openRequestId = returnedToCatalogs.openRequestId + 1,
+            )
+        nav.replaceCurrent(invValuationReturn)
+        nav.navigateTo(
+            AppDestination.ValuationWorkbench(
+                initialCategoryId = "cat-stamps",
+                initialTab = ValuationWorkbenchTab.RULES_AND_BATCH,
+                returnDestination = invValuationReturn,
+            ),
+        )
+        val workbenchFromInv = nav.currentDestination as AppDestination.ValuationWorkbench
+        assertEquals(ValuationWorkbenchTab.RULES_AND_BATCH, workbenchFromInv.initialTab)
+
+        assertTrue(nav.popBack(fallback = workbenchFromInv.returnDestination ?: AppDestination.Catalog))
+        val returnedToInv = nav.currentDestination as AppDestination.ItemDetails
+        assertEquals(ItemDetailsTab.Inventory, returnedToInv.initialTab)
+        assertEquals("inv-123", returnedToInv.initialInventoryItemIdToEdit)
+        assertEquals(2, returnedToInv.initialAllocationTabIndex)
+    }
 }

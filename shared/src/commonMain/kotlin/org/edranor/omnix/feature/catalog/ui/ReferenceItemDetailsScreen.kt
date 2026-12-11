@@ -287,6 +287,7 @@ fun ReferenceItemDetailsScreen(
     var showAddToPageSetDialog by remember { mutableStateOf(false) }
     var showAddToSetDialog by remember { mutableStateOf(false) }
     var editingInventoryItemId by remember { mutableStateOf<String?>(null) }
+    var editingAllocationTabIndex by remember { mutableStateOf(0) }
     var allocationStatus by remember { mutableStateOf(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED) }
     var showCameraDialog by remember { mutableStateOf(false) }
 
@@ -294,6 +295,7 @@ fun ReferenceItemDetailsScreen(
         val targetInvId = navigationContext.initialInventoryItemIdToEdit
         if (!targetInvId.isNullOrBlank()) {
             editingInventoryItemId = targetInvId
+            editingAllocationTabIndex = navigationContext.initialAllocationTabIndex
             showAllocationDialog = true
         }
     }
@@ -551,6 +553,17 @@ fun ReferenceItemDetailsScreen(
                                             imageBackground = layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
                                             catalogBaselines = state.catalogBaselines,
                                             currencies = state.currencies,
+                                            onOpenValuationAssistant =
+                                                navigationContext.onOpenValuationAssistant?.let { openAssistant ->
+                                                    {
+                                                        openAssistant(
+                                                            currentItem.categoryId?.value,
+                                                            org.edranor.omnix.ui.navigation.ValuationWorkbenchTab.CATALOG_PRICING,
+                                                            org.edranor.omnix.ui.navigation.ItemDetailsTab.Details,
+                                                            null,
+                                                        )
+                                                    }
+                                                },
                                         )
                                     }
                                     "Images" ->
@@ -567,6 +580,17 @@ fun ReferenceItemDetailsScreen(
                                             item = currentItem,
                                             catalogBaselines = state.catalogBaselines,
                                             currencies = state.currencies,
+                                            onOpenValuationAssistant =
+                                                navigationContext.onOpenValuationAssistant?.let { openAssistant ->
+                                                    {
+                                                        openAssistant(
+                                                            currentItem.categoryId?.value,
+                                                            org.edranor.omnix.ui.navigation.ValuationWorkbenchTab.CATALOG_PRICING,
+                                                            org.edranor.omnix.ui.navigation.ItemDetailsTab.Catalogs,
+                                                            null,
+                                                        )
+                                                    }
+                                                },
                                         )
                                     "Tags" -> {
                                         val validationRulesMap = state.validationRules.associateBy { it.name }
@@ -830,9 +854,11 @@ fun ReferenceItemDetailsScreen(
                 referenceItemId = item?.id ?: itemId,
                 inventoryItemId = editingInventoryItemId,
                 initialStatus = allocationStatus,
+                initialTabIndex = editingAllocationTabIndex,
                 onDismiss = {
                     showAllocationDialog = false
                     editingInventoryItemId = null
+                    editingAllocationTabIndex = 0
                     allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
                 },
                 onViewInInventory =
@@ -840,7 +866,22 @@ fun ReferenceItemDetailsScreen(
                         { invId ->
                             showAllocationDialog = false
                             editingInventoryItemId = null
+                            editingAllocationTabIndex = 0
                             callback(invId, item?.categoryId?.value, buildViewInInventoryQuery(invId))
+                        }
+                    },
+                onOpenValuationAssistant =
+                    navigationContext.onOpenValuationAssistant?.let { openAssistant ->
+                        { categoryId, invId ->
+                            showAllocationDialog = false
+                            editingInventoryItemId = null
+                            editingAllocationTabIndex = 0
+                            openAssistant(
+                                categoryId ?: item?.categoryId?.value,
+                                org.edranor.omnix.ui.navigation.ValuationWorkbenchTab.RULES_AND_BATCH,
+                                org.edranor.omnix.ui.navigation.ItemDetailsTab.Inventory,
+                                invId,
+                            )
                         }
                     },
             )

@@ -99,6 +99,8 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onDismiss Callback invoked when the dialog is dismissed or canceled.
  * @param onViewCatalogItem Optional callback to navigate to the catalog item view.
  * @param onViewInInventory Optional callback to navigate to the inventory item view.
+ * @param onOpenValuationAssistant Optional callback to jump directly to the Valuation Assistant.
+ * @param initialTabIndex Initial sidebar tab index to select when opening the dialog.
  * @param viewModel ViewModel managing inventory allocation and editing state.
  * @param valuationViewModel Optional valuation workbench view model (resolved from Koin when available).
  */
@@ -110,6 +112,8 @@ fun InventoryAllocationDialog(
     onDismiss: () -> Unit,
     onViewCatalogItem: ((String) -> Unit)? = null,
     onViewInInventory: ((String) -> Unit)? = null,
+    onOpenValuationAssistant: ((categoryId: String?, inventoryItemId: String?) -> Unit)? = null,
+    initialTabIndex: Int = 0,
     viewModel: InventoryAllocationViewModel = koinViewModel<InventoryAllocationViewModel>(),
     valuationViewModel: org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel? = null,
 ) {
@@ -263,7 +267,7 @@ fun InventoryAllocationDialog(
     }
 
     val coroutineScope = rememberCoroutineScope()
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var selectedTabIndex by remember(inventoryItemId, initialTabIndex) { mutableIntStateOf(initialTabIndex) }
     val resolvedSettingsRepo =
         org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.domain.repository.SettingsRepository>()
     val isSellingEnabled = resolvedSettingsRepo?.isSellingEnabled?.collectAsState()?.value ?: false
@@ -811,6 +815,10 @@ fun InventoryAllocationDialog(
                                                         onLockChanged = { locked ->
                                                             pendingValuationLocked = locked
                                                         },
+                                                        onOpenValuationAssistant =
+                                                            onOpenValuationAssistant?.let { openAssistant ->
+                                                                { openAssistant(itemCategoryId, inventoryItemId) }
+                                                            },
                                                         viewModel = resolvedValuationViewModel,
                                                     )
                                                 }

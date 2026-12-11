@@ -125,6 +125,7 @@ fun InventoryDialogOrchestrator(
     onShowAcquireLotDialogChange: (Boolean) -> Unit = {},
     selectedSet: CollectibleSetModel? = null,
     conditions: List<ConditionModel> = emptyList(),
+    onOpenValuationAssistant: ((categoryId: String?, inventoryItemId: String?) -> Unit)? = null,
 ) {
     if (showSaveDatasetDialog) {
         SaveDatasetDialog(
@@ -345,6 +346,14 @@ fun InventoryDialogOrchestrator(
                 onViewItem(refId)
             }
         }
+        val onOpenValuationAction: ((String?, String?) -> Unit)? =
+            onOpenValuationAssistant?.let { openAssistant ->
+                { catId, invId ->
+                    onEditingInventoryItemChange(null)
+                    onEditingStatusOverrideChange(null)
+                    openAssistant(catId, invId)
+                }
+            }
         val initialStatusForDialog = editingStatusOverride ?: editingInventoryItem.inventoryItem.status
         if (allocationViewModel != null) {
             InventoryAllocationDialog(
@@ -353,6 +362,7 @@ fun InventoryDialogOrchestrator(
                 initialStatus = initialStatusForDialog,
                 onDismiss = onDismissDialog,
                 onViewCatalogItem = onViewCatalogItemAction,
+                onOpenValuationAssistant = onOpenValuationAction,
                 viewModel = allocationViewModel,
             )
         } else {
@@ -362,6 +372,7 @@ fun InventoryDialogOrchestrator(
                 initialStatus = initialStatusForDialog,
                 onDismiss = onDismissDialog,
                 onViewCatalogItem = onViewCatalogItemAction,
+                onOpenValuationAssistant = onOpenValuationAction,
             )
         }
     }

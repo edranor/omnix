@@ -28,6 +28,7 @@ import org.edranor.omnix.ui.components.table.DetailLayoutSettings
 import org.edranor.omnix.ui.components.table.LayoutNode
 import org.edranor.omnix.ui.components.table.LayoutState
 import org.edranor.omnix.ui.navigation.ItemDetailsTab
+import org.edranor.omnix.ui.navigation.ValuationWorkbenchTab
 
 /**
  * Context containing navigation, category, search, and dataset parameters.
@@ -45,9 +46,11 @@ import org.edranor.omnix.ui.navigation.ItemDetailsTab
  * @property databaseTotalItems Total count of items in the current database.
  * @property onViewInInventory Callback to navigate to inventory view for an inventory item.
  * @property onSearchInCatalog Callback to navigate to catalog with a search query.
+ * @property onOpenValuationAssistant Optional callback to jump to the Valuation Assistant with round-trip return metadata.
  * @property initialTab The initially active tab on the item details screen.
  * @property initialItemIds Pre-resolved list of item IDs from active catalog or inventory memory.
  * @property initialInventoryItemIdToEdit Optional inventory item ID to open immediately in the allocation editor.
+ * @property initialAllocationTabIndex Initial tab index when opening [initialInventoryItemIdToEdit] in the allocation editor.
  * @property openRequestId Monotonic request token used to re-trigger external open/edit requests for the same item.
  */
 data class ItemDetailsNavigationContext(
@@ -64,9 +67,18 @@ data class ItemDetailsNavigationContext(
     val databaseTotalItems: Long = 0L,
     val onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
     val onSearchInCatalog: ((String) -> Unit)? = null,
+    val onOpenValuationAssistant: (
+        (
+            categoryId: String?,
+            workbenchTab: ValuationWorkbenchTab,
+            returnTab: ItemDetailsTab,
+            inventoryItemId: String?,
+        ) -> Unit
+    )? = null,
     val initialTab: ItemDetailsTab = ItemDetailsTab.Details,
     val initialItemIds: List<String> = emptyList(),
     val initialInventoryItemIdToEdit: String? = null,
+    val initialAllocationTabIndex: Int = 0,
     val openRequestId: Long = 0L,
 )
 

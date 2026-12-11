@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Delete
@@ -106,6 +107,7 @@ fun AssistedValuationPanel(
     initialLocked: Boolean = false,
     onApplySuggestion: (ValuationSuggestion) -> Unit,
     onLockChanged: ((Boolean) -> Unit)? = null,
+    onOpenValuationAssistant: (() -> Unit)? = null,
     viewModel: ValuationWorkbenchViewModel? = resolveValuationViewModel(),
 ) {
     if (viewModel == null) return
@@ -340,6 +342,17 @@ fun AssistedValuationPanel(
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Add Baseline", style = MaterialTheme.typography.labelMedium)
+                }
+                if (onOpenValuationAssistant != null) {
+                    OutlinedButton(onClick = onOpenValuationAssistant) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ShowChart,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Valuation Assistant", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
                 if (researchQueryContext != null) {
                     TextButton(onClick = { researchExpandedOverride = !researchExpanded }) {

@@ -56,6 +56,7 @@ import org.edranor.omnix.theme.Dimens
  *   fallback when [valuationViewModel] is unavailable).
  * @param currencies Available currencies.
  * @param valuationViewModel Optional valuation workbench view model (resolved from Koin when available).
+ * @param onOpenValuationAssistant Optional callback to jump directly to the Valuation Assistant screen.
  */
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod")
@@ -64,6 +65,7 @@ fun CatalogsTab(
     catalogBaselines: List<CatalogBaselineModel> = emptyList(),
     currencies: List<CurrencyModel> = emptyList(),
     valuationViewModel: ValuationWorkbenchViewModel? = null,
+    onOpenValuationAssistant: (() -> Unit)? = null,
 ) {
     Column(
         modifier =
@@ -96,6 +98,7 @@ fun CatalogsTab(
                 item = item,
                 currencies = currencies,
                 viewModel = resolvedValuationViewModel,
+                onOpenValuationAssistant = onOpenValuationAssistant,
             )
         } else if (catalogBaselines.isNotEmpty()) {
             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
