@@ -1,0 +1,380 @@
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+PLUGINS_DIR = os.path.abspath(
+    os.path.join(
+        os.path.dirname(__file__),
+        "..",
+        "..",
+        "shared",
+        "src",
+        "commonMain",
+        "composeResources",
+        "files",
+        "plugins",
+    )
+)
+if PLUGINS_DIR not in sys.path:
+    sys.path.insert(0, PLUGINS_DIR)
+
+import ebay_to_omc  # noqa: E402
+
+
+SAMPLE_EBAY_S_ITEM_HTML = """
+<!DOCTYPE html>
+<html>
+<body>
+  <ul class="srp-results">
+    <li class="s-item">
+      <div class="s-item__title">Shop on eBay</div>
+      <span class="s-item__price">£20.00</span>
+    </li>
+    <li class="s-item" data-listingid="387000000509">
+      <a href="https://www.ebay.co.uk/itm/387000000509?hash=itemabc">
+        <div class="s-item__title"><span>New listing GB 1951 KGVI SG 509 2s6d yellow-green U/M Cat £7.50</span></div>
+      </a>
+      <span class="s-item__title--tag">Sold 10 Dec 2026</span>
+      <span class="s-item__price">£3.25</span>
+      <span class="s-item__shipping">+£1.50 postage</span>
+    </li>
+    <li class="s-item" data-listingid="387000000510">
+      <a href="https://www.ebay.co.uk/itm/387000000510">
+        <div class="s-item__title">Great Britain 1951 Festival SG 509-12 Set of 4 VFU</div>
+      </a>
+      <span class="s-item__title--tag">Sold 8 Dec 2026</span>
+      <span class="s-item__price">£14.50</span>
+      <span class="s-item__shipping">Free postage</span>
+    </li>
+    <li class="s-item" data-listingid="387000000511">
+      <a href="https://www.ebay.co.uk/itm/387000000511">
+        <div class="s-item__title">GB KGVI SG 510 5s red MNH</div>
+      </a>
+      <span class="s-item__title--tag">Sold 7 Dec 2026</span>
+      <span class="s-item__price"><span class="STRIKETHROUGH">£25.00</span></span>
+      <span class="s-item__formatBestOfferEnabled">Best offer accepted</span>
+    </li>
+    <li class="s-item" data-listingid="387000000512">
+      <a href="https://www.ebay.co.uk/itm/387000000512">
+        <div class="s-item__title">GB KGVI SG 462-475 Choose Your Stamp U/M</div>
+      </a>
+      <span class="s-item__price">£0.99 to £12.50</span>
+    </li>
+    <li class="s-item" data-listingid="387000000513">
+      <a href="https://www.ebay.co.uk/itm/387000000513">
+        <div class="s-item__title">GB 1951 SG 512 £1 brown Used short perf and light crease</div>
+      </a>
+      <span class="s-item__title--tag">Sold 5 Dec 2026</span>
+      <span class="s-item__price">£4.00</span>
+      <span class="s-item__shipping">+£1.20 postage</span>
+    </li>
+    <li class="s-item" data-listingid="387000000514">
+      <a href="https://www.ebay.co.uk/itm/387000000514">
+        <div class="s-item__title">GB KGVI SG 465 Job Lot Collection Mixture in Stockbook</div>
+      </a>
+      <span class="s-item__title--tag">Sold 4 Dec 2026</span>
+      <span class="s-item__price">£22.00</span>
+    </li>
+    <li class="s-item" data-listingid="387000000515">
+      <a href="https://www.ebay.co.uk/itm/387000000515">
+        <div class="s-item__title">GB KGVI SG 467 3d violet U/M corner block of 4</div>
+      </a>
+      <span class="s-item__title--tag">Sold 3 Dec 2026</span>
+      <span class="s-item__price">£18.00</span>
+    </li>
+    <li class="s-item" data-listingid="387000000516">
+      <a href="https://www.ebay.co.uk/itm/387000000516">
+        <div class="s-item__title">Great Britain 1951 nice old green 2s6d stamp</div>
+      </a>
+      <span class="s-item__title--tag">Sold 2 Dec 2026</span>
+      <span class="s-item__price">£2.50</span>
+    </li>
+  </ul>
+</body>
+</html>
+"""
+
+SAMPLE_EBAY_S_CARD_HTML = """
+<html><body>
+  <ul class="srp-results">
+    <li class="s-card">
+      <a href="https://www.ebay.com/itm/296123456789?mkcid=1">
+        <div class="s-card__title" role="heading">USA Scott 834 $5 Coolidge MNH Opens in a new window or tab</div>
+      </a>
+      <span class="s-card__caption">Sold Dec 9, 2026</span>
+      <span class="s-card__price">US $42.50</span>
+      <span class="s-card__shipping">+$4.25 shipping</span>
+    </li>
+  </ul>
+</body></html>
+"""
+
+SAMPLE_PRODUCT_RESEARCH_HTML = """
+<html><body>
+  <table>
+    <thead>
+      <tr>
+        <th>Listing</th>
+        <th>Avg sold price</th>
+        <th>Avg shipping</th>
+        <th>Format</th>
+        <th>Date last sold</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a href="https://www.ebay.co.uk/itm/123456789012">GB 1951 SG 510 5s red LMM</a></td>
+        <td>£16.00</td>
+        <td>£1.50</td>
+        <td>Best offer</td>
+        <td>11 Dec 2026</td>
+      </tr>
+      <tr>
+        <td><a href="https://www.ebay.co.uk/itm/123456789013">GB 1948 Silver Wedding SG 493-494 U/M (2)</a></td>
+        <td>£18.50</td>
+        <td>Free shipping</td>
+        <td>Auction</td>
+        <td>09 Dec 2026</td>
+      </tr>
+    </tbody>
+  </table>
+</body></html>
+"""
+
+
+class TestEbayToOmcPlugin(unittest.TestCase):
+    def test_describe_outputs_expected_input_schema(self):
+        buf = io.StringIO()
+        with mock.patch.object(sys, "stdout", buf):
+            rc = ebay_to_omc.main(["--describe"])
+        self.assertEqual(rc, 0)
+        data = json.loads(buf.getvalue())
+        keys = [field["key"] for field in data["inputs"]]
+        self.assertEqual(
+            keys,
+            [
+                "input_path",
+                "output_path",
+                "default_country",
+                "default_catalog_system",
+                "skip_best_offer",
+                "include_shipping",
+            ],
+        )
+        out_field = next(f for f in data["inputs"] if f["key"] == "output_path")
+        self.assertEqual(out_field["type"], "output_file")
+        self.assertEqual(out_field["suggestExtension"], ".omc.json")
+
+    def test_parse_s_item_html_filters_noise_best_offer_and_extracts_comps(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            html_path = os.path.join(tmpdir, "ebay-sold.html")
+            with open(html_path, "w", encoding="utf-8") as fh:
+                fh.write(SAMPLE_EBAY_S_ITEM_HTML)
+
+            doc, summary, warnings = ebay_to_omc.build_omc_document(
+                input_path=html_path,
+                default_country="Great Britain",
+                default_catalog_system="SG",
+                skip_best_offer=True,
+                include_shipping=False,
+            )
+
+        self.assertEqual(doc["format"], "omnix_market_comps_v1")
+        self.assertEqual(doc["source_type"], "marketplace")
+        self.assertEqual(doc["source_name"], "eBay Sold")
+        self.assertEqual(doc["currency"], "GBP")
+        self.assertEqual(doc["event_date"], "2026-12-10")
+
+        # Expected emitted: SG 509 (single), SG 509-512 (set), SG 512 (single, has_faults)
+        self.assertEqual(summary["emitted_comps"], 3)
+        self.assertEqual(summary["single_item_lots"], 2)
+        self.assertEqual(summary["set_lots"], 1)
+        self.assertEqual(summary["skipped_best_offer"], 1)
+        self.assertEqual(summary["skipped_price_range"], 1)
+        self.assertEqual(summary["skipped_no_catalog_code"], 1)
+        self.assertEqual(summary["skipped_non_comparable"], 2)  # collection + corner block of 4
+        self.assertTrue(any("Best Offer" in w for w in warnings))
+
+        by_lot = {c["lot_number"]: c for c in doc["comps"]}
+
+        c509 = by_lot["387000000509"]
+        self.assertEqual(c509["country"], "Great Britain")
+        self.assertEqual(c509["catalog_system"], "SG")
+        self.assertEqual(c509["catalog_code"], "509")
+        self.assertEqual(c509["market_state"], "mint_unhinged")
+        self.assertEqual(c509["grade_label"], "U/M")
+        self.assertAlmostEqual(c509["sale_price"], 3.25)
+        self.assertAlmostEqual(c509["shipping_cost"], 1.50)
+        self.assertAlmostEqual(c509["catalog_value"], 7.50)
+        self.assertEqual(c509["sale_date"], "2026-12-10")
+        self.assertEqual(c509["source_url"], "https://www.ebay.co.uk/itm/387000000509")
+        self.assertFalse(c509["has_faults"])
+
+        c_set = by_lot["387000000510"]
+        self.assertEqual(c_set["lot_scope"], "set")
+        self.assertEqual(c_set["catalog_code"], "509-512")
+        self.assertEqual(c_set["range_start"], "509")
+        self.assertEqual(c_set["range_end"], "512")
+        self.assertEqual(c_set["item_count"], 4)
+        self.assertEqual(c_set["market_state"], "used")
+        self.assertEqual(c_set["grade_label"], "VFU")
+        self.assertAlmostEqual(c_set["shipping_cost"], 0.0)
+
+        c512 = by_lot["387000000513"]
+        self.assertTrue(c512["has_faults"])
+        self.assertIn("short_perf", c512["fault_tags"])
+        self.assertIn("crease", c512["fault_tags"])
+
+    def test_include_shipping_and_include_best_offer_flags(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            html_path = os.path.join(tmpdir, "ebay-sold.html")
+            with open(html_path, "w", encoding="utf-8") as fh:
+                fh.write(SAMPLE_EBAY_S_ITEM_HTML)
+
+            doc, summary, _ = ebay_to_omc.build_omc_document(
+                input_path=html_path,
+                default_country="Great Britain",
+                skip_best_offer=False,
+                include_shipping=True,
+            )
+
+        self.assertEqual(summary["emitted_comps"], 4)
+        by_lot = {c["lot_number"]: c for c in doc["comps"]}
+        self.assertIn("387000000511", by_lot)
+        # 3.25 + 1.50 postage folded into sale_price
+        self.assertAlmostEqual(by_lot["387000000509"]["sale_price"], 4.75)
+        self.assertAlmostEqual(by_lot["387000000509"]["shipping_cost"], 0.0)
+
+    def test_parse_s_card_html_us_scott(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            html_path = os.path.join(tmpdir, "ebay-us.html")
+            with open(html_path, "w", encoding="utf-8") as fh:
+                fh.write(SAMPLE_EBAY_S_CARD_HTML)
+
+            doc, summary, _ = ebay_to_omc.build_omc_document(input_path=html_path)
+
+        self.assertEqual(summary["emitted_comps"], 1)
+        comp = doc["comps"][0]
+        self.assertEqual(comp["lot_number"], "296123456789")
+        self.assertEqual(comp["country"], "United States")
+        self.assertEqual(comp["catalog_system"], "Sc")
+        self.assertEqual(comp["catalog_code"], "834")
+        self.assertEqual(comp["currency"], "USD")
+        self.assertEqual(comp["market_state"], "mint_unhinged")
+        self.assertEqual(comp["sale_date"], "2026-12-09")
+        self.assertAlmostEqual(comp["sale_price"], 42.50)
+        self.assertAlmostEqual(comp["shipping_cost"], 4.25)
+
+    def test_parse_seller_hub_product_research_preserves_best_offer_prices(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            html_path = os.path.join(tmpdir, "terapeak.html")
+            with open(html_path, "w", encoding="utf-8") as fh:
+                fh.write(SAMPLE_PRODUCT_RESEARCH_HTML)
+
+            doc, summary, _ = ebay_to_omc.build_omc_document(
+                input_path=html_path,
+                skip_best_offer=True,
+            )
+
+        self.assertEqual(doc["source_name"], "eBay Product Research")
+        self.assertEqual(summary["emitted_comps"], 2)
+        self.assertEqual(summary["skipped_best_offer"], 0)
+        by_lot = {c["lot_number"]: c for c in doc["comps"]}
+        self.assertEqual(by_lot["123456789012"]["market_state"], "mint_hinged")
+        self.assertAlmostEqual(by_lot["123456789012"]["sale_price"], 16.00)
+        self.assertEqual(by_lot["123456789013"]["lot_scope"], "set")
+        self.assertEqual(by_lot["123456789013"]["range_start"], "493")
+        self.assertEqual(by_lot["123456789013"]["range_end"], "494")
+        self.assertEqual(by_lot["123456789013"]["item_count"], 2)
+
+    def test_parse_csv_and_tsv_including_coins_and_directory_dedup(self):
+        csv_content = (
+            "Title,Sold Price,Shipping,Date Sold,URL\n"
+            '"GB 1937 Crown KM# 857 EF Silver Coin",£38.00,£2.50,2026-11-20,https://www.ebay.co.uk/itm/999111222333\n'
+            '"GB 1951 SG 509 2s6d FU",£1.10,Free postage,2026-11-21,https://www.ebay.co.uk/itm/999111222444\n'
+        )
+        tsv_content = (
+            "Listing\tAvg sold price\tAvg shipping\tDate last sold\tURL\n"
+            "GB 1951 SG 509 2s6d FU\t£1.10\t0\t21 Nov 2026\thttps://www.ebay.co.uk/itm/999111222444\n"
+            "Australia 1938 SG 178 £1 Robes VFU\tAU $45.00\tAU $3.00\t22 Nov 2026\thttps://www.ebay.com.au/itm/999111222555\n"
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, "page1.csv"), "w", encoding="utf-8") as fh:
+                fh.write(csv_content)
+            with open(os.path.join(tmpdir, "page2.tsv"), "w", encoding="utf-8") as fh:
+                fh.write(tsv_content)
+
+            doc, summary, _ = ebay_to_omc.build_omc_document(input_path=tmpdir)
+
+        self.assertEqual(summary["files_processed"], 2)
+        self.assertEqual(summary["skipped_duplicates"], 1)
+        self.assertEqual(summary["emitted_comps"], 3)
+        by_lot = {c["lot_number"]: c for c in doc["comps"]}
+
+        coin = by_lot["999111222333"]
+        self.assertEqual(coin["catalog_system"], "KM")
+        self.assertEqual(coin["catalog_code"], "857")
+        self.assertEqual(coin["market_state"], "ef")
+        self.assertAlmostEqual(coin["sale_price"], 38.00)
+
+        aus = by_lot["999111222555"]
+        self.assertEqual(aus["country"], "Australia")
+        self.assertEqual(aus["currency"], "AUD")
+        self.assertEqual(aus["catalog_code"], "178")
+
+    def test_ipc_mode_writes_output_respects_omit_inline_json_and_guards_non_dict(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            html_path = os.path.join(tmpdir, "sold.html")
+            out_path = os.path.join(tmpdir, "sold.omc.json")
+            with open(html_path, "w", encoding="utf-8") as fh:
+                fh.write(SAMPLE_EBAY_S_ITEM_HTML)
+
+            req = json.dumps(
+                {
+                    "input_path": html_path,
+                    "output_path": out_path,
+                    "default_country": "Great Britain",
+                    "default_catalog_system": "SG",
+                    "skip_best_offer": True,
+                    "include_shipping": False,
+                    "omit_inline_json": True,
+                }
+            )
+            out_buf = io.StringIO()
+            with (
+                mock.patch.object(sys, "stdin", io.StringIO(req)),
+                mock.patch.object(sys, "stdout", out_buf),
+            ):
+                rc = ebay_to_omc.main(["--ipc"])
+
+            self.assertEqual(rc, 0)
+            resp = json.loads(out_buf.getvalue())
+            self.assertEqual(resp["status"], "ok")
+            self.assertEqual(resp["output_path"], os.path.abspath(out_path))
+            self.assertNotIn("omc_json", resp)
+            self.assertTrue(os.path.isfile(out_path))
+            with open(out_path, "r", encoding="utf-8") as fh:
+                written = json.load(fh)
+            self.assertEqual(written["format"], "omnix_market_comps_v1")
+            self.assertEqual(len(written["comps"]), 3)
+
+        # Non-dict stdin (e.g. accidental table-menu invocation) returns structured error
+        err_buf = io.StringIO()
+        with (
+            mock.patch.object(sys, "stdin", io.StringIO('[{"id":"item-1"}]')),
+            mock.patch.object(sys, "stdout", err_buf),
+        ):
+            rc = ebay_to_omc.main(["--ipc"])
+        self.assertEqual(rc, 1)
+        err_resp = json.loads(err_buf.getvalue())
+        self.assertEqual(err_resp["status"], "error")
+        self.assertFalse(err_resp["success"])
+        self.assertIn("input_path", err_resp["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -638,4 +638,92 @@ class OmcImportEngineTest {
         assertTrue(preview.setMatches.any { it.setId == "set-sideways" && it.salePrice == 35.2 })
         assertTrue(preview.setMatches.none { it.setId == "set-plain" })
     }
+
+    @Test
+    fun testEbaySoldOmcFeed_preservesPerCompSaleDateShippingUrlAndFaultFlags() {
+        val ref509 =
+            ReferenceItemModel(
+                id = "ref-gb-509",
+                categoryId = CategoryId("cat-stamps"),
+                countryId = CountryId(ukCountry.id),
+                countryName = ukCountry.name,
+                countryCode = "GB",
+                title = "1951 2s6d yellow-green",
+                catalogCode = "GB 509",
+                allCatalogs = listOf(CatalogReference(code = sgPublisher.id, name = sgPublisher.name, value = "GB 509")),
+            )
+
+        val ebayOmcJson =
+            """
+            {
+              "format": "$OMC_FORMAT_V1",
+              "generator": "omnix-ebay-to-omc/1.0",
+              "source_name": "eBay Sold",
+              "source_type": "marketplace",
+              "event_date": "2026-12-10",
+              "currency": "GBP",
+              "default_catalog_system": "SG",
+              "comps": [
+                {
+                  "lot_number": "387000000509",
+                  "country": "Great Britain",
+                  "catalog_system": "SG",
+                  "catalog_code": "509",
+                  "lot_scope": "single",
+                  "market_state": "mint_unhinged",
+                  "grade_label": "U/M",
+                  "sale_price": 3.25,
+                  "shipping_cost": 1.50,
+                  "currency": "GBP",
+                  "sale_date": "2026-12-10",
+                  "catalog_value": 7.50,
+                  "has_faults": false,
+                  "fault_tags": [],
+                  "description": "GB 1951 KGVI SG 509 2s6d yellow-green U/M",
+                  "source_url": "https://www.ebay.co.uk/itm/387000000509"
+                },
+                {
+                  "lot_number": "387000000513",
+                  "country": "Great Britain",
+                  "catalog_system": "SG",
+                  "catalog_code": "509",
+                  "lot_scope": "single",
+                  "market_state": "used",
+                  "sale_price": 0.99,
+                  "shipping_cost": 1.20,
+                  "currency": "GBP",
+                  "sale_date": "2026-12-05",
+                  "has_faults": true,
+                  "fault_tags": ["short_perf", "crease"],
+                  "description": "GB 1951 SG 509 Used short perf and light crease",
+                  "source_url": "https://www.ebay.co.uk/itm/387000000513"
+                }
+              ]
+            }
+            """.trimIndent()
+
+        val preview =
+            OmcImportEngine.buildPreview(
+                parseResult = OmcImportEngine.parseOmcJson(ebayOmcJson),
+                context =
+                    OmcPreviewContext(
+                        referenceItems = listOf(ref509),
+                        countries = listOf(ukCountry),
+                        publishers = listOf(sgPublisher),
+                    ),
+            )
+
+        assertEquals(2, preview.singleMatches.size)
+        val clean = preview.singleMatches.first { it.lotNumber == "387000000509" }
+        assertTrue(clean.defaultSelected)
+        assertEquals("2026-12-10", clean.saleDate)
+        assertEquals(3.25, clean.salePrice)
+        assertEquals(1.50, clean.shippingCost)
+        assertEquals("https://www.ebay.co.uk/itm/387000000509", clean.sourceUrl)
+
+        val faulty = preview.singleMatches.first { it.lotNumber == "387000000513" }
+        assertTrue(faulty.hasFaults)
+        assertFalse(faulty.defaultSelected, "Faulty eBay comp must be unchecked by default")
+        assertEquals("2026-12-05", faulty.saleDate)
+    }
 }

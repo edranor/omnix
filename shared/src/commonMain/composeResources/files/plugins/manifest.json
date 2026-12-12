@@ -163,5 +163,66 @@
         "placeholder": "SG"
       }
     ]
+  },
+  {
+    "id": "builtin_ebay_to_omc",
+    "name": "eBay Sold (HTML / CSV) to OMC Converter",
+    "description": "Converts saved eBay Sold search pages (.html) or Seller Hub Product Research / table-exporter files (.csv / .tsv) into an Omnix Market Comps (.omc.json) feed.",
+    "executable": "python3",
+    "arguments": "ebay_to_omc.py --ipc",
+    "hook": "OMC_EXTRACTOR",
+    "showInRowMenu": false,
+    "showInTableContext": false,
+    "showInDetailContext": false,
+    "files": [
+      "ebay_to_omc.py"
+    ],
+    "inputFields": [
+      {
+        "key": "input_path",
+        "label": "eBay Sold HTML / CSV File",
+        "type": "file",
+        "required": true,
+        "placeholder": "/path/to/ebay-sold.html"
+      },
+      {
+        "key": "output_path",
+        "label": "Output .omc.json File",
+        "type": "output_file",
+        "required": true,
+        "placeholder": "/path/to/ebay-sold.omc.json",
+        "suggestFromKey": "input_path",
+        "suggestExtension": ".omc.json"
+      },
+      {
+        "key": "default_country",
+        "label": "Default Country (optional)",
+        "type": "text",
+        "required": false,
+        "placeholder": "Great Britain"
+      },
+      {
+        "key": "default_catalog_system",
+        "label": "Default Catalog System",
+        "type": "text",
+        "required": false,
+        "defaultValue": "SG",
+        "placeholder": "SG"
+      },
+      {
+        "key": "skip_best_offer",
+        "label": "Skip Best Offer Accepted (unknown actual price)",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true"
+      },
+      {
+        "key": "include_shipping",
+        "label": "Add Postage / Shipping to Sale Price",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false"
+      }
+    ]
   }
 ]

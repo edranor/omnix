@@ -163,6 +163,10 @@ class BundledPluginsManagerTest {
             assertTrue(reactExporterFile.exists(), "react_exporter.js should exist")
             assertTrue(reactExporterFile.readText().contains("Omnix React TSX Component Exporter Plugin"))
 
+            val ebayOmcFile = File(tempDir, "ebay_to_omc.py")
+            assertTrue(ebayOmcFile.exists(), "ebay_to_omc.py should exist")
+            assertTrue(ebayOmcFile.readText().contains("omnix_market_comps_v1"))
+
             val readmeFile = File(tempDir, "README.md")
             assertTrue(readmeFile.exists(), "README.md should exist")
             assertTrue(readmeFile.readText().contains("Omnix Local Plugins"))
@@ -240,6 +244,15 @@ class BundledPluginsManagerTest {
             val customUpaTool = manager.createCustomTool(upaPlugin)
             assertEquals(upaPlugin.inputFields, customUpaTool.inputFields)
             assertTrue(customUpaTool.isStandaloneRunnable)
+
+            val ebayPlugin = plugins.first { it.id == "builtin_ebay_to_omc" }
+            assertEquals(ToolHook.OMC_EXTRACTOR, ebayPlugin.hook)
+            assertTrue(ebayPlugin.files.contains("ebay_to_omc.py"))
+            assertTrue(ebayPlugin.inputFields.any { it.key == "input_path" })
+            assertTrue(ebayPlugin.inputFields.any { it.key == "output_path" })
+            val customEbayTool = manager.createCustomTool(ebayPlugin)
+            assertEquals(ebayPlugin.inputFields, customEbayTool.inputFields)
+            assertTrue(customEbayTool.isStandaloneRunnable)
         }
 
     @Test
