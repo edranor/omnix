@@ -99,6 +99,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onBack Optional callback to navigate back to the previous screen when navigated as a sub-flow.
  * @param onNavigateToSets Optional callback to navigate to the collectible sets screen.
  * @param onOpenValuationAssistant Optional callback to jump directly to the Valuation Assistant.
+ * @param onOpenValuationComps Optional callback to jump directly to Valuation Assistant > Comparable Sales & Spot.
  * @param initialSearchQuery Optional search query to filter inventory upon navigation.
  * @param initialCategoryId Optional category identifier to switch to upon navigation.
  * @param clearThemeFilter Whether to clear the active theme filter on entry.
@@ -120,6 +121,7 @@ fun InventoryListScreen(
     onBack: (() -> Unit)? = null,
     onNavigateToSets: (() -> Unit)? = null,
     onOpenValuationAssistant: ((categoryId: String?, inventoryItemId: String?) -> Unit)? = null,
+    onOpenValuationComps: ((categoryId: String?) -> Unit)? = null,
     initialSearchQuery: String? = null,
     initialCategoryId: String? = null,
     clearThemeFilter: Boolean = false,
@@ -449,6 +451,7 @@ fun InventoryListScreen(
                     onSelectSection = { viewModel.selectSection(it) },
                     onSaveSection = { viewModel.saveSection(it) },
                     onNavigateToSets = onNavigateToSets,
+                    onOpenValuationComps = onOpenValuationComps?.let { open -> { open(activeCategoryId) } },
                     onOpenEZEntry = onOpenEZEntry,
                     onToggleSidebar = {
                         if (isWideScreen) {

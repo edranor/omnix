@@ -829,10 +829,21 @@ class ValuationToolsViewModel(
             { cachedProtectedIds }, valuationRepository, collectibleSetRepository, referenceItemsRepository,
             publishersRepository, processLauncher ?: externalToolsLauncher?.let(::DefaultPlatformProcessLauncher),
             fileSystemManager ?: externalToolsLauncher?.let(::DefaultFileSystemManager), bundledPluginsManager,
-            settingsRepository,
+            settingsRepository, customToolsManager,
         ) { msg ->
             cachedComps = valuationRepository.getAllMarketComps().firstOrNull().orEmpty()
             refreshInventoryMetricsInPlace(msg, PortfolioSnapshotTrigger.BATCH_APPLY)
+        }
+    }
+
+    /** Launches `ebay_sold_search.py` for [items] and surfaces the launcher feedback in the snackbar. */
+    fun launchEbaySoldSearch(
+        items: List<ReferenceItemModel>,
+        preferredPublisherCode: String? = null,
+    ) {
+        viewModelScope.launch {
+            val msg = omcImport.launchEbaySoldSearch(items, preferredPublisherCode)
+            _state.update { it.copy(statusMessage = msg) }
         }
     }
 

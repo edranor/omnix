@@ -208,7 +208,7 @@ class TestEbayToOmcPlugin(unittest.TestCase):
         self.assertEqual(c509["market_state"], "mint_unhinged")
         self.assertEqual(c509["grade_label"], "U/M")
         self.assertAlmostEqual(c509["sale_price"], 3.25)
-        self.assertAlmostEqual(c509["shipping_cost"], 1.50)
+        self.assertAlmostEqual(c509["shipping_cost"], 0.0)
         self.assertAlmostEqual(c509["catalog_value"], 7.50)
         self.assertEqual(c509["sale_date"], "2026-12-10")
         self.assertEqual(c509["source_url"], "https://www.ebay.co.uk/itm/387000000509")
@@ -245,9 +245,9 @@ class TestEbayToOmcPlugin(unittest.TestCase):
         self.assertEqual(summary["emitted_comps"], 4)
         by_lot = {c["lot_number"]: c for c in doc["comps"]}
         self.assertIn("387000000511", by_lot)
-        # 3.25 + 1.50 postage folded into sale_price
-        self.assertAlmostEqual(by_lot["387000000509"]["sale_price"], 4.75)
-        self.assertAlmostEqual(by_lot["387000000509"]["shipping_cost"], 0.0)
+        # include_shipping=True records shipping_cost separately (Omnix computes totalPrice = salePrice + shippingCost)
+        self.assertAlmostEqual(by_lot["387000000509"]["sale_price"], 3.25)
+        self.assertAlmostEqual(by_lot["387000000509"]["shipping_cost"], 1.50)
 
     def test_parse_s_card_html_us_scott(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -255,7 +255,7 @@ class TestEbayToOmcPlugin(unittest.TestCase):
             with open(html_path, "w", encoding="utf-8") as fh:
                 fh.write(SAMPLE_EBAY_S_CARD_HTML)
 
-            doc, summary, _ = ebay_to_omc.build_omc_document(input_path=html_path)
+            doc, summary, _ = ebay_to_omc.build_omc_document(input_path=html_path, include_shipping=True)
 
         self.assertEqual(summary["emitted_comps"], 1)
         comp = doc["comps"][0]
@@ -374,6 +374,88 @@ class TestEbayToOmcPlugin(unittest.TestCase):
         self.assertEqual(err_resp["status"], "error")
         self.assertFalse(err_resp["success"])
         self.assertIn("input_path", err_resp["error"])
+
+    def test_real_ebay_s_card_void_img_tags_repeated_prefix_ranges_and_title_noise(self):
+        real_style_html = """
+        <html><body><ul>
+          <li class="s-card s-card--horizontal" data-listingid="2500219655424533">
+            <img class="s-card__image" src="ghost.png" alt="Shop on eBay">
+            <div role="heading" class="s-card__title"><span>Shop on eBay</span></div>
+            <span class="su-styled-text s-card__price">$20.00</span>
+          </li>
+          <li class="s-card s-card--horizontal" data-listingid="227346244695">
+            <a href="https://www.ebay.co.uk/itm/227346244695"><img class="s-card__image" src="a.webp"></a>
+            <div class="s-card__caption"><span>Sold  3 Dec 2026</span></div>
+            <div role="heading" class="s-card__title">
+              <span>GB KGVI 1951 Festival Set of 4 SG509 - SG512 MNH (F2)</span>
+              <span class="clipped">Opens in a new window or tab</span><span>derosnopS</span>
+            </div>
+            <span class="su-styled-text positive bold s-card__price">£29.99</span>
+            <span>+£3.00 delivery</span>
+          </li>
+          <li class="s-card s-card--horizontal" data-listingid="137976142221">
+            <a href="https://www.ebay.co.uk/itm/137976142221"><img src="b.webp"></a>
+            <div class="s-card__caption"><span>Sold  7 Dec 2026</span></div>
+            <div role="heading" class="s-card__title">
+              <span>GB KING GEORGE VI SG 512 £1 BROWN U/MINT Opens in a new window or tab derosnopS</span>
+            </div>
+            <span class="su-styled-text positive bold s-card__price">£7.50</span>
+          </li>
+          <li class="s-card s-card--horizontal" data-listingid="366787079923">
+            <a href="https://www.ebay.co.uk/itm/366787079923"><img src="c.webp"></a>
+            <div class="s-card__caption"><span>Sold  1 Dec 2026</span></div>
+            <div role="heading" class="s-card__title">
+              <span>Scott 296-299 GB SG 509/512 Set of 4 - Mounted to Margins Only</span>
+            </div>
+            <span class="su-styled-text positive bold s-card__price">£11.00</span>
+          </li>
+          <li class="s-card s-card--horizontal" data-listingid="960036087872">
+            <a href="https://www.ebay.co.uk/itm/960036087872"><img src="d.webp"></a>
+            <div class="s-card__caption"><span>Sold  26 Nov 2026</span></div>
+            <div role="heading" class="s-card__title">
+              <span>Great Britain | 1951 | SG 510 | 5s red | Good Used block</span>
+            </div>
+            <span class="su-styled-text positive bold s-card__price">£5.34</span>
+          </li>
+          <li class="s-card s-card--horizontal" data-listingid="147552131297">
+            <a href="https://www.ebay.co.uk/itm/147552131297"><img src="e.webp"></a>
+            <div class="s-card__caption"><span>Sold  7 Dec 2026</span></div>
+            <div role="heading" class="s-card__title"><span>GB 1951 SG509/512 Fine Used</span></div>
+            <span class="su-styled-text positive strikethrough s-card__price">£7.50</span>
+            <span>Best Offer accepted</span>
+          </li>
+        </ul></body></html>
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            html_path = os.path.join(tmpdir, "real-ebay.html")
+            with open(html_path, "w", encoding="utf-8") as fh:
+                fh.write(real_style_html)
+            doc, summary, _ = ebay_to_omc.build_omc_document(
+                input_path=html_path,
+                default_country="Great Britain",
+                default_catalog_system="SG",
+            )
+
+        self.assertEqual(summary["emitted_comps"], 3)
+        self.assertEqual(summary["skipped_best_offer"], 1)
+        self.assertEqual(summary["skipped_non_comparable"], 1)  # Good Used block
+        by_lot = {c["lot_number"]: c for c in doc["comps"]}
+
+        c_set = by_lot["227346244695"]
+        self.assertEqual(c_set["lot_scope"], "set")
+        self.assertEqual(c_set["catalog_code"], "509-512")
+        self.assertEqual(c_set["item_count"], 4)
+        self.assertNotIn("Opens in a new window", c_set["description"])
+        self.assertNotIn("derosnopS", c_set["description"])
+
+        c_umint = by_lot["137976142221"]
+        self.assertEqual(c_umint["market_state"], "mint_unhinged")
+        self.assertEqual(c_umint["catalog_code"], "512")
+
+        c_mounted = by_lot["366787079923"]
+        self.assertEqual(c_mounted["catalog_system"], "SG")
+        self.assertEqual(c_mounted["catalog_code"], "509-512")
+        self.assertEqual(c_mounted["market_state"], "mint_hinged")
 
 
 if __name__ == "__main__":

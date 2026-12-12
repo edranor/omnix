@@ -78,6 +78,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.utils.supportsLocalPlugins
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -128,6 +129,7 @@ internal data class QuickPricingGridCallbacks(
     )? = null,
     val onCommitBaselineImport: ((List<org.edranor.omnix.feature.valuation.domain.BaselineImportPreviewRow>) -> Unit)? = null,
     val onSaveBaselineImportPrefs: ((org.edranor.omnix.feature.valuation.domain.BaselineImportPreferences) -> Unit)? = null,
+    val onLaunchEbaySoldSearch: ((items: List<ReferenceItemModel>, preferredPublisherCode: String?) -> Unit)? = null,
 )
 
 /** Option entry rendered inside [SelectableDropdownPill]. */
@@ -283,6 +285,12 @@ internal fun QuickPricingGridTab(
             onOpenImportDialog =
                 if (callbacks.onPreviewBaselineImport != null && callbacks.onCommitBaselineImport != null) {
                     { showImportBaselinesDialog = true }
+                } else {
+                    null
+                },
+            onLaunchEbaySoldSearch =
+                if (supportsLocalPlugins && callbacks.onLaunchEbaySoldSearch != null && allMatchingRefs.isNotEmpty()) {
+                    { callbacks.onLaunchEbaySoldSearch.invoke(allMatchingRefs, selectedPublisher?.code) }
                 } else {
                     null
                 },
@@ -553,6 +561,7 @@ private fun QuickPricingTargetStrip(
     onUpdateGridState: ((QuickPricingGridState) -> QuickPricingGridState) -> Unit,
     onSaveBaselinesBatch: (List<CatalogBaselineModel>) -> Unit,
     onOpenImportDialog: (() -> Unit)? = null,
+    onLaunchEbaySoldSearch: (() -> Unit)? = null,
 ) {
     val publisherOptions =
         remember(state.publishers) {
@@ -726,6 +735,13 @@ private fun QuickPricingTargetStrip(
             if (onOpenImportDialog != null) {
                 OutlinedButton(onClick = onOpenImportDialog) {
                     Text("Import / Scan Page")
+                }
+            }
+            if (onLaunchEbaySoldSearch != null) {
+                OutlinedButton(onClick = onLaunchEbaySoldSearch) {
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Search eBay Sold")
                 }
             }
         }

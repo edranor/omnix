@@ -183,7 +183,7 @@ PUB_COMMA_LIST_RE = re.compile(
     re.IGNORECASE,
 )
 PUB_RANGE_RE = re.compile(
-    rf"\b({PUB_TOKEN_PATTERN})\s*\.?\s*#?\s*([A-Za-z]{{0,4}})(\d+)([A-Za-z]{{0,3}})\s*(?:-|/|to)\s*([A-Za-z]{{0,4}})(\d+)([A-Za-z]{{0,3}})\b",
+    rf"\b({PUB_TOKEN_PATTERN})\s*\.?\s*#?\s*([A-Za-z]{{0,4}})(\d+)([A-Za-z]{{0,3}})\s*(?:-|/|to)\s*(?:{PUB_TOKEN_PATTERN}\s*\.?\s*#?\s*)?([A-Za-z]{{0,4}})(\d+)([A-Za-z]{{0,3}})\b",
     re.IGNORECASE,
 )
 PUB_SINGLE_RE = re.compile(
@@ -218,8 +218,8 @@ MULTIPLE_RE = re.compile(
     r"\b(?:horiz(?:ontal)?\.?\s+pair|vert(?:ical)?\.?\s+pair|imperf\.?\s+pair|se-?tenant\s+pair|"
     r"mint\s+pair|used\s+pair|\bpair\b|block\s+of\s+\d|blocks?\s+of|corner\s+block|plate\s+block|"
     r"cylinder\s+block|traffic\s+light\s+block|control\s+block|marginal\s+block|gutter\s+pair|"
-    r"strip\s+of\s+\d|strips\s+of\s+\d|tete-?beche\s+pair|complete\s+sheet|full\s+sheet|half\s+sheet|"
-    r"sheetlet|booklet\s+pane|\bpane\b|\bx\s*[2-9]\b|\bx\s*\d{2,}\b)\b",
+    r"\bblocks?\b|strip\s+of\s+\d|strips\s+of\s+\d|tete-?beche\s+pair|complete\s+sheet|full\s+sheet|"
+    r"half\s+sheet|sheetlet|booklet\s+pane|\bpane\b|\bx\s*[2-9]\b|\bx\s*\d{2,}\b)\b",
     re.IGNORECASE,
 )
 SPECIMEN_RE = re.compile(r"\bspecimen\b", re.IGNORECASE)
@@ -251,10 +251,10 @@ STAMP_STATE_RULES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\b(?:on\s+cover|on\s+piece|postal\s+history|\bcover\b)\b", re.IGNORECASE), "on_cover", "On Cover"),
     (re.compile(r"\b(?:cto|cancelled\s+to\s+order|canceled\s+to\s+order)\b", re.IGNORECASE), "cto", "CTO"),
     (re.compile(r"\b(?:mnh|m\.n\.h\.|mint\s+never\s+hinged|never\s+hinged)\b", re.IGNORECASE), "mint_unhinged", "MNH"),
-    (re.compile(r"\b(?:u/?m/?m|u/?m|u\.m\.|unmounted\s+mint|unmounted)\b", re.IGNORECASE), "mint_unhinged", "U/M"),
+    (re.compile(r"\b(?:u/?m/?m|u/?mint|u/?m|u\.m\.|unmounted\s+mint|unmounted)\b", re.IGNORECASE), "mint_unhinged", "U/M"),
     (re.compile(r"\b(?:mng|mint\s+no\s+gum|unused\s+no\s+gum|no\s+gum|without\s+gum)\b", re.IGNORECASE), "mint_no_gum", "No Gum"),
     (re.compile(r"\b(?:vlmm|vlm|very\s+lightly\s+mounted|lightly\s+mounted|lmm|l\.m\.m\.)\b", re.IGNORECASE), "mint_hinged", "LMM"),
-    (re.compile(r"\b(?:m/?m|m\.m\.|mounted\s+mint|m/?h|m\.h\.|mint\s+hinged|hinged\s+mint|hinged)\b", re.IGNORECASE), "mint_hinged", "MM"),
+    (re.compile(r"\b(?:m/?m|m\.m\.|mounted\s+mint|m/?h|m\.h\.|mint\s+hinged|hinged\s+mint|hinged|mounted)\b", re.IGNORECASE), "mint_hinged", "MM"),
     (re.compile(r"\b(?:vfu|v\.f\.u\.|very\s+fine\s+used|superb\s+used)\b", re.IGNORECASE), "used", "VFU"),
     (re.compile(r"\b(?:f/?u|f\.u\.|fine\s+used)\b", re.IGNORECASE), "used", "FU"),
     (re.compile(r"\b(?:good\s+used|g/?u)\b", re.IGNORECASE), "used", "GU"),
@@ -279,7 +279,7 @@ GENERIC_MINT_RE = re.compile(r"\bmint\b", re.IGNORECASE)
 BEST_OFFER_TEXT_RE = re.compile(r"\bbest\s+offer\s+accepted\b", re.IGNORECASE)
 GHOST_TITLE_RE = re.compile(r"^\s*shop\s+on\s+ebay\s*$", re.IGNORECASE)
 TITLE_NOISE_RE = re.compile(
-    r"(?:^new\s+listing\s*[-:|]?\s*|opens\s+in\s+a\s+new\s+window\s+or\s+tab\s*$)",
+    r"(?:^new\s+listing\s*[-:|]?\s*|opens\s+in\s+a\s+new\s+window\s+or\s+tab.*$|\bderosnops\b.*$)",
     re.IGNORECASE,
 )
 
@@ -477,23 +477,37 @@ def extract_catalog_reference(
     if PUB_COMMA_LIST_RE.search(title):
         return default_catalog_system, None, None, None, False, True
 
-    m_range = PUB_RANGE_RE.search(title)
-    if m_range:
-        pub_raw, p1, n1, s1, p2, n2, s2 = m_range.groups()
+    m_range = None
+    for candidate in PUB_RANGE_RE.finditer(title):
+        pub_raw, p1, n1, s1, p2, n2, s2 = candidate.groups()
         pub = canonicalize_publisher(pub_raw)
         p2 = p2 or p1
-        if p1.lower() == p2.lower():
-            n2_exp = expand_abbreviated_end(n1, n2)
-            if int(n2_exp) > int(n1):
-                r_start = f"{p1}{n1}{s1}"
-                r_end = f"{p2}{n2_exp}{s2}"
-                return pub, f"{r_start}-{r_end}", r_start, r_end, True, False
+        if p1.lower() != p2.lower():
+            continue
+        n2_exp = expand_abbreviated_end(n1, n2)
+        if int(n2_exp) <= int(n1):
+            continue
+        r_start = f"{p1}{n1}{s1}"
+        r_end = f"{p2}{n2_exp}{s2}"
+        resolved = (pub, f"{r_start}-{r_end}", r_start, r_end, True, False)
+        if pub.lower() == default_catalog_system.lower():
+            return resolved
+        if m_range is None:
+            m_range = resolved
+    if m_range is not None:
+        return m_range
 
-    m_single = PUB_SINGLE_RE.search(title)
-    if m_single:
-        pub = canonicalize_publisher(m_single.group(1))
-        code = m_single.group(2)
-        return pub, code, None, None, False, False
+    m_single = None
+    for candidate in PUB_SINGLE_RE.finditer(title):
+        pub = canonicalize_publisher(candidate.group(1))
+        code = candidate.group(2)
+        resolved = (pub, code, None, None, False, False)
+        if pub.lower() == default_catalog_system.lower():
+            return resolved
+        if m_single is None:
+            m_single = resolved
+    if m_single is not None:
+        return m_single
 
     return None, None, None, None, False, False
 
@@ -587,6 +601,26 @@ def extract_catalog_value(title: str) -> float | None:
 # HTML Parsers (eBay Sold Search s-item / s-card + Seller Hub Product Research)
 # ---------------------------------------------------------------------------
 
+VOID_HTML_TAGS = frozenset(
+    {
+        "area",
+        "base",
+        "br",
+        "col",
+        "embed",
+        "hr",
+        "img",
+        "input",
+        "link",
+        "meta",
+        "param",
+        "source",
+        "track",
+        "wbr",
+    }
+)
+
+
 class _EbaySearchHtmlParser(HTMLParser):
     """Extracts listing cards from saved eBay Sold Search HTML (supports both s-item and s-card markup)."""
 
@@ -611,12 +645,25 @@ class _EbaySearchHtmlParser(HTMLParser):
         self._price_strikethrough = False
         self._skip_depth = 0
 
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        # Self-closing elements (e.g. <img .../>, <path .../>) do not change nesting depth.
+        tag_lower = tag.lower()
+        if tag_lower in VOID_HTML_TAGS or self._skip_depth > 0 or not self._in_card:
+            return
+        attr_map = {k.lower(): (v or "") for k, v in attrs}
+        if not self._card_id and attr_map.get("data-listingid"):
+            self._card_id = attr_map["data-listingid"]
+
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag_lower = tag.lower()
+        if tag_lower in VOID_HTML_TAGS:
+            return
+
         attr_map = {k.lower(): (v or "") for k, v in attrs}
         cls = attr_map.get("class", "")
         cls_tokens = set(cls.split())
 
-        if tag in ("script", "style", "noscript"):
+        if tag_lower in ("script", "style", "noscript"):
             self._skip_depth += 1
             return
         if self._skip_depth > 0:
@@ -624,13 +671,13 @@ class _EbaySearchHtmlParser(HTMLParser):
 
         if not self._in_card:
             is_item_card = (
-                (tag in ("li", "div") and ("s-item" in cls_tokens or "s-card" in cls_tokens))
-                or (tag == "li" and bool(attr_map.get("data-listingid")))
+                (tag_lower in ("li", "div") and ("s-item" in cls_tokens or "s-card" in cls_tokens))
+                or (tag_lower == "li" and bool(attr_map.get("data-listingid")))
             )
             if is_item_card:
                 self._in_card = True
                 self._card_depth = 1
-                self._card_tag = tag
+                self._card_tag = tag_lower
                 self._card_id = attr_map.get("data-listingid", "")
                 self._card_url = ""
                 self._title_parts = []
@@ -651,12 +698,12 @@ class _EbaySearchHtmlParser(HTMLParser):
         if not self._card_id and attr_map.get("data-listingid"):
             self._card_id = attr_map["data-listingid"]
 
-        if tag == "a":
+        if tag_lower == "a":
             href = attr_map.get("href", "")
             if "/itm/" in href and not self._card_url:
                 self._card_url = href
 
-        if tag in ("s", "del") or "STRIKETHROUGH" in cls or "strikethrough" in cls.lower():
+        if tag_lower in ("s", "del") or "STRIKETHROUGH" in cls or "strikethrough" in cls.lower():
             self._in_strike_depth += 1
             if self._in_price_depth > 0:
                 self._price_strikethrough = True
@@ -668,7 +715,7 @@ class _EbaySearchHtmlParser(HTMLParser):
 
         if self._in_price_depth > 0:
             self._in_price_depth += 1
-            if "STRIKETHROUGH" in cls or "strikethrough" in cls.lower() or tag in ("s", "del"):
+            if "STRIKETHROUGH" in cls or "strikethrough" in cls.lower() or tag_lower in ("s", "del"):
                 self._price_strikethrough = True
         elif any(t in cls_tokens for t in ("s-item__price", "s-card__price")):
             self._in_price_depth = 1
@@ -692,7 +739,10 @@ class _EbaySearchHtmlParser(HTMLParser):
             self._in_date_depth = 1
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in ("script", "style", "noscript") and self._skip_depth > 0:
+        tag_lower = tag.lower()
+        if tag_lower in VOID_HTML_TAGS:
+            return
+        if tag_lower in ("script", "style", "noscript") and self._skip_depth > 0:
             self._skip_depth -= 1
             return
         if self._skip_depth > 0 or not self._in_card:
@@ -706,7 +756,7 @@ class _EbaySearchHtmlParser(HTMLParser):
             self._in_shipping_depth -= 1
         if self._in_date_depth > 0:
             self._in_date_depth -= 1
-        if tag in ("s", "del") and self._in_strike_depth > 0:
+        if tag_lower in ("s", "del") and self._in_strike_depth > 0:
             self._in_strike_depth -= 1
 
         self._card_depth -= 1
@@ -1046,8 +1096,8 @@ def build_omc_document(
             continue
 
         shipping = parse_shipping_cost(item.shipping_text)
-        final_price = round(amount + shipping, 2) if include_shipping else round(amount, 2)
-        emitted_shipping = 0.0 if include_shipping else shipping
+        final_price = round(amount, 2)
+        emitted_shipping = shipping if include_shipping else 0.0
 
         cat_sys, cat_code, r_start, r_end, is_range, is_multi_comma = extract_catalog_reference(
             title=item.title,
@@ -1227,7 +1277,7 @@ def describe_plugin() -> dict[str, Any]:
             },
             {
                 "key": "include_shipping",
-                "label": "Add Postage / Shipping to Sale Price",
+                "label": "Include Postage / Shipping in Comp Value",
                 "type": "boolean",
                 "required": False,
                 "defaultValue": "false",
@@ -1349,7 +1399,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--include-shipping",
         action="store_true",
-        help="Add shipping/postage cost into sale_price.",
+        help="Include postage/shipping in shipping_cost (default excludes postage so Omnix uses item price only).",
     )
     parser.add_argument(
         "--include-all",

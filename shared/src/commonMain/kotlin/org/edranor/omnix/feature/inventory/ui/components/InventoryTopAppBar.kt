@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Bolt
@@ -132,6 +133,7 @@ fun InventoryTopAppBar(
     onSaveSection: ((CatalogSectionModel) -> Unit)? = null,
     sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     onNavigateToSets: (() -> Unit)? = null,
+    onOpenValuationComps: (() -> Unit)? = null,
     onOpenEZEntry: (() -> Unit)? = null,
     onToggleSidebar: (() -> Unit)? = null,
     isSidebarActive: Boolean = false,
@@ -418,6 +420,23 @@ fun InventoryTopAppBar(
                                 onBulkAddToPageSet()
                             },
                         )
+
+                        if (onOpenValuationComps != null) {
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Valuation Assistant (Comps & OMC)") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.AutoMirrored.Outlined.ShowChart,
+                                        contentDescription = "Valuation Assistant (Comps & OMC)",
+                                    )
+                                },
+                                onClick = {
+                                    showMoreActionsMenu = false
+                                    onOpenValuationComps()
+                                },
+                            )
+                        }
 
                         val localPlugins =
                             customTools.filter {

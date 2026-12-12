@@ -27,6 +27,7 @@ import org.edranor.omnix.core.domain.tools.PluginInputField
 import org.edranor.omnix.core.domain.tools.ToolHook
 import org.edranor.omnix.core.utils.PlatformProcessLauncher
 import org.edranor.omnix.data.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -151,5 +152,87 @@ class OmcConverterIntegrationTest {
 
             assertEquals(1, stateFlow.value.omcConverterPlugins.size)
             assertEquals("omc_plugin", stateFlow.value.omcConverterPlugins.first().id)
+        }
+
+    @Test
+    fun testLaunchEbaySoldSearch_honorsCustomToolArgsAppendsPublisherAndReturnsDisplayMessage() =
+        runTest {
+            var capturedExec = ""
+            var capturedArgs = emptyList<String>()
+            var capturedStdin = ""
+            val fakeLauncher =
+                object : PlatformProcessLauncher {
+                    override val canExecutePlugins: Boolean = true
+
+                    override fun launchTextEditor(
+                        editorPath: String,
+                        filePath: String,
+                    ): Boolean = false
+
+                    override fun launchUrl(url: String): Boolean = false
+
+                    override fun launchCommand(
+                        executable: String,
+                        args: List<String>,
+                        environment: Map<String, String>,
+                    ): Boolean = false
+
+                    override fun executePlugin(
+                        executable: String,
+                        args: List<String>,
+                        stdin: String,
+                        workingDir: String?,
+                    ): String {
+                        capturedExec = executable
+                        capturedArgs = args
+                        capturedStdin = stdin
+                        return """{"success":true,"action":"NONE","displayMessage":"Opened eBay Sold for Great Britain SG 509."}"""
+                    }
+                }
+
+            val toolsManager = CustomToolsManager(SettingsRepository(MapSettings()))
+            toolsManager.addTool(
+                CustomTool(
+                    id = "builtin_ebay_sold_search",
+                    name = "eBay Multi-Item Sold Search",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = "ebay_sold_search.py --site ebay.co.uk --batch-size 12",
+                    hook = ToolHook.MANUAL,
+                ),
+            )
+
+            val handler =
+                OmcImportHandler(
+                    scope = this,
+                    stateProvider = { ValuationToolsUiState() },
+                    inventoryProvider = { emptyList() },
+                    compsProvider = { emptyList() },
+                    conditionsProvider = { emptyMap() },
+                    protectedIdsProvider = { emptySet() },
+                    valuationRepository = stubValuationRepository,
+                    collectibleSetRepository = null,
+                    processLauncher = fakeLauncher,
+                    customToolsManager = toolsManager,
+                    onCommitted = {},
+                )
+
+            val item =
+                ReferenceItemModel(
+                    id = "ref-509",
+                    title = "2s6d yellow-green",
+                    countryName = "Great Britain",
+                    catalogCode = "GB 509",
+                )
+            val msg = handler.launchEbaySoldSearch(listOf(item), preferredPublisherCode = "SG")
+
+            assertEquals("Opened eBay Sold for Great Britain SG 509.", msg)
+            assertEquals("python3", capturedExec)
+            assertEquals(
+                listOf("ebay_sold_search.py", "--site", "ebay.co.uk", "--batch-size", "12", "--publisher", "SG"),
+                capturedArgs,
+            )
+            assertTrue(capturedStdin.contains("\"id\":\"ref-509\""))
+            assertTrue(capturedStdin.contains("\"catalogCode\":\"GB 509\""))
         }
 }

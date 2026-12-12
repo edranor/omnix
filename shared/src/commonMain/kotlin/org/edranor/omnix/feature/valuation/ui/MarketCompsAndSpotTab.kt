@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Search
@@ -67,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.PluginInputField
 import org.edranor.omnix.core.utils.supportsLocalPlugins
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.settings.presentation.StandalonePluginRunResult
 import org.edranor.omnix.feature.settings.ui.RunPluginDialog
 import org.edranor.omnix.feature.valuation.domain.CompValuationDriftItem
@@ -97,6 +99,7 @@ internal data class OmcConverterCallbacks(
         values: Map<String, String>,
         rawJsonOverride: String?,
     ) -> StandalonePluginRunResult,
+    val onLaunchEbaySoldSearch: ((items: List<ReferenceItemModel>, preferredPublisherCode: String?) -> Unit)? = null,
 )
 
 /**
@@ -119,7 +122,36 @@ internal fun MarketCompsAndSpotTab(
     var showOmcDialog by remember { mutableStateOf(false) }
     var prefilledOmcPath by remember { mutableStateOf("") }
     var showConverterMenu by remember { mutableStateOf(false) }
+    var showEbaySearchMenu by remember { mutableStateOf(false) }
     var activeConverterPlugin by remember { mutableStateOf<CustomTool?>(null) }
+
+    val allRefsById =
+        remember(state.referenceItems, state.quickPricingResults) {
+            (state.referenceItems + state.quickPricingResults).associateBy { it.id }
+        }
+    val ownedMissingCompsItems =
+        remember(state.ownedReferenceItemIds, state.compSummaries, allRefsById) {
+            val compRefIds = state.compSummaries.map { it.referenceItemId }.toSet()
+            state.ownedReferenceItemIds
+                .asSequence()
+                .filter { it !in compRefIds }
+                .mapNotNull { allRefsById[it] }
+                .toList()
+        }
+    val staleCompItems =
+        remember(state.compSummaries, allRefsById) {
+            state.compSummaries
+                .asSequence()
+                .filter { it.isStaleComps }
+                .map { it.referenceItemId }
+                .distinct()
+                .mapNotNull { allRefsById[it] }
+                .toList()
+        }
+    val activeQuickPricingPublisherCode =
+        remember(state.publishers, state.quickPricingGrid.selectedPublisherId) {
+            state.publishers.firstOrNull { it.id == state.quickPricingGrid.selectedPublisherId }?.code
+        }
 
     val driftCount = remember(state.compSummaries) { state.compSummaries.count { it.disagreesWithValuation } }
     val staleCount = remember(state.compSummaries) { state.compSummaries.count { it.isStaleComps } }
@@ -185,6 +217,45 @@ internal fun MarketCompsAndSpotTab(
                 singleLine = true,
                 modifier = Modifier.width(290.dp),
             )
+            val launchEbaySearch = omcConverterCallbacks?.onLaunchEbaySoldSearch
+            if (supportsLocalPlugins && launchEbaySearch != null) {
+                Box {
+                    OutlinedButton(onClick = { showEbaySearchMenu = true }) {
+                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Search eBay Sold")
+                    }
+                    DropdownMenu(
+                        expanded = showEbaySearchMenu,
+                        onDismissRequest = { showEbaySearchMenu = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Catalog Pricing Filter (${state.quickPricingResults.size})") },
+                            enabled = state.quickPricingResults.isNotEmpty(),
+                            onClick = {
+                                showEbaySearchMenu = false
+                                launchEbaySearch(state.quickPricingResults, activeQuickPricingPublisherCode)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Owned Missing Comps (${ownedMissingCompsItems.size})") },
+                            enabled = ownedMissingCompsItems.isNotEmpty(),
+                            onClick = {
+                                showEbaySearchMenu = false
+                                launchEbaySearch(ownedMissingCompsItems, activeQuickPricingPublisherCode)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Stale Comps >24m (${staleCompItems.size})") },
+                            enabled = staleCompItems.isNotEmpty(),
+                            onClick = {
+                                showEbaySearchMenu = false
+                                launchEbaySearch(staleCompItems, activeQuickPricingPublisherCode)
+                            },
+                        )
+                    }
+                }
+            }
             if (omcImportCallbacks != null) {
                 FilledTonalButton(
                     onClick = {

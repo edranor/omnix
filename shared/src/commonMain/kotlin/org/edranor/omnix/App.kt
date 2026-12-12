@@ -343,6 +343,15 @@ fun App(
                                             ),
                                         )
                                     },
+                                    onOpenValuationComps = { categoryId ->
+                                        navigationStack.navigateTo(
+                                            AppDestination.ValuationWorkbench(
+                                                initialCategoryId = categoryId ?: dest.initialCategoryId,
+                                                initialTab = org.edranor.omnix.ui.navigation.ValuationWorkbenchTab.COMPARABLE_SALES,
+                                                returnDestination = dest,
+                                            ),
+                                        )
+                                    },
                                     initialSearchQuery = dest.initialSearchQuery,
                                     initialCategoryId = dest.initialCategoryId,
                                     clearThemeFilter = dest.clearThemeFilter,
@@ -386,6 +395,15 @@ fun App(
                                             AppDestination.ValuationWorkbench(
                                                 initialCategoryId = categoryId ?: dest.initialCategoryId,
                                                 initialTab = org.edranor.omnix.ui.navigation.ValuationWorkbenchTab.RULES_AND_BATCH,
+                                                returnDestination = dest,
+                                            ),
+                                        )
+                                    },
+                                    onOpenValuationComps = { categoryId ->
+                                        navigationStack.navigateTo(
+                                            AppDestination.ValuationWorkbench(
+                                                initialCategoryId = categoryId ?: dest.initialCategoryId,
+                                                initialTab = org.edranor.omnix.ui.navigation.ValuationWorkbenchTab.COMPARABLE_SALES,
                                                 returnDestination = dest,
                                             ),
                                         )

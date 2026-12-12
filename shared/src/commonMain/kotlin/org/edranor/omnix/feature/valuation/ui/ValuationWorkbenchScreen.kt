@@ -224,6 +224,7 @@ fun ValuationWorkbenchScreen(
                                     onPreviewBaselineImport = { raw, opts -> viewModel.previewBaselineImport(raw, opts) },
                                     onCommitBaselineImport = { rows -> viewModel.commitBaselineImport(rows) },
                                     onSaveBaselineImportPrefs = { prefs -> viewModel.saveBaselineImportPreferences(prefs) },
+                                    onLaunchEbaySoldSearch = { items, pubCode -> viewModel.launchEbaySoldSearch(items, pubCode) },
                                 ),
                         )
                     else ->
@@ -253,6 +254,7 @@ fun ValuationWorkbenchScreen(
                                     onRunConverter = { tool, fields, values, rawJson ->
                                         viewModel.omcImport.runConverterPlugin(tool, fields, values, rawJson)
                                     },
+                                    onLaunchEbaySoldSearch = { items, pubCode -> viewModel.launchEbaySoldSearch(items, pubCode) },
                                 ),
                         )
                 }

@@ -218,11 +218,25 @@
       },
       {
         "key": "include_shipping",
-        "label": "Add Postage / Shipping to Sale Price",
+        "label": "Include Postage / Shipping in Comp Value",
         "type": "boolean",
         "required": false,
         "defaultValue": "false"
       }
+    ]
+  },
+  {
+    "id": "builtin_ebay_sold_search",
+    "name": "eBay Multi-Item Sold Search",
+    "description": "Builds grouped eBay Sold Boolean OR searches (240/page) from the active Catalog or Inventory search results, with automatic tab limiting and a local batch checklist for large sets. Pairs with eBay Sold (HTML / CSV) to OMC Converter.",
+    "executable": "python3",
+    "arguments": "ebay_sold_search.py",
+    "hook": "MANUAL",
+    "showInRowMenu": true,
+    "showInTableContext": true,
+    "showInDetailContext": true,
+    "files": [
+      "ebay_sold_search.py"
     ]
   }
 ]

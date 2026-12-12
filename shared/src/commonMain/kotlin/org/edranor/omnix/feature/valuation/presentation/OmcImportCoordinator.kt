@@ -25,11 +25,14 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import org.edranor.omnix.core.domain.tools.BundledPluginsManager
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.core.domain.tools.PluginInputField
+import org.edranor.omnix.core.domain.tools.PluginResponse
 import org.edranor.omnix.core.domain.tools.ToolHook
 import org.edranor.omnix.core.utils.FileSystemManager
 import org.edranor.omnix.core.utils.PlatformProcessLauncher
@@ -365,8 +368,72 @@ class OmcImportHandler(
     private val fileSystemManager: FileSystemManager? = null,
     private val bundledPluginsManager: BundledPluginsManager? = null,
     private val settingsRepository: SettingsRepository? = null,
+    private val customToolsManager: CustomToolsManager? = null,
     private val onCommitted: (suspend (String) -> Unit),
 ) {
+    /**
+     * Launches the bundled `ebay_sold_search.py` plugin (honoring any customized flags on
+     * `builtin_ebay_sold_search` in Settings > Tools) for [items] and returns a user-facing status message.
+     */
+    suspend fun launchEbaySoldSearch(
+        items: List<ReferenceItemModel>,
+        preferredPublisherCode: String? = null,
+    ): String {
+        if (items.isEmpty()) return "No matching catalog items to search on eBay."
+        val launcher = processLauncher
+        if (launcher == null || !launcher.canExecutePlugins) {
+            return "Local plugins are not supported on this platform."
+        }
+
+        val workingDir =
+            settingsRepository?.pluginsLocation?.value?.trim()?.ifEmpty { null }
+                ?: fileSystemManager?.getDefaultPluginsDir()?.trim()?.ifEmpty { null }
+        if (workingDir != null && fileSystemManager?.fileExists(workingDir, EBAY_SOLD_SEARCH_SCRIPT) == false) {
+            bundledPluginsManager?.extractPlugins(overwrite = false)
+        }
+
+        val configuredTool =
+            customToolsManager?.tools?.value?.firstOrNull { tool ->
+                tool.type == CustomToolType.LOCAL_PLUGIN &&
+                    (tool.id == EBAY_SOLD_SEARCH_PLUGIN_ID || tool.arguments.contains(EBAY_SOLD_SEARCH_SCRIPT))
+            }
+        val executable = configuredTool?.path?.trim()?.ifEmpty { null } ?: "python3"
+        val baseArgs =
+            configuredTool?.arguments?.trim()?.ifEmpty { null }?.let(::tokenizeCommandLine)
+                ?: listOf(EBAY_SOLD_SEARCH_SCRIPT)
+        val trimmedPub = preferredPublisherCode?.trim()?.takeIf { it.isNotEmpty() }
+        val args =
+            if (trimmedPub != null && baseArgs.none { it == "--publisher" || it.startsWith("--publisher=") }) {
+                baseArgs + listOf("--publisher", trimmedPub)
+            } else {
+                baseArgs
+            }
+
+        val stdinPayload =
+            ebaySearchJson.encodeToString(ListSerializer(ReferenceItemModel.serializer()), items)
+        val rawOutput =
+            withContext(Dispatchers.IO) {
+                launcher.executePlugin(
+                    executable = executable,
+                    args = args,
+                    stdin = stdinPayload,
+                    workingDir = workingDir,
+                )
+            }
+        if (rawOutput.isNullOrBlank()) {
+            return "eBay Sold Search failed to produce output. Verify Python 3 and $EBAY_SOLD_SEARCH_SCRIPT."
+        }
+        val parsed =
+            runCatching { ebaySearchJson.decodeFromString<PluginResponse>(rawOutput.trim()) }.getOrNull()
+                ?: return "eBay Sold Search returned unexpected output: ${rawOutput.trim().take(160)}"
+        return if (parsed.success == true) {
+            parsed.displayMessage?.ifBlank { null }
+                ?: "Opened eBay Sold search for ${items.size} item(s)."
+        } else {
+            "eBay Sold Search error: ${parsed.errorMessage?.ifBlank { null } ?: "Unknown error"}"
+        }
+    }
+
     /**
      * Resolves declarative [PluginInputField] definitions for an enabled OMC converter [tool],
      * falling back to bundled manifest metadata or probing `--describe`.
@@ -458,3 +525,7 @@ class OmcImportHandler(
         }
     }
 }
+
+private const val EBAY_SOLD_SEARCH_PLUGIN_ID = "builtin_ebay_sold_search"
+private const val EBAY_SOLD_SEARCH_SCRIPT = "ebay_sold_search.py"
+private val ebaySearchJson = Json { ignoreUnknownKeys = true }

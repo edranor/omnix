@@ -99,8 +99,10 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onQuickSwitch Callback invoked to quick switch databases.
  * @param onBack Optional callback to navigate back to the previous screen.
  * @param onNavigateToSets Optional callback to navigate to sets screen.
+ * @param onOpenValuationComps Optional callback to jump directly to Valuation Assistant > Comparable Sales & Spot.
  * @param initialSearchQuery Optional search query to filter catalog upon navigation.
  * @param initialCategoryId Optional category identifier to switch to upon navigation.
+ * @param clearThemeFilter Whether to clear the active theme filter on entry.
  * @param viewModel The view model managing catalog data and state.
  * @param datasetsViewModel The view model managing saved datasets.
  * @param layoutViewModel The view model managing UI layout preferences.
@@ -117,6 +119,7 @@ fun CatalogScreen(
     onQuickSwitch: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     onNavigateToSets: (() -> Unit)? = null,
+    onOpenValuationComps: ((categoryId: String?) -> Unit)? = null,
     initialSearchQuery: String? = null,
     initialCategoryId: String? = null,
     clearThemeFilter: Boolean = false,
@@ -465,6 +468,7 @@ fun CatalogScreen(
                     onSaveSection = { viewModel.saveSection(it) },
                     tools = tools,
                     onNavigateToSets = onNavigateToSets,
+                    onOpenValuationComps = onOpenValuationComps?.let { open -> { open(state.activeCategoryId) } },
                     onBack = onBack,
                     onLaunchVisualSearch = {
                         showVisualSearchMethodDialog = true
