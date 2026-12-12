@@ -133,7 +133,7 @@ class SettingsScreenNavigationTest {
 
         // Sidebar rail starts cleanly with categories
         composeTestRule.onAllNodesWithText("General")[0].assertIsDisplayed()
-        composeTestRule.onAllNodesWithText("Tools")[0].assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Tools & Plugins")[0].assertIsDisplayed()
         composeTestRule.onAllNodesWithText("Transformation Rules")[0].assertIsDisplayed()
 
         // Select Transformation Rules
@@ -328,6 +328,10 @@ class SettingsScreenNavigationTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Incoming Imports Location").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Workflow Overrides").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Workflow Overrides").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Catalog Scans Location").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Market Comps / Downloads Location").assertIsDisplayed()
     }
 }
