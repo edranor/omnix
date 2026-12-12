@@ -414,12 +414,20 @@ class OmcImportHandler(
             return "Local plugins are not supported on this platform."
         }
 
+        val configuredDir = settingsRepository?.pluginsLocation?.value?.trim()?.ifEmpty { null }
+        val defaultPluginsDir = fileSystemManager?.getDefaultPluginsDir()?.trim()?.ifEmpty { null }
         val workingDir =
-            settingsRepository?.pluginsLocation?.value?.trim()?.ifEmpty { null }
-                ?: fileSystemManager?.getDefaultPluginsDir()?.trim()?.ifEmpty { null }
-        if (workingDir != null && fileSystemManager?.fileExists(workingDir, EBAY_SOLD_SEARCH_SCRIPT) == false) {
-            bundledPluginsManager?.extractPlugins(overwrite = false)
-        }
+            when {
+                configuredDir != null && fileSystemManager?.fileExists(configuredDir, EBAY_SOLD_SEARCH_SCRIPT) == true ->
+                    configuredDir
+                defaultPluginsDir != null -> {
+                    if (fileSystemManager.fileExists(defaultPluginsDir, EBAY_SOLD_SEARCH_SCRIPT) == false) {
+                        bundledPluginsManager?.extractPlugins(overwrite = false)
+                    }
+                    defaultPluginsDir
+                }
+                else -> configuredDir
+            }
 
         val configuredTool =
             customToolsManager?.tools?.value?.firstOrNull { tool ->

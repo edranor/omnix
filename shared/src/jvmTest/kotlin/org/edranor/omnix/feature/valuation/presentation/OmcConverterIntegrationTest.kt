@@ -26,6 +26,7 @@ import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.core.domain.tools.PluginInputField
 import org.edranor.omnix.core.domain.tools.ToolHook
+import org.edranor.omnix.core.utils.FileSystemManager
 import org.edranor.omnix.core.utils.PlatformProcessLauncher
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -343,5 +344,125 @@ class OmcConverterIntegrationTest {
             assertEquals("Opened eBay Sold for 2 items.", msg)
             assertTrue(capturedStdin.contains("\"id\":\"ref-cached\""))
             assertTrue(capturedStdin.contains("\"id\":\"ref-beyond-2000\""))
+        }
+
+    @Test
+    fun testLaunchEbaySoldSearch_fallsBackToDefaultPluginsDirWhenScriptMissingFromCustomPluginsLocation() =
+        runTest {
+            val capturedWorkingDirs = mutableListOf<String?>()
+            var customHasScript = false
+
+            val fakeFs =
+                object : FileSystemManager {
+                    override fun listTemplates(directoryPath: String): List<String> = emptyList()
+
+                    override fun listJsonFiles(directoryPath: String): List<String> = emptyList()
+
+                    override fun deleteFile(
+                        directoryPath: String,
+                        filename: String,
+                    ): Boolean = false
+
+                    override fun readTextFile(
+                        directoryPath: String,
+                        filename: String,
+                    ): String? = null
+
+                    override fun writeTextFile(
+                        directoryPath: String,
+                        filename: String,
+                        content: String,
+                    ): Boolean = true
+
+                    override fun writeBinaryFile(
+                        directoryPath: String,
+                        filename: String,
+                        content: ByteArray,
+                    ): Boolean = true
+
+                    override fun fileExists(
+                        directoryPath: String,
+                        filename: String,
+                    ): Boolean =
+                        when (directoryPath) {
+                            "/custom/plugins" -> customHasScript && filename == "ebay_sold_search.py"
+                            "/default/plugins" -> filename == "ebay_sold_search.py"
+                            else -> false
+                        }
+
+                    override fun getImportDir(): String = "/tmp"
+
+                    override fun getExportDir(): String = "/tmp"
+
+                    override fun getLayoutsDir(): String = "/tmp"
+
+                    override fun getReferenceDataDir(): String = "/tmp"
+
+                    override fun getTempDir(): String = "/tmp"
+
+                    override fun getGeneratedReportsDir(): String = "/tmp"
+
+                    override fun getDefaultTemplatesDir(): String = "/tmp"
+
+                    override fun getDefaultPluginsDir(): String = "/default/plugins"
+                }
+
+            val fakeLauncher =
+                object : PlatformProcessLauncher {
+                    override val canExecutePlugins: Boolean = true
+
+                    override fun launchTextEditor(
+                        editorPath: String,
+                        filePath: String,
+                    ): Boolean = false
+
+                    override fun launchUrl(url: String): Boolean = false
+
+                    override fun launchCommand(
+                        executable: String,
+                        args: List<String>,
+                        environment: Map<String, String>,
+                    ): Boolean = false
+
+                    override fun executePlugin(
+                        executable: String,
+                        args: List<String>,
+                        stdin: String,
+                        workingDir: String?,
+                    ): String {
+                        capturedWorkingDirs.add(workingDir)
+                        return """{"success":true,"action":"NONE","displayMessage":"OK"}"""
+                    }
+                }
+
+            val settingsRepo = SettingsRepository(MapSettings())
+            settingsRepo.updatePluginsLocation("/custom/plugins")
+
+            val handler =
+                OmcImportHandler(
+                    scope = this,
+                    stateProvider = { ValuationToolsUiState() },
+                    inventoryProvider = { emptyList() },
+                    compsProvider = { emptyList() },
+                    conditionsProvider = { emptyMap() },
+                    protectedIdsProvider = { emptySet() },
+                    valuationRepository = stubValuationRepository,
+                    collectibleSetRepository = null,
+                    processLauncher = fakeLauncher,
+                    fileSystemManager = fakeFs,
+                    settingsRepository = settingsRepo,
+                    onCommitted = {},
+                )
+
+            val item = ReferenceItemModel(id = "ref-509", title = "GB 509", catalogCode = "GB 509")
+
+            // 1. Custom pluginsLocation does not contain ebay_sold_search.py -> falls back to defaultPluginsDir
+            handler.launchEbaySoldSearch(listOf(item))
+            assertEquals(listOf<String?>("/default/plugins"), capturedWorkingDirs)
+
+            // 2. When custom pluginsLocation DOES contain ebay_sold_search.py -> uses custom dir
+            customHasScript = true
+            handler.launchEbaySoldSearch(listOf(item))
+            assertEquals(listOf<String?>("/default/plugins", "/custom/plugins"), capturedWorkingDirs)
         }
 }
