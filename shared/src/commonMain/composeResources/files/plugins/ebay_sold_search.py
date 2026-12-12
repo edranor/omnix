@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 import html
 import json
 import os
+from pathlib import Path
 import re
 import sys
 import tempfile
@@ -738,6 +739,10 @@ def write_checklist_file(plan: SearchPlan, site: str) -> str:
     return path
 
 
+def path_to_file_uri(file_path: str) -> str:
+    return Path(file_path).resolve().as_uri()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Build and open eBay Multi-Item Sold searches from Omnix catalog/inventory items."
@@ -800,7 +805,7 @@ def main(argv: list[str] | None = None) -> int:
     if use_checklist:
         if not args.dry_run:
             checklist_path = write_checklist_file(plan, site=args.site)
-            webbrowser.open_new_tab(f"file://{checklist_path}")
+            webbrowser.open_new_tab(path_to_file_uri(checklist_path))
         display_msg = (
             f"Opened eBay Sold Search checklist ({len(plan.batches)} batches covering "
             f"{plan.processed_items} item(s)) to avoid flooding browser tabs. "

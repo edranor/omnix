@@ -207,6 +207,33 @@ class TestEbaySoldSearchPlugin(unittest.TestCase):
         resp = json.loads(out_buf.getvalue())
         self.assertFalse(resp["success"])
 
+    def test_checklist_file_uri_percent_encodes_spaces_and_uses_valid_file_uri(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="omnix temp dir ") as tmpdir:
+            checklist_file = os.path.join(tmpdir, "my checklist.html")
+            with open(checklist_file, "w", encoding="utf-8") as fh:
+                fh.write("<html></html>")
+
+            uri = ebay_sold_search.path_to_file_uri(checklist_file)
+            self.assertTrue(uri.startswith("file:///"), f"Expected RFC 8089 file:/// URI, got: {uri}")
+            self.assertIn("%20", uri)
+            self.assertNotIn(" ", uri)
+
+            item = _make_stamp("ref-509", "GB 509")
+            out_buf = io.StringIO()
+            opened: list[str] = []
+            with (
+                mock.patch.object(sys, "stdin", io.StringIO(json.dumps(item))),
+                mock.patch.object(sys, "stdout", out_buf),
+                mock.patch.object(ebay_sold_search, "write_checklist_file", return_value=checklist_file),
+                mock.patch.object(ebay_sold_search.webbrowser, "open_new_tab", side_effect=opened.append),
+            ):
+                rc = ebay_sold_search.main(["--checklist"])
+
+            self.assertEqual(rc, 0)
+            self.assertEqual(opened, [uri])
+
 
 if __name__ == "__main__":
     unittest.main()
