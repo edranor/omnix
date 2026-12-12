@@ -171,6 +171,10 @@ class BundledPluginsManagerTest {
             assertTrue(ebaySearchFile.exists(), "ebay_sold_search.py should exist")
             assertTrue(ebaySearchFile.readText().contains("LH_Sold=1"))
 
+            val ebayCommonFile = File(tempDir, "ebay_catalog_common.py")
+            assertTrue(ebayCommonFile.exists(), "ebay_catalog_common.py should exist")
+            assertTrue(ebayCommonFile.readText().contains("PUBLISHER_ALIASES"))
+
             val readmeFile = File(tempDir, "README.md")
             assertTrue(readmeFile.exists(), "README.md should exist")
             assertTrue(readmeFile.readText().contains("Omnix Local Plugins"))
@@ -252,6 +256,7 @@ class BundledPluginsManagerTest {
             val ebayPlugin = plugins.first { it.id == "builtin_ebay_to_omc" }
             assertEquals(ToolHook.OMC_EXTRACTOR, ebayPlugin.hook)
             assertTrue(ebayPlugin.files.contains("ebay_to_omc.py"))
+            assertTrue(ebayPlugin.files.contains("ebay_catalog_common.py"))
             assertTrue(ebayPlugin.inputFields.any { it.key == "input_path" })
             assertTrue(ebayPlugin.inputFields.any { it.key == "output_path" })
             val customEbayTool = manager.createCustomTool(ebayPlugin)
@@ -264,6 +269,7 @@ class BundledPluginsManagerTest {
             assertTrue(ebaySearchPlugin.showInRowMenu)
             assertTrue(ebaySearchPlugin.showInDetailContext)
             assertTrue(ebaySearchPlugin.files.contains("ebay_sold_search.py"))
+            assertTrue(ebaySearchPlugin.files.contains("ebay_catalog_common.py"))
         }
 
     @Test

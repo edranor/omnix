@@ -175,7 +175,8 @@
     "showInTableContext": false,
     "showInDetailContext": false,
     "files": [
-      "ebay_to_omc.py"
+      "ebay_to_omc.py",
+      "ebay_catalog_common.py"
     ],
     "inputFields": [
       {
@@ -236,7 +237,8 @@
     "showInTableContext": true,
     "showInDetailContext": true,
     "files": [
-      "ebay_sold_search.py"
+      "ebay_sold_search.py",
+      "ebay_catalog_common.py"
     ]
   }
 ]

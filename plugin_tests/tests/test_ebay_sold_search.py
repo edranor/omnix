@@ -234,6 +234,18 @@ class TestEbaySoldSearchPlugin(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertEqual(opened, [uri])
 
+    def test_shared_catalog_common_keeps_converter_and_search_tables_in_sync(self):
+        import ebay_catalog_common
+        import ebay_to_omc
+
+        self.assertIs(ebay_to_omc.PUBLISHER_PREFIX_MAP, ebay_catalog_common.PUBLISHER_ALIASES)
+        self.assertIs(ebay_sold_search.PUBLISHER_CODE_ALIASES, ebay_catalog_common.PUBLISHER_ALIASES)
+        self.assertEqual(ebay_to_omc.canonicalize_publisher("Yvert & Tellier"), "YT")
+        self.assertEqual(ebay_sold_search.normalize_publisher_code("S.G."), "SG")
+        self.assertEqual(ebay_sold_search.normalize_publisher_code("KM#"), "KM")
+        self.assertEqual(ebay_sold_search.format_research_country_token("United Kingdom", "united kingdom"), "GB")
+        self.assertEqual(ebay_sold_search.format_research_country_token("United States", "usa"), "USA")
+
 
 if __name__ == "__main__":
     unittest.main()

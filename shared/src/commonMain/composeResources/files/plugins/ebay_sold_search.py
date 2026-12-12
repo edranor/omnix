@@ -36,6 +36,21 @@ from typing import Any
 from urllib.parse import quote_plus
 import webbrowser
 
+_PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
+if _PLUGIN_DIR not in sys.path:
+    sys.path.insert(0, _PLUGIN_DIR)
+
+from ebay_catalog_common import (  # noqa: E402
+    COUNTRY_RESEARCH_TOKENS,
+    COUNTRY_SEARCH_TERMS,
+    PREFERRED_PUBLISHERS,
+    PROTECTED_SERIES_PREFIXES,
+    PUBLISHER_ALIASES as PUBLISHER_CODE_ALIASES,
+    SEARCHABLE_PUBLISHER_CODES,
+    clean_whitespace,
+    normalize_publisher_code,
+)
+
 DEFAULT_SITE = "ebay.co.uk"
 DEFAULT_BATCH_SIZE = 15
 DEFAULT_MAX_TABS = 3
@@ -66,53 +81,6 @@ CATEGORY_SACAT_MAP: dict[str, str] = {
     "exonumia": "11116",
 }
 
-# Preferred publisher ordering when an item has multiple allCatalogs entries and no default catalogCode
-PREFERRED_PUBLISHERS = ("SG", "Sc", "Mi", "YT", "KM", "Spink")
-
-PUBLISHER_CODE_ALIASES: dict[str, str] = {
-    "stanley gibbons": "SG",
-    "stanley gibbons concise": "SG",
-    "gibbons": "SG",
-    "sg": "SG",
-    "scott": "Sc",
-    "sc": "Sc",
-    "michel": "Mi",
-    "mi": "Mi",
-    "yvert": "YT",
-    "yvert et tellier": "YT",
-    "yvert & tellier": "YT",
-    "yt": "YT",
-    "krause": "KM",
-    "krause mishler": "KM",
-    "km": "KM",
-    "spink": "Spink",
-}
-
-# Publisher codes that are meaningful as eBay search keywords
-SEARCHABLE_PUBLISHER_CODES: dict[str, str] = {
-    "SG": "SG",
-    "Sc": "Scott",
-    "Mi": "Michel",
-    "YT": "Yvert",
-    "KM": "KM",
-    "Spink": "Spink",
-}
-
-COUNTRY_SEARCH_TERMS: dict[str, str] = {
-    "great britain": '(GB,"Great Britain")',
-    "united kingdom": '(GB,"Great Britain")',
-    "united kingdom of great britain and northern ireland": '(GB,"Great Britain")',
-    "united kingdom of great britain & northern ireland": '(GB,"Great Britain")',
-    "uk": '(GB,"Great Britain")',
-    "gb": '(GB,"Great Britain")',
-    "united states": '(US,USA,"United States")',
-    "united states of america": '(US,USA,"United States")',
-    "usa": '(US,USA,"United States")',
-    "us": '(US,USA,"United States")',
-}
-
-# Catalog series prefixes that must NOT be stripped as a 2-letter ISO country prefix
-PROTECTED_SERIES_PREFIXES = {"ms", "sb", "pp", "fd", "bk", "pd", "os", "sg", "sc", "mi", "yt", "sn", "km"}
 LEADING_COUNTRY_PREFIX_RE = re.compile(r"^([A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?)[\s\-/]+([A-Za-z]{0,4}\d.*)$")
 LEADING_PUB_PREFIX_RE = re.compile(r"^([A-Za-z]+)\s*\.?\s*#?\s*(\d.*)$")
 NATURAL_SORT_RE = re.compile(r"(\d+)")
@@ -152,27 +120,6 @@ class SearchPlan:
     skipped_unscoped_items: int
     batches: list[SearchBatch] = field(default_factory=list)
     broad_sweeps: list[SearchBatch] = field(default_factory=list)
-
-
-def clean_whitespace(text: str) -> str:
-    return re.sub(r"\s+", " ", text or "").strip()
-
-
-def normalize_publisher_code(raw_code: str, raw_name: str = "") -> str:
-    for candidate in (raw_code, raw_name):
-        norm = clean_whitespace(candidate).lower()
-        if not norm:
-            continue
-        if norm in PUBLISHER_CODE_ALIASES:
-            return PUBLISHER_CODE_ALIASES[norm]
-        for alias, canon in PUBLISHER_CODE_ALIASES.items():
-            if len(alias) >= 4 and alias in norm:
-                return canon
-    c = clean_whitespace(raw_code)
-    # Ignore UUIDs or internal IDs like pub_1234
-    if c and len(c) <= 6 and re.fullmatch(r"[A-Za-z]+", c):
-        return c
-    return ""
 
 
 def strip_prefixes_for_search(raw_code: str, publisher_code: str, country_code: str = "") -> str:
@@ -358,13 +305,7 @@ def format_country_token(country_display: str, country_key: str) -> str:
 
 
 def format_research_country_token(country_display: str, country_key: str) -> str:
-    key = country_key.strip().lower()
-    if key in ("great britain", "united kingdom", "united kingdom of great britain and northern ireland",
-               "united kingdom of great britain & northern ireland", "uk", "gb"):
-        return "GB"
-    if key in ("united states", "united states of america", "usa", "us"):
-        return "USA"
-    return country_display
+    return COUNTRY_RESEARCH_TOKENS.get(country_key.strip().lower(), country_display)
 
 
 def build_ebay_sold_url(query: str, site: str = DEFAULT_SITE, sacat: str = "") -> str:

@@ -45,6 +45,17 @@ import re
 import sys
 from typing import Any
 
+_PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
+if _PLUGIN_DIR not in sys.path:
+    sys.path.insert(0, _PLUGIN_DIR)
+
+from ebay_catalog_common import (  # noqa: E402
+    COUNTRY_PATTERNS,
+    PUBLISHER_ALIASES as PUBLISHER_PREFIX_MAP,
+    canonicalize_publisher,
+    clean_whitespace,
+)
+
 OMC_FORMAT_VERSION = "omnix_market_comps_v1"
 GENERATOR_NAME = "omnix-ebay-to-omc/1.0"
 
@@ -65,79 +76,6 @@ MONTH_MAP: dict[str, int] = {
     "nov": 11, "november": 11, "novembre": 11,
     "dec": 12, "december": 12, "dez": 12, "dezember": 12, "decembre": 12,
 }
-
-# Publisher prefix aliases -> canonical OMC catalog_system code
-PUBLISHER_PREFIX_MAP: dict[str, str] = {
-    "sg": "SG",
-    "s.g": "SG",
-    "s.g.": "SG",
-    "gibbons": "SG",
-    "stanley gibbons": "SG",
-    "sc": "Sc",
-    "sc.": "Sc",
-    "scott": "Sc",
-    "mi": "Mi",
-    "mi.": "Mi",
-    "michel": "Mi",
-    "yt": "YT",
-    "y&t": "YT",
-    "yvert": "YT",
-    "km": "KM",
-    "km#": "KM",
-    "krause": "KM",
-    "spink": "Spink",
-}
-
-# Common countries for title detection (ordered longest-first to avoid partial matches)
-COUNTRY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"\b(?:great\s+britain|united\s+kingdom|g\.?b\.?|u\.?k\.?)\b", re.IGNORECASE), "Great Britain"),
-    (re.compile(r"\b(?:united\s+states|u\.?s\.?a\.?)\b", re.IGNORECASE), "United States"),
-    (re.compile(r"\bfalkland\s+is(?:lands|\.)?\b", re.IGNORECASE), "Falkland Islands"),
-    (re.compile(r"\bnew\s+zealand\b", re.IGNORECASE), "New Zealand"),
-    (re.compile(r"\bsouth\s+africa\b", re.IGNORECASE), "South Africa"),
-    (re.compile(r"\bhong\s+kong\b", re.IGNORECASE), "Hong Kong"),
-    (re.compile(r"\bisle\s+of\s+man\b", re.IGNORECASE), "Isle of Man"),
-    (re.compile(r"\bchannel\s+islands\b", re.IGNORECASE), "Channel Islands"),
-    (re.compile(r"\bbechuanaland\b", re.IGNORECASE), "Bechuanaland"),
-    (re.compile(r"\btrinidad\s+(?:&|and)\s+tobago\b", re.IGNORECASE), "Trinidad and Tobago"),
-    (re.compile(r"\bturks\s+(?:&|and)\s+caicos\b", re.IGNORECASE), "Turks and Caicos Islands"),
-    (re.compile(r"\bcayman\s+is(?:lands|\.)?\b", re.IGNORECASE), "Cayman Islands"),
-    (re.compile(r"\bsolomon\s+is(?:lands|\.)?\b", re.IGNORECASE), "Solomon Islands"),
-    (re.compile(r"\bst\.?\s+helena\b", re.IGNORECASE), "Saint Helena"),
-    (re.compile(r"\bst\.?\s+lucia\b", re.IGNORECASE), "Saint Lucia"),
-    (re.compile(r"\bst\.?\s+vincent\b", re.IGNORECASE), "Saint Vincent"),
-    (re.compile(r"\baustralia\b", re.IGNORECASE), "Australia"),
-    (re.compile(r"\bcanada\b", re.IGNORECASE), "Canada"),
-    (re.compile(r"\bgermany\b", re.IGNORECASE), "Germany"),
-    (re.compile(r"\bfrance\b", re.IGNORECASE), "France"),
-    (re.compile(r"\bitaly\b", re.IGNORECASE), "Italy"),
-    (re.compile(r"\bireland\b", re.IGNORECASE), "Ireland"),
-    (re.compile(r"\bguernsey\b", re.IGNORECASE), "Guernsey"),
-    (re.compile(r"\bjersey\b", re.IGNORECASE), "Jersey"),
-    (re.compile(r"\bgibraltar\b", re.IGNORECASE), "Gibraltar"),
-    (re.compile(r"\bmalta\b", re.IGNORECASE), "Malta"),
-    (re.compile(r"\bcyprus\b", re.IGNORECASE), "Cyprus"),
-    (re.compile(r"\bbermuda\b", re.IGNORECASE), "Bermuda"),
-    (re.compile(r"\bbarbados\b", re.IGNORECASE), "Barbados"),
-    (re.compile(r"\bbahamas\b", re.IGNORECASE), "Bahamas"),
-    (re.compile(r"\bjamaica\b", re.IGNORECASE), "Jamaica"),
-    (re.compile(r"\brhodesia\b", re.IGNORECASE), "Rhodesia"),
-    (re.compile(r"\bindia\b", re.IGNORECASE), "India"),
-    (re.compile(r"\bsingapore\b", re.IGNORECASE), "Singapore"),
-    (re.compile(r"\bmalaya\b", re.IGNORECASE), "Malaya"),
-    (re.compile(r"\bmalaysia\b", re.IGNORECASE), "Malaysia"),
-    (re.compile(r"\bjapan\b", re.IGNORECASE), "Japan"),
-    (re.compile(r"\bchina\b", re.IGNORECASE), "China"),
-    (re.compile(r"\bswitzerland\b", re.IGNORECASE), "Switzerland"),
-    (re.compile(r"\bnetherlands\b", re.IGNORECASE), "Netherlands"),
-    (re.compile(r"\bbelgium\b", re.IGNORECASE), "Belgium"),
-    (re.compile(r"\baustria\b", re.IGNORECASE), "Austria"),
-    (re.compile(r"\bspain\b", re.IGNORECASE), "Spain"),
-    (re.compile(r"\bportugal\b", re.IGNORECASE), "Portugal"),
-    (re.compile(r"\bsweden\b", re.IGNORECASE), "Sweden"),
-    (re.compile(r"\bnorway\b", re.IGNORECASE), "Norway"),
-    (re.compile(r"\bdenmark\b", re.IGNORECASE), "Denmark"),
-]
 
 # Price & currency patterns
 PRICE_RANGE_RE = re.compile(
@@ -302,10 +240,6 @@ class RawEbayListing:
     from_product_research: bool = False
 
 
-def clean_whitespace(text: str) -> str:
-    return re.sub(r"\s+", " ", text or "").strip()
-
-
 def clean_listing_title(raw: str) -> str:
     text = clean_whitespace(raw)
     text = TITLE_NOISE_RE.sub("", text).strip()
@@ -434,11 +368,6 @@ def extract_item_id_and_url(raw_url: str, fallback_id: str = "") -> tuple[str, s
     if PURE_ITEM_ID_RE.match(clean_fb):
         return clean_fb, url_str or f"https://www.ebay.co.uk/itm/{clean_fb}"
     return clean_fb, url_str
-
-
-def canonicalize_publisher(token: str) -> str:
-    norm = clean_whitespace(token).lower().rstrip("#")
-    return PUBLISHER_PREFIX_MAP.get(norm, PUBLISHER_PREFIX_MAP.get(norm.rstrip("."), token.strip()))
 
 
 def expand_abbreviated_end(start_str: str, end_str: str) -> str:
