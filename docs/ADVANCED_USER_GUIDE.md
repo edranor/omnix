@@ -1172,7 +1172,7 @@ To place catalog reference items onto digital pages for printing:
 
 ## 10. Settings & External Tools
 
-The **Settings** screen (accessible via the navigation drawer or top menu) organizes application-wide preferences across **11 categories**: **General**, **Financials**, **Valuation**, **Selling**, **Locations**, **Tools**, **Reports**, **Report Triggers**, **APIs**, **Importers**, and **Transformation Rules**.
+The **Settings** screen (accessible via the navigation drawer or top menu) organizes application-wide preferences into **Core** (**General**, **Financials**, **Valuation**, **Reports**, **Selling**) and **Advanced** (**Locations**, **Tools & Plugins**, **Report Triggers**, **APIs**, **Importers**, **Transformation Rules**) sections.
 
 ### General and Location Settings
 
@@ -1192,6 +1192,9 @@ Configure default filesystem directories for all data and configuration operatio
   - **Import Directory**: Staging folder for incoming CSV/JSON data files (default: `~/Documents/Omnix/Data/Imports/`).
   - **Export Directory**: Destination folder for exported CSV and JSON files (default: `~/Documents/Omnix/Data/Exports/`).
   - **Generated Files Directory**: Output directory where compiled PDF album pages and generated reports are saved (default: `~/Documents/Omnix/Data/Generated/`).
+  - **Workflow Overrides (collapsible, optional)**: Per-workflow overrides that inherit *Incoming Imports Location* when left blank:
+    - **Catalog Scans Location**: Folder for saved catalog page-scan baselines (JSON/CSV) and archived mobile photos.
+    - **Market Comps / Downloads Location**: Default starting directory seeded into sold-price OMC converter dialogs (`OMC_EXTRACTOR` plugins) and the **Import Sold Prices** (`.omc.json`) picker (e.g. `~/Downloads`).
 
 - **Configuration Locations**:
   - **UI Layouts Directory**: Folder containing Category UI Layout Blueprints (default: `~/Documents/Omnix/Config/Layouts/`).
@@ -1202,7 +1205,7 @@ Configure default filesystem directories for all data and configuration operatio
 ### External Tools & Custom Plugins
 Omnix supports an advanced **Two-Way Plugin Architecture**, allowing you to execute external scripts, applications, and web searches seamlessly from any item's detail view without bloating the core application. 
 
-You can configure tools via **Settings > Tools**:
+You can configure tools via **Settings > Tools & Plugins**:
 
 1. **Web URL Tools**: Launch a web search using placeholders. Example: `https://ebay.com/search?q={title}`. (Supported on both Desktop and Mobile).
 2. **Local App Tools**: Execute local binaries. Example: Launching an external image editor or a PDF generator, passing the `{id}` or `{image_path}` as a command-line argument. (Desktop only).
@@ -1237,6 +1240,17 @@ You can configure tools via **Settings > Tools**:
       - **Image Disk Exporter (`image_exporter.py`)**: Exports images from SQLite with SHA-256 deduplication and conflict resolution (`ON_IMAGE_CHANGED`).
       - **Sample Python Plugin (`samples/sample_plugin.py`)**: Starter script illustrating the Omnix `stdin`/`stdout` JSON protocol (`MANUAL`).
       - **React TSX Component (`react_exporter.js`)**: Compiles report ASTs into standalone typed `.tsx` components (`REPORT_EXPORTER` hook).
+      - **Sync Listing Prices to Valuation (`sync_listing_valuations.py`)**: Copies Storefront asking prices into inventory valuations while respecting locked items (`MANUAL` hook).
+      - **Catalog Page Image Extractor (`catalog_page_extractor.py`)**: Auto-orients and cleans photographed catalog pages and extracts state catalog baselines using Gemini, Ollama, or OpenCode Vision (`BASELINE_EXTRACTOR` hook).
+      - **eBay Multi-Item Sold Search (`ebay_sold_search.py`, uses `ebay_catalog_common.py`)**: Builds grouped eBay Sold Boolean OR searches (240/page) scoped by country, publisher, and category, with automatic 1-tab HTML batch checklists when batches exceed `--max-tabs` (default `3`, `MANUAL` hook; also wired directly into **Valuation Assistant → Comparable Sales & Spot → Search eBay Sold**).
+      - **Sold-Price OMC Converters (`OMC_EXTRACTOR` hook)**: Zero-dependency stdlib Python converters surfaced under **Valuation Assistant → Comparable Sales & Spot → Convert Auction / eBay File** (sharing `omc_common.py` and `ebay_catalog_common.py`):
+        - **eBay Sold (HTML / CSV)** (`ebay_to_omc.py`): Saved eBay Sold search pages, Seller Hub Product Research, or CSV/TSV exports.
+        - **UPA Auction PDFs** (`upa_to_omc.py`): Universal Philatelic Auctions Catalogue + Prices Realised PDFs.
+        - **StampAuctionNetwork (SAN)** (`san_to_omc.py`): Saved SAN Prices Realized HTML tables or CSV/TSV exports with optional buyer's premium.
+        - **Delcampe Closed Sales** (`delcampe_to_omc.py`): Saved Delcampe Closed Sales HTML cards or CSV/TSV with EN/FR/DE grade & European price parsing.
+        - **NumisBids Auction Results** (`numisbids_to_omc.py`): Saved NumisBids coin & banknote results (KM#, Spink, RIC, Crawford, Sear, Pick, Friedberg, Yeoman, Davenport).
+        - **Sixbid Auction Archive** (`sixbid_to_omc.py`): Saved Sixbid coin & banknote archives with European/Swiss price formats (`1.250 €`, `CHF 1'400`).
+        - **Generic CSV / TSV** (`csv_to_omc.py`): Any custom sold-prices spreadsheet with auto-delimiter/header normalization and column-name overrides.
       - *Additional extracted utilities for manual **Add Tool** registration:* `image_search_bridge.py`, `british_penny_fix.py`, `pre_decimal_converter.py`, and `enrich_catalog.py`.
       - *Note*: If you ever modify these scripts and wish to revert to factory versions, click **Restore Plugin Files** in the Install Built-in Plugins dialog.
 

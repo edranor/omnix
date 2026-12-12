@@ -13,13 +13,23 @@ To ensure zero-configuration, 1-click installation on desktop and consistent dis
 
 ```
 plugin_tests/
-├── README.md               # This file
-├── run_tests.py            # Python test suite runner
-└── tests/                  # Automated tests targeting canonical Compose Resources plugins
+├── README.md                          # This file
+├── run_tests.py                       # Python test suite runner
+└── tests/                             # Automated tests targeting canonical Compose Resources plugins
     ├── test_british_penny_fix.py
+    ├── test_catalog_page_extractor.py
+    ├── test_csv_to_omc.py
+    ├── test_delcampe_to_omc.py
+    ├── test_ebay_sold_search.py
+    ├── test_ebay_to_omc.py
     ├── test_event_hook_tester.py
     ├── test_image_indexer.py
-    └── test_pre_decimal_converter.py
+    ├── test_numisbids_to_omc.py
+    ├── test_pre_decimal_converter.py
+    ├── test_san_to_omc.py
+    ├── test_sixbid_to_omc.py
+    ├── test_sync_listing_valuations.py
+    └── test_upa_to_omc.py
 ```
 
 ## Running Plugin Tests
