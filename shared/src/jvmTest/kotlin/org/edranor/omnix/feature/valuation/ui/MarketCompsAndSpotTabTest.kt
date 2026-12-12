@@ -23,7 +23,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.settings.presentation.StandalonePluginRunResult
 import org.edranor.omnix.feature.valuation.domain.CompValuationDriftItem
 import org.edranor.omnix.feature.valuation.presentation.QuickPricingGridState
 import org.edranor.omnix.feature.valuation.presentation.ValuationToolsUiState
@@ -75,12 +74,10 @@ class MarketCompsAndSpotTabTest {
                     onFetchSpotRatesOnline = {},
                     onApplyCompMedian = {},
                     onOpenReferenceItem = {},
-                    omcConverterCallbacks =
-                        OmcConverterCallbacks(
-                            resolveInputFields = { emptyList() },
-                            onRunConverter = { _, _, _, _ -> StandalonePluginRunResult(isOk = true) },
-                            onLaunchEbaySoldSearch = { items, pubCode -> quickPricingCalls.add(items to pubCode) },
-                            onLaunchEbaySoldSearchByIds = { ids, pubCode -> byIdCalls.add(ids to pubCode) },
+                    ebaySoldSearchCallbacks =
+                        EbaySoldSearchCallbacks(
+                            onSearchItems = { items, pubCode -> quickPricingCalls.add(items to pubCode) },
+                            onSearchItemIds = { ids, pubCode -> byIdCalls.add(ids to pubCode) },
                         ),
                 )
             }

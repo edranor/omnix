@@ -100,8 +100,14 @@ internal data class OmcConverterCallbacks(
         values: Map<String, String>,
         rawJsonOverride: String?,
     ) -> StandalonePluginRunResult,
-    val onLaunchEbaySoldSearch: ((items: List<ReferenceItemModel>, preferredPublisherCode: String?) -> Unit)? = null,
-    val onLaunchEbaySoldSearchByIds: ((referenceItemIds: List<String>, preferredPublisherCode: String?) -> Unit)? = null,
+)
+
+/**
+ * Callbacks for launching multi-item eBay Sold searches from [MarketCompsAndSpotTab].
+ */
+internal data class EbaySoldSearchCallbacks(
+    val onSearchItems: (items: List<ReferenceItemModel>, preferredPublisherCode: String?) -> Unit,
+    val onSearchItemIds: (referenceItemIds: List<String>, preferredPublisherCode: String?) -> Unit,
 )
 
 /**
@@ -117,6 +123,7 @@ internal fun MarketCompsAndSpotTab(
     onOpenReferenceItem: (String) -> Unit,
     omcImportCallbacks: OmcImportDialogCallbacks? = null,
     omcConverterCallbacks: OmcConverterCallbacks? = null,
+    ebaySoldSearchCallbacks: EbaySoldSearchCallbacks? = null,
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var driftOnly by remember { mutableStateOf(false) }
@@ -221,9 +228,7 @@ internal fun MarketCompsAndSpotTab(
                 singleLine = true,
                 modifier = Modifier.width(290.dp),
             )
-            val launchEbaySearch = omcConverterCallbacks?.onLaunchEbaySoldSearch
-            val launchEbaySearchByIds = omcConverterCallbacks?.onLaunchEbaySoldSearchByIds
-            if (supportsLocalPlugins && (launchEbaySearch != null || launchEbaySearchByIds != null)) {
+            if (supportsLocalPlugins && ebaySoldSearchCallbacks != null) {
                 Box {
                     OutlinedButton(onClick = { showEbaySearchMenu = true }) {
                         Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -236,26 +241,26 @@ internal fun MarketCompsAndSpotTab(
                     ) {
                         DropdownMenuItem(
                             text = { Text("Catalog Pricing Filter (${filteredQuickPricingItems.size})") },
-                            enabled = filteredQuickPricingItems.isNotEmpty() && launchEbaySearch != null,
+                            enabled = filteredQuickPricingItems.isNotEmpty(),
                             onClick = {
                                 showEbaySearchMenu = false
-                                launchEbaySearch?.invoke(filteredQuickPricingItems, activeQuickPricingPublisherCode)
+                                ebaySoldSearchCallbacks.onSearchItems(filteredQuickPricingItems, activeQuickPricingPublisherCode)
                             },
                         )
                         DropdownMenuItem(
                             text = { Text("Owned Missing Comps (${ownedMissingCompIds.size})") },
-                            enabled = ownedMissingCompIds.isNotEmpty() && launchEbaySearchByIds != null,
+                            enabled = ownedMissingCompIds.isNotEmpty(),
                             onClick = {
                                 showEbaySearchMenu = false
-                                launchEbaySearchByIds?.invoke(ownedMissingCompIds, null)
+                                ebaySoldSearchCallbacks.onSearchItemIds(ownedMissingCompIds, null)
                             },
                         )
                         DropdownMenuItem(
                             text = { Text("Stale Comps >24m (${staleCompRefIds.size})") },
-                            enabled = staleCompRefIds.isNotEmpty() && launchEbaySearchByIds != null,
+                            enabled = staleCompRefIds.isNotEmpty(),
                             onClick = {
                                 showEbaySearchMenu = false
-                                launchEbaySearchByIds?.invoke(staleCompRefIds, null)
+                                ebaySoldSearchCallbacks.onSearchItemIds(staleCompRefIds, null)
                             },
                         )
                     }

@@ -829,33 +829,29 @@ class ValuationToolsViewModel(
             { cachedProtectedIds }, valuationRepository, collectibleSetRepository, referenceItemsRepository,
             publishersRepository, processLauncher ?: externalToolsLauncher?.let(::DefaultPlatformProcessLauncher),
             fileSystemManager ?: externalToolsLauncher?.let(::DefaultFileSystemManager), bundledPluginsManager,
-            settingsRepository, customToolsManager,
+            settingsRepository,
         ) { msg ->
             cachedComps = valuationRepository.getAllMarketComps().firstOrNull().orEmpty()
             refreshInventoryMetricsInPlace(msg, PortfolioSnapshotTrigger.BATCH_APPLY)
         }
     }
 
-    /** Launches `ebay_sold_search.py` for [items] and surfaces the launcher feedback in the snackbar. */
-    fun launchEbaySoldSearch(
-        items: List<ReferenceItemModel>,
-        preferredPublisherCode: String? = null,
-    ) {
-        viewModelScope.launch {
-            val msg = omcImport.launchEbaySoldSearch(items, preferredPublisherCode)
-            _state.update { it.copy(statusMessage = msg) }
-        }
-    }
-
-    /** Resolves [referenceItemIds] (including items beyond the preview cap) and launches `ebay_sold_search.py`. */
-    fun launchEbaySoldSearchByIds(
-        referenceItemIds: List<String>,
-        preferredPublisherCode: String? = null,
-    ) {
-        viewModelScope.launch {
-            val msg = omcImport.launchEbaySoldSearchByIds(referenceItemIds, preferredPublisherCode)
-            _state.update { it.copy(statusMessage = msg) }
-        }
+    /** Delegate handling multi-item eBay Sold browser searches from Valuation Assistant tabs. */
+    val ebaySoldSearch: EbaySoldSearchHandler by lazy {
+        EbaySoldSearchHandler(
+            scope = viewModelScope,
+            stateProvider = { _state.value },
+            deps =
+                EbaySoldSearchDeps(
+                    referenceItemsRepository,
+                    processLauncher ?: externalToolsLauncher?.let(::DefaultPlatformProcessLauncher),
+                    fileSystemManager ?: externalToolsLauncher?.let(::DefaultFileSystemManager),
+                    bundledPluginsManager,
+                    settingsRepository,
+                    customToolsManager,
+                ),
+            onStatusMessage = { msg -> _state.update { it.copy(statusMessage = msg) } },
+        )
     }
 
     /** Loads an image blob from local/database storage for reference item thumbnails. */
