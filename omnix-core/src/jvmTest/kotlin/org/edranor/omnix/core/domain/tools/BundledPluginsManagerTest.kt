@@ -183,6 +183,10 @@ class BundledPluginsManagerTest {
             assertTrue(sanFile.exists(), "san_to_omc.py should exist")
             assertTrue(sanFile.readText().contains("omnix-san-to-omc"))
 
+            val delcampeFile = File(tempDir, "delcampe_to_omc.py")
+            assertTrue(delcampeFile.exists(), "delcampe_to_omc.py should exist")
+            assertTrue(delcampeFile.readText().contains("omnix-delcampe-to-omc"))
+
             val readmeFile = File(tempDir, "README.md")
             assertTrue(readmeFile.exists(), "README.md should exist")
             assertTrue(readmeFile.readText().contains("Omnix Local Plugins"))
@@ -285,6 +289,12 @@ class BundledPluginsManagerTest {
             assertTrue(sanPlugin.files.contains("omc_common.py"))
             assertTrue(sanPlugin.files.contains("ebay_catalog_common.py"))
             assertTrue(sanPlugin.inputFields.any { it.key == "input_path" })
+
+            val delcampePlugin = plugins.first { it.id == "builtin_delcampe_to_omc" }
+            assertEquals(ToolHook.OMC_EXTRACTOR, delcampePlugin.hook)
+            assertTrue(delcampePlugin.files.contains("delcampe_to_omc.py"))
+            assertTrue(delcampePlugin.files.contains("omc_common.py"))
+            assertTrue(delcampePlugin.files.contains("ebay_catalog_common.py"))
         }
 
     @Test
