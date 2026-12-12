@@ -217,8 +217,9 @@ COIN_CONTEXT_RE = re.compile(
 GENERIC_MINT_RE = re.compile(r"\bmint\b", re.IGNORECASE)
 BEST_OFFER_TEXT_RE = re.compile(r"\bbest\s+offer\s+accepted\b", re.IGNORECASE)
 GHOST_TITLE_RE = re.compile(r"^\s*shop\s+on\s+ebay\s*$", re.IGNORECASE)
-TITLE_NOISE_RE = re.compile(
-    r"(?:^new\s+listing\s*[-:|]?\s*|opens\s+in\s+a\s+new\s+window\s+or\s+tab.*$|\bderosnops\b.*$)",
+TITLE_LEADING_NOISE_RE = re.compile(r"^new\s+listing\s*[-:|]?\s*", re.IGNORECASE)
+TITLE_TRAILING_NOISE_RE = re.compile(
+    r"(?:opens\s+in\s+a\s+new\s+window\s+or\s+tab.*$|\bderosnops\b.*$)",
     re.IGNORECASE,
 )
 
@@ -242,8 +243,8 @@ class RawEbayListing:
 
 def clean_listing_title(raw: str) -> str:
     text = clean_whitespace(raw)
-    text = TITLE_NOISE_RE.sub("", text).strip()
-    text = TITLE_NOISE_RE.sub("", text).strip()
+    text = TITLE_LEADING_NOISE_RE.sub("", text).strip()
+    text = TITLE_TRAILING_NOISE_RE.sub("", text).strip()
     return text
 
 

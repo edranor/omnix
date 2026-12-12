@@ -551,6 +551,20 @@ class TestEbayToOmcPlugin(unittest.TestCase):
         self.assertEqual(comp["catalog_code"], "493")
         self.assertEqual(comp["currency"], "EUR")
 
+    def test_clean_listing_title_strips_leading_and_trailing_noise_independently(self):
+        self.assertEqual(
+            ebay_to_omc.clean_listing_title("New Listing: GB SG 509 2s6d MNH Opens in a new window or tab"),
+            "GB SG 509 2s6d MNH",
+        )
+        self.assertEqual(
+            ebay_to_omc.clean_listing_title("NEW LISTING - GB SG 510 5s Red derosnops extra"),
+            "GB SG 510 5s Red",
+        )
+        self.assertEqual(
+            ebay_to_omc.clean_listing_title("  GB   SG 511   10s   Used  "),
+            "GB SG 511 10s Used",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
