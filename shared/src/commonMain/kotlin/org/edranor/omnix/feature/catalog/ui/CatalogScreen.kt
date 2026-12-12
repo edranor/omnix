@@ -484,6 +484,7 @@ fun CatalogScreen(
                         }
                     },
                     isSidebarActive = if (isWideScreen) isSidebarVisible else isDrawerOpen,
+                    isThematicMode = state.sidebarMode == CatalogSidebarMode.THEMATIC,
                 )
             },
         ) { padding ->

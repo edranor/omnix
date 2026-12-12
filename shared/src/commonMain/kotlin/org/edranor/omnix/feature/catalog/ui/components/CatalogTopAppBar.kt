@@ -126,6 +126,7 @@ fun CatalogTopAppBar(
     onLaunchAiStampSearch: (() -> Unit)? = null,
     onToggleSidebar: (() -> Unit)? = null,
     isSidebarActive: Boolean = false,
+    isThematicMode: Boolean = false,
 ) {
     TopAppBar(
         title = {
@@ -195,7 +196,7 @@ fun CatalogTopAppBar(
             }
         },
         actions = {
-            if (collectibleSets.isNotEmpty()) {
+            if (!isThematicMode && collectibleSets.isNotEmpty()) {
                 SetSelectorChip(
                     collectibleSets = collectibleSets,
                     selectedSetId = selectedSetId,

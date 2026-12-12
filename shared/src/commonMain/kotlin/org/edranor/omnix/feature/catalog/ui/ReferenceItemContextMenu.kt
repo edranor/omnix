@@ -38,7 +38,6 @@ import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.api.ActiveItemInfo
 import org.edranor.omnix.feature.api.ActiveItemTracker
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.ui.components.OmnixDropdownMenu
 
 /**
  * A context menu that provides actions for a specific [ReferenceItemModel].
@@ -132,7 +132,7 @@ fun ReferenceItemContextMenu(
             )
         }
 
-        DropdownMenu(
+        OmnixDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {

@@ -812,4 +812,50 @@ class CatalogTopAppBarTest {
         composeTestRule.waitForIdle()
         assertTrue(toggleClicked)
     }
+
+    @Test
+    fun testCatalogTopAppBar_hidesSetSelectorChip_whenThematicModeActive() {
+        val sampleSet =
+            CollectibleSetModel(
+                id = "set-1",
+                categoryId = "cat-1",
+                name = "1935 Jubilee",
+                memberItemsCount = 4,
+            )
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories =
+                    listOf(
+                        CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null),
+                    ),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 42L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+                collectibleSets = listOf(sampleSet),
+                isThematicMode = true,
+            )
+        }
+
+        composeTestRule.onNodeWithText("All Sets").assertDoesNotExist()
+    }
 }
