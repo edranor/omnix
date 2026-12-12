@@ -75,4 +75,33 @@ class SettingsLocationsTabTest {
         composeTestRule.onNodeWithText("Market Comps / Downloads Location").assertIsDisplayed()
         composeTestRule.onNodeWithText("/home/user/Downloads").assertIsDisplayed()
     }
+
+    @Test
+    fun workflowOverrides_whenNoneCustomized_showsInheritingSubtitle() {
+        composeTestRule.setContent {
+            MaterialTheme {
+                SettingsLocationsTab(
+                    state = SettingsViewState(),
+                    onSelectDirectory = { _, _, _ -> },
+                    onUpdateDefaultDatabaseLocation = {},
+                    onUpdateDefaultBackupLocation = {},
+                    onUpdateDefaultImportLocation = {},
+                    onUpdateCatalogScansLocation = {},
+                    onUpdateCompsDownloadsLocation = {},
+                    onUpdateDefaultExportLocation = {},
+                    onUpdateEditorDocumentsLocation = {},
+                    onUpdateAlbumEasyOutputLocation = {},
+                    onUpdateDefaultLayoutsLocation = {},
+                    onUpdateTemplatesLocation = {},
+                    onUpdateReferenceDataLocation = {},
+                    onUpdatePluginsLocation = {},
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule
+            .onNodeWithText("Optional per-workflow folders (inheriting Incoming Imports)")
+            .assertIsDisplayed()
+    }
 }

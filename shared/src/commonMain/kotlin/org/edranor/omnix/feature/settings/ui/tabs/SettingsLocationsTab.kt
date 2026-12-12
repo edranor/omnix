@@ -93,16 +93,13 @@ fun SettingsLocationsTab(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "Databases, backups, imports, catalog scans, exports, reports, and album pages.",
+                        text = "Databases, backups, imports, exports, reports, album pages, and workflow overrides.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
 
                 LocationSettingRow(
                     title = "Databases Location",
@@ -112,10 +109,7 @@ fun SettingsLocationsTab(
                     onUpdatePath = onUpdateDefaultDatabaseLocation,
                 )
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
 
                 LocationSettingRow(
                     title = "Backups Location",
@@ -125,10 +119,7 @@ fun SettingsLocationsTab(
                     onUpdatePath = onUpdateDefaultBackupLocation,
                 )
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
 
                 LocationSettingRow(
                     title = "Incoming Imports Location",
@@ -138,10 +129,7 @@ fun SettingsLocationsTab(
                     onUpdatePath = onUpdateDefaultImportLocation,
                 )
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
 
                 LocationSettingRow(
                     title = "Destination Exports Location",
@@ -151,10 +139,7 @@ fun SettingsLocationsTab(
                     onUpdatePath = onUpdateDefaultExportLocation,
                 )
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
 
                 LocationSettingRow(
                     title = "Generated Reports Location",
@@ -164,10 +149,7 @@ fun SettingsLocationsTab(
                     onUpdatePath = onUpdateEditorDocumentsLocation,
                 )
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
 
                 LocationSettingRow(
                     title = "Generated Pages Location",
@@ -177,10 +159,7 @@ fun SettingsLocationsTab(
                     onUpdatePath = onUpdateAlbumEasyOutputLocation,
                 )
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
 
                 WorkflowOverridesSection(
                     state = state,
@@ -213,10 +192,7 @@ fun SettingsLocationsTab(
                     )
                 }
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
 
                 LocationSettingRow(
                     title = "UI Layouts Location",
@@ -226,10 +202,7 @@ fun SettingsLocationsTab(
                     onUpdatePath = onUpdateDefaultLayoutsLocation,
                 )
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
 
                 LocationSettingRow(
                     title = "Templates Location",
@@ -239,10 +212,7 @@ fun SettingsLocationsTab(
                     onUpdatePath = onUpdateTemplatesLocation,
                 )
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
 
                 LocationSettingRow(
                     title = "Reference Data Location",
@@ -252,10 +222,7 @@ fun SettingsLocationsTab(
                     onUpdatePath = onUpdateReferenceDataLocation,
                 )
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
 
                 LocationSettingRow(
                     title = "Plugins Location",
@@ -323,10 +290,7 @@ private fun WorkflowOverridesSection(
 
         AnimatedVisibility(visible = expanded) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
                 LocationSettingRow(
                     title = "Catalog Scans Location",
                     path = state.catalogScansLocation,
@@ -334,10 +298,7 @@ private fun WorkflowOverridesSection(
                     onSelectDirectory = onSelectDirectory,
                     onUpdatePath = onUpdateCatalogScansLocation,
                 )
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
+                LocationCardDivider()
                 LocationSettingRow(
                     title = "Market Comps / Downloads Location",
                     path = state.compsDownloadsLocation,
@@ -348,6 +309,14 @@ private fun WorkflowOverridesSection(
             }
         }
     }
+}
+
+@Composable
+private fun LocationCardDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+        thickness = 1.dp,
+    )
 }
 
 @Composable
