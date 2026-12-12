@@ -47,6 +47,23 @@ class SettingsSidebarTest {
     }
 
     @Test
+    fun buildSettingsCategories_omitsLocationsAndApisWhenUnsupported() {
+        val categories =
+            buildSettingsCategories(
+                supportsDirectoryPicker = false,
+                supportsApis = false,
+                supportsLocalPlugins = false,
+            )
+        val ids = categories.map { it.id }
+
+        assertEquals(
+            listOf("general", "financials", "valuation", "reports", "selling", "tools", "triggers", "importers", "transformation_rules"),
+            ids,
+        )
+        assertEquals("Tools", categories.first { it.id == "tools" }.title)
+    }
+
+    @Test
     fun sidebar_rendersCoreAndAdvancedHeadersAndSelectsClickedCategory() {
         val categories =
             buildSettingsCategories(

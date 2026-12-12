@@ -162,10 +162,11 @@ fun SettingsScreen(
         )
     }
 
+    val supportsDirectoryPicker = onSelectDirectory != null
     val categories =
-        remember(onSelectDirectory, supportsApis) {
+        remember(supportsDirectoryPicker, supportsApis) {
             buildSettingsCategories(
-                supportsDirectoryPicker = onSelectDirectory != null,
+                supportsDirectoryPicker = supportsDirectoryPicker,
                 supportsApis = supportsApis,
                 supportsLocalPlugins = supportsLocalPlugins,
             )
