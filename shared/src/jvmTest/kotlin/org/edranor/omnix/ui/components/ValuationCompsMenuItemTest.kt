@@ -19,9 +19,13 @@ package org.edranor.omnix.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.core.domain.tools.CustomToolType
+import org.edranor.omnix.core.domain.tools.ToolHook
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -67,5 +71,69 @@ class ValuationCompsMenuItemTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(VALUATION_COMPS_MENU_LABEL).assertDoesNotExist()
+    }
+
+    @Test
+    fun overflowPluginsMenuSection_hidesWhenNoTableContextPluginsInstalled() {
+        val nonTablePlugin =
+            CustomTool(
+                id = "t-1",
+                name = "OMC Converter",
+                type = CustomToolType.LOCAL_PLUGIN,
+                path = "python3",
+                arguments = "ebay_to_omc.py --ipc",
+                hook = ToolHook.OMC_EXTRACTOR,
+                showInTableContext = false,
+            )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                Column {
+                    OverflowPluginsMenuSection(
+                        tools = listOf(nonTablePlugin),
+                        onDismissMenu = {},
+                        onExecuteTool = {},
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("PLUGINS").assertDoesNotExist()
+        composeTestRule.onNodeWithText("OMC Converter").assertDoesNotExist()
+    }
+
+    @Test
+    fun overflowPluginsMenuSection_rendersHeaderAndTriggersDismissBeforeExecute() {
+        val events = mutableListOf<String>()
+        val tablePlugin =
+            CustomTool(
+                id = "builtin_ebay_sold_search",
+                name = "eBay Multi-Item Sold Search",
+                type = CustomToolType.LOCAL_PLUGIN,
+                path = "python3",
+                arguments = "ebay_sold_search.py",
+                hook = ToolHook.MANUAL,
+                showInTableContext = true,
+            )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                Column {
+                    OverflowPluginsMenuSection(
+                        tools = listOf(tablePlugin),
+                        onDismissMenu = { events.add("dismiss") },
+                        onExecuteTool = { events.add("run:${it.id}") },
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("PLUGINS").assertIsDisplayed()
+        composeTestRule.onNodeWithText("eBay Multi-Item Sold Search").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf("dismiss", "run:builtin_ebay_sold_search"), events)
     }
 }

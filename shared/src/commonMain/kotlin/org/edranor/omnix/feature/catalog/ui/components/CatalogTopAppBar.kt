@@ -59,6 +59,7 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.CategorySelectorChip
 import org.edranor.omnix.ui.components.DatasetSelectorChip
 import org.edranor.omnix.ui.components.OmnixDropdownMenu
+import org.edranor.omnix.ui.components.OverflowPluginsMenuSection
 import org.edranor.omnix.ui.components.SetSelectorChip
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.ValuationCompsMenuItem
@@ -509,6 +510,18 @@ fun CatalogTopAppBar(
                                 showMoreActionsMenu = false
                             },
                         )
+                        ValuationCompsMenuItem(
+                            onOpenValuationComps = onOpenValuationComps,
+                            onDismissMenu = { showMoreActionsMenu = false },
+                        )
+
+                        OverflowPluginsMenuSection(
+                            tools = tools,
+                            onDismissMenu = { showMoreActionsMenu = false },
+                            onExecuteTool = onExecuteBulkTool,
+                        )
+
+                        HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text("Delete $totalCount Items") },
                             leadingIcon = {
@@ -522,36 +535,6 @@ fun CatalogTopAppBar(
                                 showMoreActionsMenu = false
                             },
                         )
-
-                        ValuationCompsMenuItem(
-                            onOpenValuationComps = onOpenValuationComps,
-                            onDismissMenu = { showMoreActionsMenu = false },
-                        )
-
-                        val localPlugins =
-                            tools.filter {
-                                it.type == org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN &&
-                                    it.supportsItemContext &&
-                                    it.showInTableContext
-                            }
-                        if (localPlugins.isNotEmpty()) {
-                            HorizontalDivider()
-                            localPlugins.forEach { tool ->
-                                DropdownMenuItem(
-                                    text = { Text(tool.name) },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Outlined.DisplaySettings,
-                                            contentDescription = tool.name,
-                                        )
-                                    },
-                                    onClick = {
-                                        showMoreActionsMenu = false
-                                        onExecuteBulkTool(tool)
-                                    },
-                                )
-                            }
-                        }
                     }
                 }
             }

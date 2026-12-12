@@ -17,13 +17,21 @@
 
 package org.edranor.omnix.ui.components
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
+import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.core.domain.tools.CustomToolType
 
 const val VALUATION_COMPS_MENU_LABEL = "Valuation Assistant (Sold Prices)"
 
@@ -54,4 +62,48 @@ fun ValuationCompsMenuItem(
             onOpenValuationComps()
         },
     )
+}
+
+/**
+ * Shared overflow-menu section that lists installed table-context local plugins under a subtle
+ * "PLUGINS" label. Renders nothing when no eligible plugins are installed so beginners aren't
+ * shown empty plugin chrome.
+ */
+@Composable
+fun OverflowPluginsMenuSection(
+    tools: List<CustomTool>,
+    onDismissMenu: () -> Unit,
+    onExecuteTool: (CustomTool) -> Unit,
+) {
+    val localPlugins =
+        tools.filter {
+            it.type == CustomToolType.LOCAL_PLUGIN &&
+                it.supportsItemContext &&
+                it.showInTableContext
+        }
+    if (localPlugins.isEmpty()) return
+
+    HorizontalDivider()
+    Text(
+        text = "PLUGINS",
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+    )
+    localPlugins.forEach { tool ->
+        DropdownMenuItem(
+            text = { Text(tool.name) },
+            leadingIcon = {
+                Icon(
+                    Icons.Outlined.DisplaySettings,
+                    contentDescription = tool.name,
+                )
+            },
+            onClick = {
+                onDismissMenu()
+                onExecuteTool(tool)
+            },
+        )
+    }
 }

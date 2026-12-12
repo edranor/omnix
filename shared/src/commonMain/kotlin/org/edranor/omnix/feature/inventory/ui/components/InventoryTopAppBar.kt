@@ -68,7 +68,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.domain.tools.CustomTool
-import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
@@ -78,6 +77,7 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.CategorySelectorChip
 import org.edranor.omnix.ui.components.DatasetSelectorChip
 import org.edranor.omnix.ui.components.OmnixDropdownMenu
+import org.edranor.omnix.ui.components.OverflowPluginsMenuSection
 import org.edranor.omnix.ui.components.SetSelectorChip
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.ValuationCompsMenuItem
@@ -426,28 +426,11 @@ fun InventoryTopAppBar(
                             onDismissMenu = { showMoreActionsMenu = false },
                         )
 
-                        val localPlugins =
-                            customTools.filter {
-                                it.type == CustomToolType.LOCAL_PLUGIN && it.supportsItemContext && it.showInTableContext
-                            }
-                        if (localPlugins.isNotEmpty()) {
-                            HorizontalDivider()
-                            localPlugins.forEach { tool ->
-                                DropdownMenuItem(
-                                    text = { Text(tool.name) },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Outlined.DisplaySettings,
-                                            contentDescription = tool.name,
-                                        )
-                                    },
-                                    onClick = {
-                                        showMoreActionsMenu = false
-                                        onExecuteBulkTool(tool)
-                                    },
-                                )
-                            }
-                        }
+                        OverflowPluginsMenuSection(
+                            tools = customTools,
+                            onDismissMenu = { showMoreActionsMenu = false },
+                            onExecuteTool = onExecuteBulkTool,
+                        )
 
                         HorizontalDivider()
                         DropdownMenuItem(
