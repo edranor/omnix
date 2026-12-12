@@ -46,6 +46,7 @@ import kotlin.uuid.ExperimentalUuidApi
  * @param onSelectFile Optional callback to open a native file picker when launching standalone plugins.
  * @param onSelectDirectory Optional callback to open a native directory picker when launching standalone plugins.
  * @param defaultDir Optional default directory seeded into standalone plugin file pickers.
+ * @param compsDownloadsDir Optional default directory seeded into OMC converter plugin file pickers.
  */
 @OptIn(ExperimentalUuidApi::class)
 @Composable
@@ -54,6 +55,7 @@ fun CustomToolsSettingsPanel(
     onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     defaultDir: String = "",
+    compsDownloadsDir: String = "",
 ) {
     val state = viewModel.state.collectAsState()
     val tools = state.value.tools
@@ -259,7 +261,12 @@ fun CustomToolsSettingsPanel(
         RunPluginDialog(
             tool = activeRunningTool,
             description = viewModel.descriptionForTool(activeRunningTool),
-            defaultDir = defaultDir,
+            defaultDir =
+                if (activeRunningTool.hook == ToolHook.OMC_EXTRACTOR) {
+                    compsDownloadsDir.ifEmpty { defaultDir }
+                } else {
+                    defaultDir
+                },
             resolveInputFields = { viewModel.resolveInputFields(it) },
             onRunPlugin = { targetTool, fields, inputValues, rawJson ->
                 viewModel.runStandalonePlugin(targetTool, fields, inputValues, rawJson)

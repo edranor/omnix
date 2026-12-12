@@ -107,7 +107,7 @@ internal fun OmcSourceInputStep(
                     value = omcFilePath,
                     onValueChange = onOmcFilePathChange,
                     dialogTitle = "Select OMC JSON File",
-                    defaultDir = state.defaultImportDir,
+                    defaultDir = state.compsDownloadsDir.ifEmpty { state.defaultImportDir },
                     onSelectFile = onSelectFile,
                 )
             }

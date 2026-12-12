@@ -311,6 +311,14 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _catalogScansLocation.value = path
     }
 
+    private val _compsDownloadsLocation = MutableStateFlow(getSetting("comps_downloads_location", ""))
+    override val compsDownloadsLocation: StateFlow<String> = _compsDownloadsLocation.asStateFlow()
+
+    override fun updateCompsDownloadsLocation(path: String) {
+        upsertSetting("comps_downloads_location", path)
+        _compsDownloadsLocation.value = path
+    }
+
     private val _defaultExportLocation = MutableStateFlow(getSetting("default_export_location", ""))
     override val defaultExportLocation: StateFlow<String> = _defaultExportLocation.asStateFlow()
 

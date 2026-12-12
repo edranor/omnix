@@ -17,6 +17,8 @@
 
 package org.edranor.omnix.feature.settings.ui.tabs
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -59,6 +63,7 @@ fun SettingsLocationsTab(
     onUpdateDefaultBackupLocation: (String) -> Unit,
     onUpdateDefaultImportLocation: (String) -> Unit,
     onUpdateCatalogScansLocation: (String) -> Unit = {},
+    onUpdateCompsDownloadsLocation: (String) -> Unit = {},
     onUpdateDefaultExportLocation: (String) -> Unit,
     onUpdateEditorDocumentsLocation: (String) -> Unit,
     onUpdateAlbumEasyOutputLocation: (String) -> Unit,
@@ -139,19 +144,6 @@ fun SettingsLocationsTab(
                 )
 
                 LocationSettingRow(
-                    title = "Catalog Scans Location",
-                    path = state.catalogScansLocation,
-                    defaultPath = state.defaultImportLocation.ifEmpty { "Documents/Omnix/Data/Imports" },
-                    onSelectDirectory = onSelectDirectory,
-                    onUpdatePath = onUpdateCatalogScansLocation,
-                )
-
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
-
-                LocationSettingRow(
                     title = "Destination Exports Location",
                     path = state.defaultExportLocation,
                     defaultPath = "Documents/Omnix/Data/Exports",
@@ -183,6 +175,18 @@ fun SettingsLocationsTab(
                     defaultPath = "Documents/Omnix/Data/Generated",
                     onSelectDirectory = onSelectDirectory,
                     onUpdatePath = onUpdateAlbumEasyOutputLocation,
+                )
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
+                )
+
+                WorkflowOverridesSection(
+                    state = state,
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdateCatalogScansLocation = onUpdateCatalogScansLocation,
+                    onUpdateCompsDownloadsLocation = onUpdateCompsDownloadsLocation,
                 )
             }
         }
@@ -259,6 +263,87 @@ fun SettingsLocationsTab(
                     defaultPath = "Documents/Omnix/Config/Plugins",
                     onSelectDirectory = onSelectDirectory,
                     onUpdatePath = onUpdatePluginsLocation,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkflowOverridesSection(
+    state: SettingsViewState,
+    onSelectDirectory: (title: String, current: String, onSelected: (String) -> Unit) -> Unit,
+    onUpdateCatalogScansLocation: (String) -> Unit,
+    onUpdateCompsDownloadsLocation: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val customizedCount =
+        listOf(state.catalogScansLocation, state.compsDownloadsLocation).count { it.isNotBlank() }
+    val subtitle =
+        if (customizedCount > 0) {
+            "Optional per-workflow folders ($customizedCount customized)"
+        } else {
+            "Optional per-workflow folders (inheriting Incoming Imports)"
+        }
+    val importFallback = state.defaultImportLocation.ifEmpty { "Documents/Omnix/Data/Imports" }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "Workflow Overrides",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = if (expanded) "Collapse Workflow Overrides" else "Expand Workflow Overrides",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
+                )
+                LocationSettingRow(
+                    title = "Catalog Scans Location",
+                    path = state.catalogScansLocation,
+                    defaultPath = importFallback,
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdateCatalogScansLocation,
+                )
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
+                )
+                LocationSettingRow(
+                    title = "Market Comps / Downloads Location",
+                    path = state.compsDownloadsLocation,
+                    defaultPath = importFallback,
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdateCompsDownloadsLocation,
                 )
             }
         }

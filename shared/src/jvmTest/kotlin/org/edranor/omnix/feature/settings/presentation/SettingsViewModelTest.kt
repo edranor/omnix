@@ -108,6 +108,15 @@ class SettingsViewModelTest {
         }
 
     @org.junit.Test
+    fun testUpdateCompsDownloadsLocation() =
+        kotlinx.coroutines.test.runTest {
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateCompsDownloadsLocation("/downloads/comps"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("/downloads/comps", viewModel.state.value.compsDownloadsLocation)
+            kotlin.test.assertEquals("/downloads/comps", settingsRepository.compsDownloadsLocation.value)
+        }
+
+    @org.junit.Test
     fun testUpdateDefaultExportLocation() =
         kotlinx.coroutines.test.runTest {
             viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultExportLocation("/export"))

@@ -540,6 +540,9 @@ fun SettingsScreen(
                                     onUpdateCatalogScansLocation = {
                                         viewModel.processIntent(SettingsViewModel.Intent.UpdateCatalogScansLocation(it))
                                     },
+                                    onUpdateCompsDownloadsLocation = {
+                                        viewModel.processIntent(SettingsViewModel.Intent.UpdateCompsDownloadsLocation(it))
+                                    },
                                     onUpdateDefaultExportLocation = {
                                         viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultExportLocation(it))
                                     },
@@ -569,6 +572,7 @@ fun SettingsScreen(
                                 onSelectFile = onSelectFile,
                                 onSelectDirectory = onSelectDirectory,
                                 defaultDir = state.defaultImportLocation,
+                                compsDownloadsDir = state.compsDownloadsLocation,
                             )
                         }
                         "triggers" -> {

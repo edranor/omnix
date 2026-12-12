@@ -47,6 +47,7 @@ data class SettingsViewState(
     val defaultLayoutsLocation: String = "",
     val defaultImportLocation: String = "",
     val catalogScansLocation: String = "",
+    val compsDownloadsLocation: String = "",
     val defaultExportLocation: String = "",
     val referenceDataLocation: String = "",
     val pluginsLocation: String = "",
@@ -150,6 +151,9 @@ class SettingsViewModel(
 
         /** Updates directory for saved catalog scan baselines and phone photos. */
         data class UpdateCatalogScansLocation(val path: String) : Intent
+
+        /** Updates directory for market comps downloads (eBay HTML/CSV, auction PDFs, OMC feeds). */
+        data class UpdateCompsDownloadsLocation(val path: String) : Intent
 
         /** Updates default directory for exporting collection files. */
         data class UpdateDefaultExportLocation(val path: String) : Intent
@@ -311,6 +315,11 @@ class SettingsViewModel(
         viewModelScope.launch(dispatcher) {
             settingsRepository.catalogScansLocation.collect { v ->
                 _state.update { it.copy(catalogScansLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.compsDownloadsLocation.collect { v ->
+                _state.update { it.copy(compsDownloadsLocation = v) }
             }
         }
         viewModelScope.launch(dispatcher) {
@@ -514,6 +523,7 @@ class SettingsViewModel(
             is Intent.UpdateDefaultLayoutsLocation -> settingsRepository.updateDefaultLayoutsLocation(intent.path)
             is Intent.UpdateDefaultImportLocation -> settingsRepository.updateDefaultImportLocation(intent.path)
             is Intent.UpdateCatalogScansLocation -> settingsRepository.updateCatalogScansLocation(intent.path)
+            is Intent.UpdateCompsDownloadsLocation -> settingsRepository.updateCompsDownloadsLocation(intent.path)
             is Intent.UpdateDefaultExportLocation -> settingsRepository.updateDefaultExportLocation(intent.path)
             is Intent.UpdateReferenceDataLocation -> settingsRepository.updateReferenceDataLocation(intent.path)
             is Intent.UpdatePluginsLocation -> settingsRepository.updatePluginsLocation(intent.path)

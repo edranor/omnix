@@ -177,6 +177,12 @@ interface SettingsRepository {
     /** Updates the directory path for saved catalog scan baselines and phone photos. */
     fun updateCatalogScansLocation(path: String)
 
+    /** Observable state of the directory for market comps downloads (eBay HTML/CSV, auction PDFs, OMC feeds). */
+    val compsDownloadsLocation: StateFlow<String>
+
+    /** Updates the directory path for market comps downloads and OMC feeds. */
+    fun updateCompsDownloadsLocation(path: String)
+
     /** Observable state of the default directory for exported files. */
     val defaultExportLocation: StateFlow<String>
 

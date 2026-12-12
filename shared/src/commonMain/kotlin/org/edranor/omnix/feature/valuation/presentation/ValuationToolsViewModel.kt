@@ -155,6 +155,7 @@ data class ValuationToolsUiState(
     val cameraBridgeUrl: String? = null,
     val defaultImportDir: String = "",
     val catalogScansDir: String = "",
+    val compsDownloadsDir: String = "",
     val omcConverterPlugins: List<CustomTool> = emptyList(),
     val omcConverterDescriptions: Map<String, String> = emptyMap(),
     val baselineImportPrefs: BaselineImportPreferences = BaselineImportPreferences(),
@@ -1486,6 +1487,10 @@ private fun applyScannerSettingsToState(
                 ?: fallbackImportDir,
         catalogScansDir =
             settingsRepository?.catalogScansLocation?.value?.trim()?.ifEmpty { null }
+                ?: settingsRepository?.defaultImportLocation?.value?.trim()?.ifEmpty { null }
+                ?: fallbackImportDir,
+        compsDownloadsDir =
+            settingsRepository?.compsDownloadsLocation?.value?.trim()?.ifEmpty { null }
                 ?: settingsRepository?.defaultImportLocation?.value?.trim()?.ifEmpty { null }
                 ?: fallbackImportDir,
         baselineImportPrefs = ValuationPreferencesStore.loadBaselineImportPreferences(settingsRepository),
