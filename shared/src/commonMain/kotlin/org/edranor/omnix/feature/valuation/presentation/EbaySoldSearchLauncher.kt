@@ -84,6 +84,39 @@ class EbaySoldSearchHandler internal constructor(
 }
 
 /**
+ * Precomputed multi-item eBay Sold search scopes for Tab 4 (`Comparable Sales & Spot`).
+ */
+internal data class MarketCompsEbaySearchScopes(
+    val filteredQuickPricingItems: List<ReferenceItemModel>,
+    val ownedMissingCompIds: List<String>,
+    val staleCompRefIds: List<String>,
+    val activeQuickPricingPublisherCode: String?,
+)
+
+/**
+ * Computes all three eBay Sold search scopes from [state] in a pure, unit-testable presentation helper.
+ */
+internal fun resolveMarketCompsEbaySearchScopes(state: ValuationToolsUiState): MarketCompsEbaySearchScopes {
+    val compRefIds = state.compSummaries.map { it.referenceItemId }.toSet()
+    val ownedMissingCompIds = state.ownedReferenceItemIds.filter { it !in compRefIds }
+    val staleCompRefIds =
+        state.compSummaries
+            .asSequence()
+            .filter { it.isStaleComps }
+            .map { it.referenceItemId }
+            .distinct()
+            .toList()
+    val activeQuickPricingPublisherCode =
+        state.publishers.firstOrNull { it.id == state.quickPricingGrid.selectedPublisherId }?.code
+    return MarketCompsEbaySearchScopes(
+        filteredQuickPricingItems = resolveFilteredQuickPricingItems(state),
+        ownedMissingCompIds = ownedMissingCompIds,
+        staleCompRefIds = staleCompRefIds,
+        activeQuickPricingPublisherCode = activeQuickPricingPublisherCode,
+    )
+}
+
+/**
  * Applies the active Tab 3 (`Catalog Pricing`) post-filters (`ownedOnly`, `missingBaselineOnly`,
  * `sortBy`) to `state.quickPricingResults` so Tab 4 stays in exact parity with Tab 3.
  */

@@ -27,9 +27,11 @@ import org.edranor.omnix.core.domain.tools.ToolHook
 import org.edranor.omnix.core.utils.FileSystemManager
 import org.edranor.omnix.core.utils.PlatformProcessLauncher
 import org.edranor.omnix.data.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
+import org.edranor.omnix.feature.valuation.domain.CompValuationDriftItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -309,4 +311,41 @@ class EbaySoldSearchLauncherTest {
             executeEbaySoldSearchPlugin(items = listOf(item), deps = deps)
             assertEquals(listOf<String?>("/default/plugins", "/custom/plugins"), capturedWorkingDirs)
         }
+
+    @Test
+    fun testResolveMarketCompsEbaySearchScopes_deduplicatesStaleExcludesLoggedOwnedAndResolvesPublisher() {
+        val refOwnedMissing = ReferenceItemModel(id = "ref-missing", title = "Missing Comp", catalogCode = "SG 1")
+        val refOwnedLogged = ReferenceItemModel(id = "ref-logged", title = "Logged Comp", catalogCode = "SG 2")
+        val staleRow1 =
+            CompValuationDriftItem(
+                referenceItemId = "ref-logged",
+                title = "Logged Comp",
+                catalogCode = "SG 2",
+                marketState = "used",
+                compCount = 1,
+                medianValue = 5.0,
+                currencyCode = "GBP",
+                latestSaleDate = "2023-01-01",
+                isStaleComps = true,
+                ownedInventoryItemId = "inv-1",
+                currentValuation = 5.0,
+                isLockedOrProtected = false,
+            )
+        val staleRow2SameRef = staleRow1.copy(marketState = "mint_unhinged")
+
+        val state =
+            ValuationToolsUiState(
+                publishers = listOf(PublisherModel(id = "pub-sg", code = "SG", name = "Stanley Gibbons")),
+                quickPricingGrid = QuickPricingGridState(selectedPublisherId = "pub-sg", ownedOnly = true),
+                quickPricingResults = listOf(refOwnedMissing, refOwnedLogged),
+                ownedReferenceItemIds = setOf("ref-missing", "ref-logged"),
+                compSummaries = listOf(staleRow1, staleRow2SameRef),
+            )
+
+        val scopes = resolveMarketCompsEbaySearchScopes(state)
+        assertEquals(listOf("ref-missing", "ref-logged"), scopes.filteredQuickPricingItems.map { it.id })
+        assertEquals(listOf("ref-missing"), scopes.ownedMissingCompIds)
+        assertEquals(listOf("ref-logged"), scopes.staleCompRefIds)
+        assertEquals("SG", scopes.activeQuickPricingPublisherCode)
+    }
 }

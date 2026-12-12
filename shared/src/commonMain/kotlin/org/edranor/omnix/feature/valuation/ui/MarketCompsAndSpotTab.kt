@@ -74,8 +74,9 @@ import org.edranor.omnix.feature.settings.ui.RunPluginDialog
 import org.edranor.omnix.feature.valuation.domain.CompValuationDriftItem
 import org.edranor.omnix.feature.valuation.domain.MarketStates
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
+import org.edranor.omnix.feature.valuation.presentation.MarketCompsEbaySearchScopes
 import org.edranor.omnix.feature.valuation.presentation.ValuationToolsUiState
-import org.edranor.omnix.feature.valuation.presentation.resolveFilteredQuickPricingItems
+import org.edranor.omnix.feature.valuation.presentation.resolveMarketCompsEbaySearchScopes
 import org.edranor.omnix.ui.components.OmnixVerticalScrollbar
 
 private val SPOT_METALS =
@@ -131,37 +132,19 @@ internal fun MarketCompsAndSpotTab(
     var showOmcDialog by remember { mutableStateOf(false) }
     var prefilledOmcPath by remember { mutableStateOf("") }
     var showConverterMenu by remember { mutableStateOf(false) }
-    var showEbaySearchMenu by remember { mutableStateOf(false) }
     var activeConverterPlugin by remember { mutableStateOf<CustomTool?>(null) }
 
-    val filteredQuickPricingItems =
+    val ebaySearchScopes =
         remember(
             state.quickPricingResults,
             state.quickPricingGrid,
             state.ownedReferenceItemIds,
             state.baselinesByRefId,
+            state.compSummaries,
             state.publishers,
             state.currentYear,
         ) {
-            resolveFilteredQuickPricingItems(state)
-        }
-    val ownedMissingCompIds =
-        remember(state.ownedReferenceItemIds, state.compSummaries) {
-            val compRefIds = state.compSummaries.map { it.referenceItemId }.toSet()
-            state.ownedReferenceItemIds.filter { it !in compRefIds }
-        }
-    val staleCompRefIds =
-        remember(state.compSummaries) {
-            state.compSummaries
-                .asSequence()
-                .filter { it.isStaleComps }
-                .map { it.referenceItemId }
-                .distinct()
-                .toList()
-        }
-    val activeQuickPricingPublisherCode =
-        remember(state.publishers, state.quickPricingGrid.selectedPublisherId) {
-            state.publishers.firstOrNull { it.id == state.quickPricingGrid.selectedPublisherId }?.code
+            resolveMarketCompsEbaySearchScopes(state)
         }
 
     val driftCount = remember(state.compSummaries) { state.compSummaries.count { it.disagreesWithValuation } }
@@ -229,42 +212,10 @@ internal fun MarketCompsAndSpotTab(
                 modifier = Modifier.width(290.dp),
             )
             if (supportsLocalPlugins && ebaySoldSearchCallbacks != null) {
-                Box {
-                    OutlinedButton(onClick = { showEbaySearchMenu = true }) {
-                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Search eBay Sold")
-                    }
-                    DropdownMenu(
-                        expanded = showEbaySearchMenu,
-                        onDismissRequest = { showEbaySearchMenu = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Catalog Pricing Filter (${filteredQuickPricingItems.size})") },
-                            enabled = filteredQuickPricingItems.isNotEmpty(),
-                            onClick = {
-                                showEbaySearchMenu = false
-                                ebaySoldSearchCallbacks.onSearchItems(filteredQuickPricingItems, activeQuickPricingPublisherCode)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Owned Missing Comps (${ownedMissingCompIds.size})") },
-                            enabled = ownedMissingCompIds.isNotEmpty(),
-                            onClick = {
-                                showEbaySearchMenu = false
-                                ebaySoldSearchCallbacks.onSearchItemIds(ownedMissingCompIds, null)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Stale Comps >24m (${staleCompRefIds.size})") },
-                            enabled = staleCompRefIds.isNotEmpty(),
-                            onClick = {
-                                showEbaySearchMenu = false
-                                ebaySoldSearchCallbacks.onSearchItemIds(staleCompRefIds, null)
-                            },
-                        )
-                    }
-                }
+                EbaySoldSearchMenuButton(
+                    scopes = ebaySearchScopes,
+                    callbacks = ebaySoldSearchCallbacks,
+                )
             }
             if (omcImportCallbacks != null) {
                 FilledTonalButton(
@@ -369,6 +320,51 @@ internal fun MarketCompsAndSpotTab(
             useOutputPathLabel = "Import OMC JSON",
             onDismiss = { activeConverterPlugin = null },
         )
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun EbaySoldSearchMenuButton(
+    scopes: MarketCompsEbaySearchScopes,
+    callbacks: EbaySoldSearchCallbacks,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Search eBay Sold")
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text("Catalog Pricing Filter (${scopes.filteredQuickPricingItems.size})") },
+                enabled = scopes.filteredQuickPricingItems.isNotEmpty(),
+                onClick = {
+                    expanded = false
+                    callbacks.onSearchItems(scopes.filteredQuickPricingItems, scopes.activeQuickPricingPublisherCode)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Owned Missing Comps (${scopes.ownedMissingCompIds.size})") },
+                enabled = scopes.ownedMissingCompIds.isNotEmpty(),
+                onClick = {
+                    expanded = false
+                    callbacks.onSearchItemIds(scopes.ownedMissingCompIds, null)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Stale Comps >24m (${scopes.staleCompRefIds.size})") },
+                enabled = scopes.staleCompRefIds.isNotEmpty(),
+                onClick = {
+                    expanded = false
+                    callbacks.onSearchItemIds(scopes.staleCompRefIds, null)
+                },
+            )
+        }
     }
 }
 
