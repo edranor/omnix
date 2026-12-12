@@ -179,9 +179,10 @@ PUB_TOKEN_PATTERN = r"(?:Stanley\s+Gibbons|S\.?G\.?|Gibbons|Scott|Sc\.?|Michel|M
 CODE_TOKEN_PATTERN = r"(?:[A-Za-z]{0,4}\d+[A-Za-z]{0,4}(?:\.\d+)?)"
 
 PUB_COMMA_LIST_RE = re.compile(
-    rf"\b({PUB_TOKEN_PATTERN})\s*\.?\s*#?\s*({CODE_TOKEN_PATTERN})\s*(?:,|&|\+)\s*(?:{PUB_TOKEN_PATTERN}\s*\.?\s*#?\s*)?({CODE_TOKEN_PATTERN})\b",
+    rf"\b({PUB_TOKEN_PATTERN})\s*\.?\s*#?\s*({CODE_TOKEN_PATTERN})\s*(?:,|&|\+)\s*(?:({PUB_TOKEN_PATTERN})\s*\.?\s*#?\s*)?({CODE_TOKEN_PATTERN})\b",
     re.IGNORECASE,
 )
+FOUR_DIGIT_YEAR_RE = re.compile(r"^(?:18[4-9]\d|19\d\d|20[0-3]\d)$")
 PUB_RANGE_RE = re.compile(
     rf"\b({PUB_TOKEN_PATTERN})\s*\.?\s*#?\s*([A-Za-z]{{0,4}})(\d+)([A-Za-z]{{0,3}})\s*(?:-|/|to)\s*(?:{PUB_TOKEN_PATTERN}\s*\.?\s*#?\s*)?([A-Za-z]{{0,4}})(\d+)([A-Za-z]{{0,3}})\b",
     re.IGNORECASE,
@@ -451,6 +452,27 @@ def expand_abbreviated_end(start_str: str, end_str: str) -> str:
     return f"{next_prefix}{end_str}"
 
 
+def _is_multi_item_comma_list(title: str) -> bool:
+    """
+    Returns True when [title] lists multiple distinct catalog numbers separated by `,`, `&`, or `+`
+    (e.g. `SG 465, 468` or `SG 465 & SG 468`), while ignoring:
+    - a single code followed by a comma and a 4-digit issue year (`SG 509, 1951 Festival`), and
+    - cross-catalog citations of the same item (`SG 509, Scott 286`).
+    """
+    for m in PUB_COMMA_LIST_RE.finditer(title):
+        pub1, code1, pub2, code2 = m.groups()
+        if pub2:
+            if canonicalize_publisher(pub1).lower() == canonicalize_publisher(pub2).lower():
+                return True
+            continue
+        if FOUR_DIGIT_YEAR_RE.match(code2):
+            num1_m = re.search(r"\d+", code1)
+            if not num1_m or abs(int(code2) - int(num1_m.group(0))) > 200:
+                continue
+        return True
+    return False
+
+
 def extract_catalog_reference(
     title: str,
     default_catalog_system: str,
@@ -474,7 +496,7 @@ def extract_catalog_reference(
         if STANDALONE_SINGLE_RE.match(code_clean):
             return sys_clean, code_clean, None, None, False, False
 
-    if PUB_COMMA_LIST_RE.search(title):
+    if _is_multi_item_comma_list(title):
         return default_catalog_system, None, None, None, False, True
 
     m_range = None

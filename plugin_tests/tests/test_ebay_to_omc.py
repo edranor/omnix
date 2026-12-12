@@ -457,6 +457,35 @@ class TestEbayToOmcPlugin(unittest.TestCase):
         self.assertEqual(c_mounted["catalog_code"], "509-512")
         self.assertEqual(c_mounted["market_state"], "mint_hinged")
 
+    def test_comma_followed_by_issue_year_or_cross_catalog_does_not_reject_single(self):
+        # Single followed by comma + issue year must NOT be rejected as multi-item comma list
+        pub, code, _, _, is_range, is_multi = ebay_to_omc.extract_catalog_reference(
+            "GB SG 509, 1951 Festival 2s6d yellow-green MNH",
+            default_catalog_system="SG",
+        )
+        self.assertFalse(is_multi)
+        self.assertFalse(is_range)
+        self.assertEqual(pub, "SG")
+        self.assertEqual(code, "509")
+
+        # Cross-catalog citation of the same stamp (SG + Scott) must NOT be rejected
+        pub2, code2, _, _, _, is_multi2 = ebay_to_omc.extract_catalog_reference(
+            "Great Britain SG 509, Scott 286 Used",
+            default_catalog_system="SG",
+        )
+        self.assertFalse(is_multi2)
+        self.assertEqual(pub2, "SG")
+        self.assertEqual(code2, "509")
+
+        # True multi-item comma/ampersand listings MUST still be rejected
+        for multi_title in (
+            "GB SG 465, 468 U/M",
+            "GB SG 465 & SG 468 Used",
+            "GB SG 1950, 1951 MNH",
+        ):
+            _, _, _, _, _, is_m = ebay_to_omc.extract_catalog_reference(multi_title, default_catalog_system="SG")
+            self.assertTrue(is_m, f"Expected multi-item rejection for: {multi_title}")
+
 
 if __name__ == "__main__":
     unittest.main()
