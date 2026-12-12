@@ -255,6 +255,7 @@ fun ValuationWorkbenchScreen(
                                         viewModel.omcImport.runConverterPlugin(tool, fields, values, rawJson)
                                     },
                                     onLaunchEbaySoldSearch = { items, pubCode -> viewModel.launchEbaySoldSearch(items, pubCode) },
+                                    onLaunchEbaySoldSearchByIds = { ids, pubCode -> viewModel.launchEbaySoldSearchByIds(ids, pubCode) },
                                 ),
                         )
                 }

@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.valuation.presentation
 
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
@@ -28,6 +29,8 @@ import org.edranor.omnix.core.domain.tools.ToolHook
 import org.edranor.omnix.core.utils.PlatformProcessLauncher
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -234,5 +237,111 @@ class OmcConverterIntegrationTest {
             )
             assertTrue(capturedStdin.contains("\"id\":\"ref-509\""))
             assertTrue(capturedStdin.contains("\"catalogCode\":\"GB 509\""))
+        }
+
+    @Test
+    fun testResolveFilteredQuickPricingItems_respectsOwnedOnlyAndMissingBaselineFilters() {
+        val ownedWithoutBaseline = ReferenceItemModel(id = "ref-1", title = "Stamp 1", catalogCode = "SG 1")
+        val ownedWithBaseline = ReferenceItemModel(id = "ref-2", title = "Stamp 2", catalogCode = "SG 2")
+        val unownedWithoutBaseline = ReferenceItemModel(id = "ref-3", title = "Stamp 3", catalogCode = "SG 3")
+
+        val state =
+            ValuationToolsUiState(
+                quickPricingResults = listOf(ownedWithoutBaseline, ownedWithBaseline, unownedWithoutBaseline),
+                ownedReferenceItemIds = setOf("ref-1", "ref-2"),
+                baselinesByRefId =
+                    mapOf(
+                        "ref-2" to
+                            listOf(
+                                CatalogBaselineModel(
+                                    referenceItemId = "ref-2",
+                                    marketState = "used",
+                                    catalogValue = 5.0,
+                                    currencyCode = "GBP",
+                                    catalogSource = "Catalog 2026",
+                                ),
+                            ),
+                    ),
+                quickPricingGrid =
+                    QuickPricingGridState(
+                        ownedOnly = true,
+                        missingBaselineOnly = true,
+                        targetState = "used",
+                    ),
+            )
+
+        val filtered = resolveFilteredQuickPricingItems(state)
+        assertEquals(listOf("ref-1"), filtered.map { it.id })
+    }
+
+    @Test
+    fun testLaunchEbaySoldSearchByIds_fetchesItemsBeyondInMemoryPreviewCap() =
+        runTest {
+            var capturedStdin = ""
+            val cachedItem = ReferenceItemModel(id = "ref-cached", title = "Cached Stamp", catalogCode = "GB 509")
+            val remoteItem = ReferenceItemModel(id = "ref-beyond-2000", title = "Beyond Cap Stamp", catalogCode = "GB 510")
+
+            val fakeRefRepo =
+                java.lang.reflect.Proxy.newProxyInstance(
+                    ReferenceItemsRepository::class.java.classLoader,
+                    arrayOf(ReferenceItemsRepository::class.java),
+                ) { _, method, args ->
+                    if (method.name == "getReferenceItemsByIds") {
+                        @Suppress("UNCHECKED_CAST")
+                        val requested = args?.firstOrNull() as? List<String> ?: emptyList()
+                        flowOf(listOf(remoteItem).filter { it.id in requested })
+                    } else {
+                        throw UnsupportedOperationException("Unexpected method ${method.name}")
+                    }
+                } as ReferenceItemsRepository
+
+            val fakeLauncher =
+                object : PlatformProcessLauncher {
+                    override val canExecutePlugins: Boolean = true
+
+                    override fun launchTextEditor(
+                        editorPath: String,
+                        filePath: String,
+                    ): Boolean = false
+
+                    override fun launchUrl(url: String): Boolean = false
+
+                    override fun launchCommand(
+                        executable: String,
+                        args: List<String>,
+                        environment: Map<String, String>,
+                    ): Boolean = false
+
+                    override fun executePlugin(
+                        executable: String,
+                        args: List<String>,
+                        stdin: String,
+                        workingDir: String?,
+                    ): String {
+                        capturedStdin = stdin
+                        return """{"success":true,"action":"NONE","displayMessage":"Opened eBay Sold for 2 items."}"""
+                    }
+                }
+
+            val handler =
+                OmcImportHandler(
+                    scope = this,
+                    stateProvider = { ValuationToolsUiState(referenceItems = listOf(cachedItem)) },
+                    inventoryProvider = { emptyList() },
+                    compsProvider = { emptyList() },
+                    conditionsProvider = { emptyMap() },
+                    protectedIdsProvider = { emptySet() },
+                    valuationRepository = stubValuationRepository,
+                    collectibleSetRepository = null,
+                    referenceItemsRepository = fakeRefRepo,
+                    processLauncher = fakeLauncher,
+                    onCommitted = {},
+                )
+
+            val msg = handler.launchEbaySoldSearchByIds(listOf("ref-cached", "ref-beyond-2000"))
+
+            assertEquals("Opened eBay Sold for 2 items.", msg)
+            assertTrue(capturedStdin.contains("\"id\":\"ref-cached\""))
+            assertTrue(capturedStdin.contains("\"id\":\"ref-beyond-2000\""))
         }
 }

@@ -847,6 +847,17 @@ class ValuationToolsViewModel(
         }
     }
 
+    /** Resolves [referenceItemIds] (including items beyond the preview cap) and launches `ebay_sold_search.py`. */
+    fun launchEbaySoldSearchByIds(
+        referenceItemIds: List<String>,
+        preferredPublisherCode: String? = null,
+    ) {
+        viewModelScope.launch {
+            val msg = omcImport.launchEbaySoldSearchByIds(referenceItemIds, preferredPublisherCode)
+            _state.update { it.copy(statusMessage = msg) }
+        }
+    }
+
     /** Loads an image blob from local/database storage for reference item thumbnails. */
     suspend fun loadImageBlob(id: String): ByteArray? = imageRepository?.getImageBlob(id)
 

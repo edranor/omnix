@@ -59,6 +59,8 @@ import org.edranor.omnix.feature.valuation.domain.OmcMatchStatus
 import org.edranor.omnix.feature.valuation.domain.OmcPreviewContext
 import org.edranor.omnix.feature.valuation.domain.OmcSetMatchPreviewRow
 import org.edranor.omnix.feature.valuation.domain.OmcSingleMatchPreviewRow
+import org.edranor.omnix.feature.valuation.domain.QuickPricingFilter
+import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
 
 /**
@@ -372,6 +374,33 @@ class OmcImportHandler(
     private val onCommitted: (suspend (String) -> Unit),
 ) {
     /**
+     * Resolves [referenceItemIds] against the in-memory cache and fetches any remaining IDs beyond
+     * the initial preview cap from [referenceItemsRepository] before launching `ebay_sold_search.py`.
+     */
+    suspend fun launchEbaySoldSearchByIds(
+        referenceItemIds: List<String>,
+        preferredPublisherCode: String? = null,
+    ): String {
+        val uniqueIds = referenceItemIds.distinct()
+        if (uniqueIds.isEmpty()) return "No matching catalog items to search on eBay."
+        val state = stateProvider()
+        val cachedById = (state.referenceItems + state.quickPricingResults).associateBy { it.id }
+        val missingIds = uniqueIds.filter { it !in cachedById }
+        val fetchedById =
+            if (missingIds.isNotEmpty() && referenceItemsRepository != null) {
+                missingIds
+                    .chunked(REF_ID_LOOKUP_CHUNK_SIZE)
+                    .flatMap { chunk ->
+                        referenceItemsRepository.getReferenceItemsByIds(chunk).firstOrNull().orEmpty()
+                    }.associateBy { it.id }
+            } else {
+                emptyMap()
+            }
+        val resolved = uniqueIds.mapNotNull { id -> cachedById[id] ?: fetchedById[id] }
+        return launchEbaySoldSearch(resolved, preferredPublisherCode)
+    }
+
+    /**
      * Launches the bundled `ebay_sold_search.py` plugin (honoring any customized flags on
      * `builtin_ebay_sold_search` in Settings > Tools) for [items] and returns a user-facing status message.
      */
@@ -528,4 +557,32 @@ class OmcImportHandler(
 
 private const val EBAY_SOLD_SEARCH_PLUGIN_ID = "builtin_ebay_sold_search"
 private const val EBAY_SOLD_SEARCH_SCRIPT = "ebay_sold_search.py"
+private const val REF_ID_LOOKUP_CHUNK_SIZE = 500
 private val ebaySearchJson = Json { ignoreUnknownKeys = true }
+
+/**
+ * Applies the active Tab 3 (`Catalog Pricing`) post-filters (`ownedOnly`, `missingBaselineOnly`,
+ * `sortBy`) to `state.quickPricingResults` so Tab 4 stays in exact parity with Tab 3.
+ */
+internal fun resolveFilteredQuickPricingItems(state: ValuationToolsUiState): List<ReferenceItemModel> {
+    val grid = state.quickPricingGrid
+    val targetState = grid.targetState.ifBlank { ValuationTriageEngine.DEFAULT_MARKET_STATE }
+    val selectedEditionYear = if (grid.editionYearInitialized) grid.selectedEditionYear else state.currentYear
+    val selectedPublisher =
+        state.publishers.firstOrNull { it.id == grid.selectedPublisherId } ?: state.publishers.firstOrNull()
+    val catalogSource =
+        ValuationTriageEngine.formatCatalogSource(selectedPublisher?.name, selectedEditionYear).ifBlank { null }
+    return ValuationTriageEngine.filterQuickPricingItems(
+        referenceItems = state.quickPricingResults,
+        filter =
+            QuickPricingFilter(
+                ownedOnly = grid.ownedOnly,
+                missingBaselineOnly = grid.missingBaselineOnly,
+                targetMarketState = targetState,
+                targetCatalogSource = catalogSource,
+                sortBy = grid.sortBy,
+            ),
+        ownedReferenceItemIds = state.ownedReferenceItemIds,
+        baselinesByRefId = state.baselinesByRefId,
+    )
+}
