@@ -460,5 +460,77 @@
         "placeholder": "0"
       }
     ]
+  },
+  {
+    "id": "builtin_csv_to_omc",
+    "name": "Generic CSV / TSV to OMC Converter",
+    "description": "Converts any custom sold-prices spreadsheet (.csv / .tsv) into an Omnix Market Comps (.omc.json) feed with automatic header detection and optional column overrides.",
+    "executable": "python3",
+    "arguments": "csv_to_omc.py --ipc",
+    "hook": "OMC_EXTRACTOR",
+    "showInRowMenu": false,
+    "showInTableContext": false,
+    "showInDetailContext": false,
+    "files": [
+      "csv_to_omc.py",
+      "omc_common.py",
+      "ebay_catalog_common.py"
+    ],
+    "inputFields": [
+      {
+        "key": "input_path",
+        "label": "Sold Prices CSV / TSV File",
+        "type": "file",
+        "required": true,
+        "placeholder": "/path/to/sold-prices.csv"
+      },
+      {
+        "key": "output_path",
+        "label": "Output .omc.json File",
+        "type": "output_file",
+        "required": true,
+        "placeholder": "/path/to/sold-prices.omc.json",
+        "suggestFromKey": "input_path",
+        "suggestExtension": ".omc.json"
+      },
+      {
+        "key": "source_name",
+        "label": "Source / Auction House Name (optional)",
+        "type": "text",
+        "required": false,
+        "placeholder": "Spink / Club Auction / Spreadsheet"
+      },
+      {
+        "key": "default_country",
+        "label": "Default Country (optional)",
+        "type": "text",
+        "required": false,
+        "placeholder": "Great Britain"
+      },
+      {
+        "key": "default_catalog_system",
+        "label": "Default Catalog System",
+        "type": "text",
+        "required": false,
+        "defaultValue": "SG",
+        "placeholder": "SG or KM"
+      },
+      {
+        "key": "default_currency",
+        "label": "Default Currency",
+        "type": "text",
+        "required": false,
+        "defaultValue": "GBP",
+        "placeholder": "GBP"
+      },
+      {
+        "key": "buyers_premium_pct",
+        "label": "Buyer's Premium % (optional)",
+        "type": "text",
+        "required": false,
+        "defaultValue": "0",
+        "placeholder": "0"
+      }
+    ]
   }
 ]
