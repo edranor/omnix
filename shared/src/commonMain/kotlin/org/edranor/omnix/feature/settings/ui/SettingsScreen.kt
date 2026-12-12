@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
@@ -163,107 +164,13 @@ fun SettingsScreen(
 
     val categories =
         remember(onSelectDirectory, supportsApis) {
-            buildList {
-                add(
-                    SettingsCategory(
-                        id = "general",
-                        title = "General",
-                        subtitle = "Application preferences, display scaling, backup behavior, and shortcuts",
-                        icon = Icons.Outlined.Settings,
-                    ),
-                )
-                add(
-                    SettingsCategory(
-                        id = "financials",
-                        title = "Financials",
-                        subtitle = "Default currency, online exchange rate sources, and multi-currency preferences",
-                        icon = Icons.Outlined.Payments,
-                    ),
-                )
-                add(
-                    SettingsCategory(
-                        id = "valuation",
-                        title = "Valuation",
-                        subtitle = "App-wide valuation defaults, precious metal spot rates, and marketplace research links",
-                        icon = Icons.Outlined.PriceCheck,
-                    ),
-                )
-                add(
-                    SettingsCategory(
-                        id = "selling",
-                        title = "Selling",
-                        subtitle = "BackOffice connection, marketplace bridge, and selling integration",
-                        icon = Icons.Outlined.Storefront,
-                    ),
-                )
-                if (onSelectDirectory != null) {
-                    add(
-                        SettingsCategory(
-                            id = "locations",
-                            title = "Locations",
-                            subtitle = "File system directories for databases, backups, templates, and plugins",
-                            icon = Icons.Outlined.Folder,
-                        ),
-                    )
-                }
-                add(
-                    SettingsCategory(
-                        id = "tools",
-                        title = "Tools",
-                        subtitle =
-                            if (supportsLocalPlugins) {
-                                "External launchers, context tools, and bundled plugin library"
-                            } else {
-                                "Web tools, search links, and item context actions"
-                            },
-                        icon = Icons.Outlined.Build,
-                    ),
-                )
-                add(
-                    SettingsCategory(
-                        id = "reports",
-                        title = "Reports",
-                        subtitle = "Themes, styling, safety confirmation thresholds, and custom page fonts",
-                        icon = Icons.Outlined.Description,
-                    ),
-                )
-                add(
-                    SettingsCategory(
-                        id = "triggers",
-                        title = "Report Triggers",
-                        subtitle = "Configure automated report execution on domain lifecycle events",
-                        icon = Icons.Outlined.PlayCircle,
-                    ),
-                )
-                if (supportsApis) {
-                    add(
-                        SettingsCategory(
-                            id = "apis",
-                            title = "APIs",
-                            subtitle = "Local API server, Clipper receiver, and external service credentials",
-                            icon = Icons.Outlined.Hub,
-                        ),
-                    )
-                }
-                add(
-                    SettingsCategory(
-                        id = "importers",
-                        title = "Importers",
-                        subtitle = "Custom JavaScript importer scripts for processing external data files",
-                        icon = Icons.Outlined.FileDownload,
-                    ),
-                )
-                add(
-                    SettingsCategory(
-                        id = "transformation_rules",
-                        title = "Transformation Rules",
-                        subtitle = "Rules for calculating, formatting, or renaming data fields during import",
-                        icon = Icons.Outlined.AutoAwesome,
-                    ),
-                )
-            }
+            buildSettingsCategories(
+                supportsDirectoryPicker = onSelectDirectory != null,
+                supportsApis = supportsApis,
+                supportsLocalPlugins = supportsLocalPlugins,
+            )
         }
-    var selectedCategoryIndex by remember { mutableStateOf(0) }
+    var selectedCategoryId by remember { mutableStateOf(categories.firstOrNull()?.id ?: "general") }
 
     Scaffold(
         contentWindowInsets = org.edranor.omnix.theme.scaffoldFlushBottomInsets,
@@ -318,62 +225,18 @@ fun SettingsScreen(
                     .fillMaxSize()
                     .padding(paddingValues),
         ) {
-            Surface(
-                modifier =
-                    Modifier
-                        .width(220.dp)
-                        .fillMaxHeight(),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp, vertical = 12.dp)
-                            .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    categories.forEachIndexed { index, category ->
-                        val selected = selectedCategoryIndex == index
-                        NavigationDrawerItem(
-                            icon = {
-                                Icon(
-                                    imageVector = category.icon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = category.title,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                )
-                            },
-                            selected = selected,
-                            onClick = { selectedCategoryIndex = index },
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(44.dp),
-                            colors =
-                                NavigationDrawerItemDefaults.colors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                                    unselectedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                        )
-                    }
-                }
-            }
+            SettingsSidebar(
+                categories = categories,
+                selectedCategoryId = selectedCategoryId,
+                onSelectCategory = { selectedCategoryId = it },
+            )
 
             VerticalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                 thickness = 1.dp,
             )
 
-            val currentCategory = categories.getOrElse(selectedCategoryIndex) { categories.first() }
+            val currentCategory = categories.firstOrNull { it.id == selectedCategoryId } ?: categories.first()
             val detailScrollState = key(currentCategory.id) { rememberScrollState() }
 
             Box(
@@ -625,9 +488,241 @@ fun SettingsScreen(
     }
 }
 
-private data class SettingsCategory(
+internal enum class SettingsCategorySection(
+    val label: String,
+) {
+    CORE("Core"),
+    ADVANCED("Advanced"),
+}
+
+internal data class SettingsCategory(
     val id: String,
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
+    val section: SettingsCategorySection,
 )
+
+internal fun buildSettingsCategories(
+    supportsDirectoryPicker: Boolean,
+    supportsApis: Boolean,
+    supportsLocalPlugins: Boolean,
+): List<SettingsCategory> =
+    buildCoreSettingsCategories() +
+        buildAdvancedSettingsCategories(
+            supportsDirectoryPicker = supportsDirectoryPicker,
+            supportsApis = supportsApis,
+            supportsLocalPlugins = supportsLocalPlugins,
+        )
+
+private fun buildCoreSettingsCategories(): List<SettingsCategory> =
+    listOf(
+        SettingsCategory(
+            id = "general",
+            title = "General",
+            subtitle = "Application preferences, display scaling, backup behavior, and shortcuts",
+            icon = Icons.Outlined.Settings,
+            section = SettingsCategorySection.CORE,
+        ),
+        SettingsCategory(
+            id = "financials",
+            title = "Financials",
+            subtitle = "Default currency, online exchange rate sources, and multi-currency preferences",
+            icon = Icons.Outlined.Payments,
+            section = SettingsCategorySection.CORE,
+        ),
+        SettingsCategory(
+            id = "valuation",
+            title = "Valuation",
+            subtitle = "App-wide valuation defaults, precious metal spot rates, and marketplace research links",
+            icon = Icons.Outlined.PriceCheck,
+            section = SettingsCategorySection.CORE,
+        ),
+        SettingsCategory(
+            id = "reports",
+            title = "Reports",
+            subtitle = "Themes, styling, safety confirmation thresholds, and custom page fonts",
+            icon = Icons.Outlined.Description,
+            section = SettingsCategorySection.CORE,
+        ),
+        SettingsCategory(
+            id = "selling",
+            title = "Selling",
+            subtitle = "BackOffice connection, marketplace bridge, and selling integration",
+            icon = Icons.Outlined.Storefront,
+            section = SettingsCategorySection.CORE,
+        ),
+    )
+
+private fun buildAdvancedSettingsCategories(
+    supportsDirectoryPicker: Boolean,
+    supportsApis: Boolean,
+    supportsLocalPlugins: Boolean,
+): List<SettingsCategory> =
+    buildList {
+        if (supportsDirectoryPicker) {
+            add(
+                SettingsCategory(
+                    id = "locations",
+                    title = "Locations",
+                    subtitle = "File system directories for databases, backups, templates, and plugins",
+                    icon = Icons.Outlined.Folder,
+                    section = SettingsCategorySection.ADVANCED,
+                ),
+            )
+        }
+        add(
+            SettingsCategory(
+                id = "tools",
+                title = if (supportsLocalPlugins) "Tools & Plugins" else "Tools",
+                subtitle =
+                    if (supportsLocalPlugins) {
+                        "External launchers, context tools, and bundled plugin library"
+                    } else {
+                        "Web tools, search links, and item context actions"
+                    },
+                icon = Icons.Outlined.Build,
+                section = SettingsCategorySection.ADVANCED,
+            ),
+        )
+        add(
+            SettingsCategory(
+                id = "triggers",
+                title = "Report Triggers",
+                subtitle = "Configure automated report execution on domain lifecycle events",
+                icon = Icons.Outlined.PlayCircle,
+                section = SettingsCategorySection.ADVANCED,
+            ),
+        )
+        if (supportsApis) {
+            add(
+                SettingsCategory(
+                    id = "apis",
+                    title = "APIs",
+                    subtitle = "Local API server, Clipper receiver, and external service credentials",
+                    icon = Icons.Outlined.Hub,
+                    section = SettingsCategorySection.ADVANCED,
+                ),
+            )
+        }
+        add(
+            SettingsCategory(
+                id = "importers",
+                title = "Importers",
+                subtitle = "Custom JavaScript importer scripts for processing external data files",
+                icon = Icons.Outlined.FileDownload,
+                section = SettingsCategorySection.ADVANCED,
+            ),
+        )
+        add(
+            SettingsCategory(
+                id = "transformation_rules",
+                title = "Transformation Rules",
+                subtitle = "Rules for calculating, formatting, or renaming data fields during import",
+                icon = Icons.Outlined.AutoAwesome,
+                section = SettingsCategorySection.ADVANCED,
+            ),
+        )
+    }
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+internal fun SettingsSidebar(
+    categories: List<SettingsCategory>,
+    selectedCategoryId: String,
+    onSelectCategory: (String) -> Unit,
+) {
+    val coreCategories = categories.filter { it.section == SettingsCategorySection.CORE }
+    val advancedCategories = categories.filter { it.section == SettingsCategorySection.ADVANCED }
+
+    Surface(
+        modifier =
+            Modifier
+                .width(220.dp)
+                .fillMaxHeight(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                    .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SettingsSidebarSectionHeader(SettingsCategorySection.CORE.label)
+            coreCategories.forEach { category ->
+                SettingsSidebarItem(
+                    category = category,
+                    selected = selectedCategoryId == category.id,
+                    onClick = { onSelectCategory(category.id) },
+                )
+            }
+
+            if (advancedCategories.isNotEmpty()) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                )
+                SettingsSidebarSectionHeader(SettingsCategorySection.ADVANCED.label)
+                advancedCategories.forEach { category ->
+                    SettingsSidebarItem(
+                        category = category,
+                        selected = selectedCategoryId == category.id,
+                        onClick = { onSelectCategory(category.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun SettingsSidebarSectionHeader(label: String) {
+    Text(
+        text = label.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun SettingsSidebarItem(
+    category: SettingsCategory,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    NavigationDrawerItem(
+        icon = {
+            Icon(
+                imageVector = category.icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+        },
+        label = {
+            Text(
+                text = category.title,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            )
+        },
+        selected = selected,
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.height(44.dp),
+        colors =
+            NavigationDrawerItemDefaults.colors(
+                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                unselectedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                selectedIconColor = MaterialTheme.colorScheme.primary,
+                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+    )
+}
