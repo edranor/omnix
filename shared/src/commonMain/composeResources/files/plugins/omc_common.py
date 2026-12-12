@@ -45,11 +45,11 @@ MONTH_MAP: dict[str, int] = {
 }
 
 PREFIX_PRICE_RE = re.compile(
-    r"(US\s*\$|CA\s*\$|AU\s*\$|NZ\s*\$|CHF|EUR|GBP|USD|CAD|AUD|NZD|£|\$|€)\s*([\d.,]+)",
+    r"(US\s*\$|CA\s*\$|AU\s*\$|NZ\s*\$|CHF|EUR|GBP|USD|CAD|AUD|NZD|£|\$|€)\s*([\d.,'\u2019]+)",
     re.IGNORECASE,
 )
 SUFFIX_PRICE_RE = re.compile(
-    r"([\d.,]+)\s*(€|£|\$|EUR|GBP|USD|CHF|CAD|AUD|NZD)\b",
+    r"([\d.,'\u2019]+)\s*(€|£|\$|EUR|GBP|USD|CHF|CAD|AUD|NZD)\b",
     re.IGNORECASE,
 )
 UNSOLD_RE = re.compile(

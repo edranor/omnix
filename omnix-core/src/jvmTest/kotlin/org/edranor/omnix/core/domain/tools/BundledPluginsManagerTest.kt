@@ -191,6 +191,10 @@ class BundledPluginsManagerTest {
             assertTrue(numisbidsFile.exists(), "numisbids_to_omc.py should exist")
             assertTrue(numisbidsFile.readText().contains("omnix-numisbids-to-omc"))
 
+            val sixbidFile = File(tempDir, "sixbid_to_omc.py")
+            assertTrue(sixbidFile.exists(), "sixbid_to_omc.py should exist")
+            assertTrue(sixbidFile.readText().contains("omnix-sixbid-to-omc"))
+
             val readmeFile = File(tempDir, "README.md")
             assertTrue(readmeFile.exists(), "README.md should exist")
             assertTrue(readmeFile.readText().contains("Omnix Local Plugins"))
@@ -304,6 +308,11 @@ class BundledPluginsManagerTest {
             assertEquals(ToolHook.OMC_EXTRACTOR, numisbidsPlugin.hook)
             assertTrue(numisbidsPlugin.files.contains("numisbids_to_omc.py"))
             assertTrue(numisbidsPlugin.files.contains("omc_common.py"))
+
+            val sixbidPlugin = plugins.first { it.id == "builtin_sixbid_to_omc" }
+            assertEquals(ToolHook.OMC_EXTRACTOR, sixbidPlugin.hook)
+            assertTrue(sixbidPlugin.files.contains("sixbid_to_omc.py"))
+            assertTrue(sixbidPlugin.files.contains("omc_common.py"))
         }
 
     @Test

@@ -403,5 +403,62 @@
         "placeholder": "0"
       }
     ]
+  },
+  {
+    "id": "builtin_sixbid_to_omc",
+    "name": "Sixbid Auction Archive to OMC Converter",
+    "description": "Converts saved Sixbid coin & banknote auction archive pages (.html / .csv / .tsv) into an Omnix Market Comps (.omc.json) feed.",
+    "executable": "python3",
+    "arguments": "sixbid_to_omc.py --ipc",
+    "hook": "OMC_EXTRACTOR",
+    "showInRowMenu": false,
+    "showInTableContext": false,
+    "showInDetailContext": false,
+    "files": [
+      "sixbid_to_omc.py",
+      "omc_common.py",
+      "ebay_catalog_common.py"
+    ],
+    "inputFields": [
+      {
+        "key": "input_path",
+        "label": "Sixbid Archive HTML / CSV File",
+        "type": "file",
+        "required": true,
+        "placeholder": "/path/to/sixbid-archive.html"
+      },
+      {
+        "key": "output_path",
+        "label": "Output .omc.json File",
+        "type": "output_file",
+        "required": true,
+        "placeholder": "/path/to/sixbid-archive.omc.json",
+        "suggestFromKey": "input_path",
+        "suggestExtension": ".omc.json"
+      },
+      {
+        "key": "default_country",
+        "label": "Default Country (optional)",
+        "type": "text",
+        "required": false,
+        "placeholder": "Germany"
+      },
+      {
+        "key": "default_catalog_system",
+        "label": "Default Catalog System",
+        "type": "text",
+        "required": false,
+        "defaultValue": "KM",
+        "placeholder": "KM"
+      },
+      {
+        "key": "buyers_premium_pct",
+        "label": "Buyer's Premium % (optional, e.g. 20)",
+        "type": "text",
+        "required": false,
+        "defaultValue": "0",
+        "placeholder": "0"
+      }
+    ]
   }
 ]
