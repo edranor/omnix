@@ -223,6 +223,7 @@ internal fun CatalogBaselineImportDialog(
         BaselineImportOptions(
             categoryId = categoryId,
             countryId = countryId,
+            publisherId = selectedPublisher?.id,
             publisherName = selectedPublisher?.name,
             publisherCode = selectedPublisher?.code,
             defaultCatalogSource = resolvedCatalogSource,
@@ -814,11 +815,13 @@ private fun BaselineImportScopeSelectors(
                 selectedValue = form.countryId,
                 onSelect = { onFormChange(form.copy(countryId = it)) },
             )
-            val pubName = state.publishers.firstOrNull { it.id == form.publisherId }?.name ?: "Default"
+            val pubName = state.publishers.firstOrNull { it.id == form.publisherId }?.name ?: "Any Publisher"
             SelectableDropdownPill(
                 buttonLabel = "Publisher: $pubName",
                 contentDescription = "Select catalog publisher",
-                options = state.publishers.map { DropdownOption<String?>(it.id, it.name) },
+                options =
+                    listOf(DropdownOption<String?>(null, "Any Publisher")) +
+                        state.publishers.map { DropdownOption<String?>(it.id, it.name) },
                 selectedValue = form.publisherId,
                 onSelect = { onFormChange(form.copy(publisherId = it)) },
             )

@@ -238,7 +238,175 @@ class CatalogBaselineImportEngineTest {
 
         assertEquals(1, preview.matchedRows.size)
         assertEquals("ref_sg", preview.matchedRows.first().referenceItemId)
+        assertEquals("100", preview.matchedRows.first().matchedCatalogCode)
         assertTrue(preview.unmatchedRows.isEmpty())
+    }
+
+    @Test
+    fun buildPreviewWithSpecificPublisherDoesNotFallbackToOtherPublishers() {
+        val sg509 =
+            ReferenceItemModel(
+                id = "ref_sg_509",
+                title = "2s.6d. yellow-green",
+                categoryId = CategoryId("cat_stamps"),
+                countryId = CountryId("gb"),
+                catalogCode = "GB 509",
+                allCatalogs =
+                    listOf(
+                        CatalogReference(code = "uuid-pub-sg", name = "Stanley Gibbons", value = "GB 509"),
+                        CatalogReference(code = "uuid-pub-sc", name = "Scott", value = "GB 286"),
+                    ),
+            )
+        val scottAndMichel510 =
+            ReferenceItemModel(
+                id = "ref_other_510",
+                title = "Unrelated Stamp With Scott/Michel 510",
+                categoryId = CategoryId("cat_stamps"),
+                countryId = CountryId("gb"),
+                catalogCode = "GB 510",
+                allCatalogs =
+                    listOf(
+                        CatalogReference(code = "uuid-pub-sc", name = "Scott", value = "GB 510"),
+                        CatalogReference(code = "uuid-pub-mi", name = "Michel", value = "GB 510"),
+                    ),
+            )
+        val unattributedBare511 =
+            ReferenceItemModel(
+                id = "ref_bare_511",
+                title = "Unattributed Item 511",
+                categoryId = CategoryId("cat_stamps"),
+                countryId = CountryId("gb"),
+                catalogCode = "511",
+            )
+
+        val csv =
+            """
+            catalog_code,mint
+            509,7.50
+            510,35.00
+            511,15.00
+            9999,1.00
+            """.trimIndent()
+        val sgOptions =
+            BaselineImportOptions(
+                categoryId = "cat_stamps",
+                countryId = "gb",
+                publisherId = "uuid-pub-sg",
+                publisherName = "Stanley Gibbons",
+                publisherCode = "SG",
+                defaultCatalogSource = "Stanley Gibbons 2016",
+                defaultCurrencyCode = "GBP",
+            )
+
+        val preview =
+            CatalogBaselineImportEngine.buildPreview(
+                parseResult = CatalogBaselineImportEngine.parseAuto(csv, sgOptions),
+                referenceItems = listOf(sg509, scottAndMichel510, unattributedBare511),
+                baselinesByRefId = emptyMap(),
+                options = sgOptions,
+            )
+
+        assertEquals(1, preview.matchedRows.size)
+        assertEquals("ref_sg_509", preview.matchedRows.single().referenceItemId)
+        assertEquals("GB 509", preview.matchedRows.single().matchedCatalogCode)
+
+        assertEquals(3, preview.unmatchedRows.size)
+        val unmatchedByCode = preview.unmatchedRows.associateBy { it.rawCatalogCode }
+        assertTrue(unmatchedByCode.getValue("510").reason.contains("Stanley Gibbons"))
+        assertTrue(unmatchedByCode.getValue("510").reason.contains("another publisher"))
+        assertTrue(unmatchedByCode.getValue("511").reason.contains("another publisher"))
+        assertEquals("No matching Stanley Gibbons catalog item", unmatchedByCode.getValue("9999").reason)
+
+        // Without a publisher filter ("Any Publisher"), cross-publisher matching still works.
+        val anyPublisherOptions =
+            sgOptions.copy(
+                publisherId = null,
+                publisherName = null,
+                publisherCode = null,
+            )
+        val anyPreview =
+            CatalogBaselineImportEngine.buildPreview(
+                parseResult = CatalogBaselineImportEngine.parseAuto("catalog_code,mint\n510,35.00", anyPublisherOptions),
+                referenceItems = listOf(sg509, scottAndMichel510, unattributedBare511),
+                baselinesByRefId = emptyMap(),
+                options = anyPublisherOptions,
+            )
+        assertEquals(1, anyPreview.matchedRows.size)
+        assertEquals("ref_other_510", anyPreview.matchedRows.single().referenceItemId)
+    }
+
+    @Test
+    fun buildPreviewWithSpecificPublisherMatchesByIdPrefixAndDefaultCatalogAttribution() {
+        val byPublisherId =
+            ReferenceItemModel(
+                id = "ref_by_id",
+                title = "Matched By Publisher UUID",
+                categoryId = CategoryId("cat_stamps"),
+                countryId = CountryId("gb"),
+                catalogCode = "Mi 999",
+                allCatalogs =
+                    listOf(
+                        CatalogReference(code = "uuid-pub-sg", name = "SG Concise", value = "GB 465"),
+                    ),
+            )
+        val byExplicitPrefix =
+            ReferenceItemModel(
+                id = "ref_by_prefix",
+                title = "Matched By Explicit SG Prefix",
+                categoryId = CategoryId("cat_stamps"),
+                countryId = CountryId("gb"),
+                catalogCode = "SG 466",
+            )
+        val byDefaultCatalog =
+            ReferenceItemModel(
+                id = "ref_by_default",
+                title = "Matched By Default Catalog Name",
+                categoryId = CategoryId("cat_stamps"),
+                countryId = CountryId("gb"),
+                catalogCode = "467",
+                defaultCatalogName = "SG",
+                defaultCatalogFullName = "Stanley Gibbons",
+            )
+        val wrongPrefix =
+            ReferenceItemModel(
+                id = "ref_scott_prefix",
+                title = "Scott Prefixed Stamp",
+                categoryId = CategoryId("cat_stamps"),
+                countryId = CountryId("gb"),
+                catalogCode = "Sc 468",
+            )
+
+        val csv =
+            """
+            catalog_code,used
+            465,0.20
+            466,0.30
+            467,0.40
+            468,0.50
+            """.trimIndent()
+        val options =
+            BaselineImportOptions(
+                categoryId = "cat_stamps",
+                countryId = "gb",
+                publisherId = "uuid-pub-sg",
+                publisherName = "Stanley Gibbons",
+                publisherCode = "SG",
+                defaultCatalogSource = "SG 2026",
+                defaultCurrencyCode = "GBP",
+            )
+
+        val preview =
+            CatalogBaselineImportEngine.buildPreview(
+                parseResult = CatalogBaselineImportEngine.parseAuto(csv, options),
+                referenceItems = listOf(byPublisherId, byExplicitPrefix, byDefaultCatalog, wrongPrefix),
+                baselinesByRefId = emptyMap(),
+                options = options,
+            )
+
+        val matchedIds = preview.matchedRows.map { it.referenceItemId }.toSet()
+        assertEquals(setOf("ref_by_id", "ref_by_prefix", "ref_by_default"), matchedIds)
+        assertEquals("GB 465", preview.matchedRows.first { it.referenceItemId == "ref_by_id" }.matchedCatalogCode)
+        assertEquals(listOf("468"), preview.unmatchedRows.map { it.rawCatalogCode })
     }
 
     @Test

@@ -32,6 +32,7 @@ import kotlin.math.abs
 data class BaselineImportOptions(
     val categoryId: String? = null,
     val countryId: String? = null,
+    val publisherId: String? = null,
     val publisherName: String? = null,
     val publisherCode: String? = null,
     val defaultCatalogSource: String = "Catalog",
@@ -451,7 +452,7 @@ object CatalogBaselineImportEngine {
                 (options.categoryId.isNullOrBlank() || ref.categoryId?.value == options.categoryId) &&
                     (options.countryId.isNullOrBlank() || ref.countryId?.value == options.countryId)
             }
-        val refIndex = buildReferenceIndex(scopedRefs, options.publisherName, options.publisherCode)
+        val refIndex = buildReferenceIndex(scopedRefs, options.publisherId, options.publisherName, options.publisherCode)
 
         val matched = mutableListOf<BaselineImportPreviewRow>()
         val unmatched = mutableListOf<UnmatchedBaselineRow>()
@@ -467,7 +468,7 @@ object CatalogBaselineImportEngine {
                             marketState = row.marketState,
                             value = row.catalogValue,
                             currencyCode = row.currencyCode,
-                            reason = "No matching catalog item",
+                            reason = refIndex.unmatchedReason(row.rawCatalogCode, row.countryHint),
                         ),
                     )
                 }
@@ -504,7 +505,11 @@ object CatalogBaselineImportEngine {
                             rowKey = rowKey,
                             referenceItemId = ref.id,
                             title = ref.displayTitle.ifBlank { ref.title ?: "Untitled Item" },
-                            matchedCatalogCode = ref.catalogCode ?: ref.allCatalogs.firstOrNull()?.value ?: row.rawCatalogCode,
+                            matchedCatalogCode =
+                                refIndex.matchedDisplayCode(ref, row.rawCatalogCode)
+                                    ?: ref.catalogCode
+                                    ?: ref.allCatalogs.firstOrNull()?.value
+                                    ?: row.rawCatalogCode,
                             rawCatalogCode = row.rawCatalogCode,
                             marketState = row.marketState,
                             oldValue = existing?.catalogValue,
@@ -575,8 +580,11 @@ object CatalogBaselineImportEngine {
     }
 
     private class ReferenceLookupIndex(
+        private val strictPublisher: Boolean,
+        private val publisherLabel: String?,
         private val publisherExactIndex: Map<String, List<ReferenceItemModel>>,
         private val publisherCoreIndex: Map<String, List<ReferenceItemModel>>,
+        private val publisherCodesByRefId: Map<String, List<String>>,
         private val anyExactIndex: Map<String, List<ReferenceItemModel>>,
         private val anyCoreIndex: Map<String, List<ReferenceItemModel>>,
     ) {
@@ -596,6 +604,47 @@ object CatalogBaselineImportEngine {
                 if (pubCore.isNotEmpty()) return pubCore
             }
 
+            if (strictPublisher) return emptyList()
+
+            return findAnyPublisherMatches(normInput, inputCore, countryHint)
+        }
+
+        fun unmatchedReason(
+            rawCode: String,
+            countryHint: String?,
+        ): String {
+            if (!strictPublisher) return "No matching catalog item"
+            val label = publisherLabel ?: "selected publisher"
+            val normInput = normalizeCatalogCode(rawCode)
+            val inputCore = extractNumericCore(normInput)
+            val existsUnderOther =
+                normInput.isNotEmpty() && findAnyPublisherMatches(normInput, inputCore, countryHint).isNotEmpty()
+            return if (existsUnderOther) {
+                "No $label match (code exists under another publisher)"
+            } else {
+                "No matching $label catalog item"
+            }
+        }
+
+        fun matchedDisplayCode(
+            ref: ReferenceItemModel,
+            rawCode: String,
+        ): String? {
+            if (!strictPublisher) return null
+            val codes = publisherCodesByRefId[ref.id].orEmpty()
+            if (codes.isEmpty()) return null
+            val normInput = normalizeCatalogCode(rawCode)
+            val inputCore = extractNumericCore(normInput)
+            return codes.firstOrNull { normalizeCatalogCode(it) == normInput }
+                ?: inputCore?.let { core -> codes.firstOrNull { extractNumericCore(normalizeCatalogCode(it)) == core } }
+                ?: codes.first()
+        }
+
+        private fun findAnyPublisherMatches(
+            normInput: String,
+            inputCore: String?,
+            countryHint: String?,
+        ): List<ReferenceItemModel> {
             val anyExact = filterByCountryHint(anyExactIndex[normInput].orEmpty(), countryHint)
             if (anyExact.isNotEmpty()) return anyExact
 
@@ -623,19 +672,30 @@ object CatalogBaselineImportEngine {
 
     private fun buildReferenceIndex(
         scopedRefs: List<ReferenceItemModel>,
+        publisherId: String?,
         publisherName: String?,
         publisherCode: String?,
     ): ReferenceLookupIndex {
+        val pubIdNorm = publisherId?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         val pubCodeNorm = publisherCode?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         val pubNameNorm = publisherName?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        val strictPublisher = pubIdNorm != null || pubCodeNorm != null || pubNameNorm != null
+        val publisherLabel =
+            publisherName?.trim()?.takeIf { it.isNotEmpty() }
+                ?: publisherCode?.trim()?.takeIf { it.isNotEmpty() }
         val pubExactMap = mutableMapOf<String, MutableList<ReferenceItemModel>>()
         val pubCoreMap = mutableMapOf<String, MutableList<ReferenceItemModel>>()
+        val pubCodesByRefId = mutableMapOf<String, List<String>>()
         val anyExactMap = mutableMapOf<String, MutableList<ReferenceItemModel>>()
         val anyCoreMap = mutableMapOf<String, MutableList<ReferenceItemModel>>()
 
         for (ref in scopedRefs) {
-            val publisherCodes = filterPublisherCatalogs(ref, pubNameNorm, pubCodeNorm).map { it.value }
-            indexCodesForRef(ref, publisherCodes, pubExactMap, pubCoreMap)
+            val publisherCodes =
+                resolveStrictPublisherCodes(ref, pubIdNorm, pubNameNorm, pubCodeNorm)
+            if (publisherCodes.isNotEmpty()) {
+                pubCodesByRefId[ref.id] = publisherCodes
+                indexCodesForRef(ref, publisherCodes, pubExactMap, pubCoreMap)
+            }
 
             val allCodes =
                 buildSet {
@@ -645,8 +705,11 @@ object CatalogBaselineImportEngine {
             indexCodesForRef(ref, allCodes, anyExactMap, anyCoreMap)
         }
         return ReferenceLookupIndex(
+            strictPublisher = strictPublisher,
+            publisherLabel = publisherLabel,
             publisherExactIndex = pubExactMap,
             publisherCoreIndex = pubCoreMap,
+            publisherCodesByRefId = pubCodesByRefId,
             anyExactIndex = anyExactMap,
             anyCoreIndex = anyCoreMap,
         )
@@ -669,18 +732,6 @@ object CatalogBaselineImportEngine {
             if (core != null && seenCore.add(core)) {
                 coreMap.getOrPut(core) { mutableListOf() }.add(ref)
             }
-        }
-    }
-
-    private fun filterPublisherCatalogs(
-        ref: ReferenceItemModel,
-        publisherNameNorm: String?,
-        publisherCodeNorm: String?,
-    ): List<org.edranor.omnix.feature.catalog.domain.CatalogReference> {
-        if (publisherCodeNorm == null && publisherNameNorm == null) return emptyList()
-        return ref.allCatalogs.filter { c ->
-            (publisherCodeNorm != null && c.code.equals(publisherCodeNorm, ignoreCase = true)) ||
-                (publisherNameNorm != null && c.name.equals(publisherNameNorm, ignoreCase = true))
         }
     }
 
@@ -795,4 +846,51 @@ object CatalogBaselineImportEngine {
         result.add(current.toString())
         return result
     }
+}
+
+private val PUBLISHER_CODE_PREFIX_REGEX = Regex("^([A-Za-z]+)\\s*\\.?\\s*(\\d.*)$")
+
+private fun resolveStrictPublisherCodes(
+    ref: ReferenceItemModel,
+    publisherIdNorm: String?,
+    publisherNameNorm: String?,
+    publisherCodeNorm: String?,
+): List<String> {
+    if (publisherIdNorm == null && publisherCodeNorm == null && publisherNameNorm == null) return emptyList()
+    val fromAllCatalogs =
+        ref.allCatalogs
+            .filter { c ->
+                (publisherIdNorm != null && c.code.equals(publisherIdNorm, ignoreCase = true)) ||
+                    (publisherCodeNorm != null && c.code.equals(publisherCodeNorm, ignoreCase = true)) ||
+                    (publisherNameNorm != null && c.name.equals(publisherNameNorm, ignoreCase = true))
+            }.map { it.value }
+    if (fromAllCatalogs.isNotEmpty()) return fromAllCatalogs
+
+    // Only fall back to primary catalogCode when the item has no structured allCatalogs list
+    // AND the primary catalogCode is explicitly attributed to the selected publisher.
+    if (ref.allCatalogs.isNotEmpty()) return emptyList()
+    val primaryCode = ref.catalogCode?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+    val defaultMatches =
+        (publisherCodeNorm != null && ref.defaultCatalogName.equals(publisherCodeNorm, ignoreCase = true)) ||
+            (publisherNameNorm != null && ref.defaultCatalogName.equals(publisherNameNorm, ignoreCase = true)) ||
+            (publisherNameNorm != null && ref.defaultCatalogFullName.equals(publisherNameNorm, ignoreCase = true)) ||
+            (publisherCodeNorm != null && ref.defaultCatalogFullName.equals(publisherCodeNorm, ignoreCase = true))
+    val prefixMatches = publisherCodeNorm != null && hasExplicitPublisherPrefix(primaryCode, publisherCodeNorm)
+    return if (defaultMatches || prefixMatches) listOf(primaryCode) else emptyList()
+}
+
+private fun hasExplicitPublisherPrefix(
+    rawCode: String,
+    publisherCodeNorm: String,
+): Boolean {
+    val trimmed = rawCode.trim()
+    val prefixMatch = PUBLISHER_CODE_PREFIX_REGEX.matchEntire(trimmed)
+    if (prefixMatch != null) {
+        return prefixMatch.groupValues[1].equals(publisherCodeNorm, ignoreCase = true)
+    }
+    val spaceIdx = trimmed.indexOf(' ')
+    if (spaceIdx > 0) {
+        return trimmed.substring(0, spaceIdx).trimEnd('.').equals(publisherCodeNorm, ignoreCase = true)
+    }
+    return false
 }
