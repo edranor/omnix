@@ -119,6 +119,59 @@ class TestDelcampeToOmcPlugin(unittest.TestCase):
             self.assertEqual(written["comps"][0]["catalog_code"], "493")
             self.assertEqual(written["comps"][0]["market_state"], "mint_unhinged")
 
+    def test_parses_real_delcampe_item_bloc_markup_inverted_french_yt_and_glued_mnh(self):
+        real_markup = """<!DOCTYPE html>
+        <html><body>
+          <div id="item-713290277" data-watch-item>
+            <div class="item-bloc">
+              <a class="img-link" href="https://www.delcampe.net/static/img_large/713290277_001.jpg" data-item-id="713290277">
+                <img class="image-thumb" src="thumb.jpg">
+              </a>
+              <div class="item-info">
+                <a href="/en_GB/collectables/stamps/gb-713290277.html" class="item-link" data-link-item-on-result>
+                  <h2 class="item-title font-md">timbres neufs** de grande bretagne, n°239-40 yt, libération</h2>
+                </a>
+                <strong class="item-price font-xl nowrap">&plusmn; £0.25</strong>
+              </div>
+            </div>
+          </div>
+          <div id="item-2438286929" data-watch-item>
+            <div class="item-bloc">
+              <div class="item-info">
+                <a href="/en_GB/collectables/stamps/gb-2438286929.html" class="item-link" data-link-item-on-result>
+                  <h2 class="item-title font-md">GREAT BRITAIN.....1938:Michel189-92mnh**</h2>
+                </a>
+                <strong class="item-price font-xl nowrap">&plusmn; £1.46</strong>
+              </div>
+            </div>
+          </div>
+        </body></html>
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            html_path = os.path.join(tmpdir, "real-delcampe.html")
+            with open(html_path, "w", encoding="utf-8") as fh:
+                fh.write(real_markup)
+
+            doc, summary, _ = delcampe_to_omc.build_omc_document(input_path=html_path)
+
+        self.assertEqual(summary["lots_parsed"], 2)
+        self.assertEqual(summary["emitted_comps"], 2)
+        by_lot = {c["lot_number"]: c for c in doc["comps"]}
+
+        c1 = by_lot["713290277"]
+        self.assertEqual(c1["country"], "Great Britain")
+        self.assertEqual(c1["catalog_system"], "YT")
+        self.assertEqual(c1["catalog_code"], "239-240")
+        self.assertEqual(c1["market_state"], "mint_unhinged")
+        self.assertAlmostEqual(c1["sale_price"], 0.25)
+        self.assertEqual(c1["currency"], "GBP")
+        self.assertEqual(c1["source_url"], "https://www.delcampe.net/en_GB/collectables/stamps/gb-713290277.html")
+
+        c2 = by_lot["2438286929"]
+        self.assertEqual(c2["catalog_system"], "Mi")
+        self.assertEqual(c2["catalog_code"], "189-192")
+        self.assertEqual(c2["market_state"], "mint_unhinged")
+
 
 if __name__ == "__main__":
     unittest.main()

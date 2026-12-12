@@ -87,6 +87,14 @@ STAMP_SINGLE_RE = re.compile(
     rf"\b({STAMP_PUB_TOKEN})\s*\.?\s*#?\s*([A-Za-z]{{0,4}}\d+[A-Za-z]{{0,4}})\b",
     re.IGNORECASE,
 )
+NUM_THEN_PUB_RANGE_RE = re.compile(
+    rf"(?:\bn°|\bno\.?|#)\s*([A-Za-z]{{0,4}})(\d+)([A-Za-z]{{0,3}})\s*(?:-|/|to)\s*([A-Za-z]{{0,4}})(\d+)([A-Za-z]{{0,3}})\s*({STAMP_PUB_TOKEN})\b",
+    re.IGNORECASE,
+)
+NUM_THEN_PUB_SINGLE_RE = re.compile(
+    rf"(?:\bn°|\bno\.?|#)\s*([A-Za-z]{{0,4}}\d+[A-Za-z]{{0,4}})\s*({STAMP_PUB_TOKEN})\b",
+    re.IGNORECASE,
+)
 COIN_SINGLE_RE = re.compile(
     rf"\b({COIN_PUB_TOKEN})\s*#?\s*([A-Za-z]{{0,3}}\d+[A-Za-z]{{0,4}}(?:\.\d+)?)\b",
     re.IGNORECASE,
@@ -169,11 +177,11 @@ STAMP_STATE_RULES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\b(?:cto|cancelled\s+to\s+order|canceled\s+to\s+order|gefälligkeitsstempel)\b", re.IGNORECASE), "cto", "CTO"),
     (re.compile(r"\b(?:mnh|m\.n\.h\.|nh\b|mint\s+never\s+hinged|never\s+hinged|neuf\s+sans\s+charni[èe]re|sans\s+charni[èe]re|postfrisch)\b", re.IGNORECASE), "mint_unhinged", "MNH"),
     (re.compile(r"\b(?:u/?m/?m|u/?mint|u/?m|u\.m\.|unmounted\s+mint|unmounted)\b", re.IGNORECASE), "mint_unhinged", "U/M"),
-    (re.compile(r"(?:^|\s)\*\*(?:\s|$)"), "mint_unhinged", "MNH"),
+    (re.compile(r"(?<!\*)\*\*(?!\*)"), "mint_unhinged", "MNH"),
     (re.compile(r"\b(?:mng|ng\b|mint\s+no\s+gum|unused\s+no\s+gum|no\s+gum|without\s+gum|sans\s+gomme|ohne\s+gummi)\b", re.IGNORECASE), "mint_no_gum", "No Gum"),
     (re.compile(r"\b(?:vlmm|vlm|lmm|l\.m\.m\.|lh\b|vlh\b|very\s+lightly\s+hinged|lightly\s+hinged|lightly\s+mounted|tr[èe]s\s+l[ée]g[èe]re\s+charni[èe]re)\b", re.IGNORECASE), "mint_hinged", "LH"),
     (re.compile(r"\b(?:m/?m|m\.m\.|mounted\s+mint|m/?h|m\.h\.|mint\s+hinged|hinged\s+mint|hinged|mounted|avec\s+charni[èe]re|neuf\s+charni[èe]re|mit\s+falz|falz|ungebraucht)\b", re.IGNORECASE), "mint_hinged", "MH"),
-    (re.compile(r"(?:^|\s)\*(?:\s|$)"), "mint_hinged", "MH"),
+    (re.compile(r"(?:^|\s|neufs?)\*(?:\s|$|,|\.)", re.IGNORECASE), "mint_hinged", "MH"),
     (re.compile(r"\b(?:vfu|v\.f\.u\.|very\s+fine\s+used|superb\s+used|xf\s+used)\b", re.IGNORECASE), "used", "VFU"),
     (re.compile(r"\b(?:f/?u|f\.u\.|fine\s+used)\b", re.IGNORECASE), "used", "FU"),
     (re.compile(r"\b(?:cds|c\.d\.s\.|postally\s+used|used|cancelled|canceled|oblit[ée]r[ée]s?|usag[ée]s?|gestempelt)\b", re.IGNORECASE), "used", "Used"),
@@ -405,6 +413,8 @@ def extract_stamp_catalog_ref(
     m_range = STAMP_RANGE_RE.search(title)
     if m_range:
         pub_raw, p1, n1, s1, p2, n2, s2 = m_range.groups()
+        if s2.lower() in ("mnh", "um", "mm", "mh", "lh", "vfu", "fu"):
+            s2 = ""
         end_num = expand_abbreviated_end(n1, n2)
         r_start = f"{p1}{n1}{s1}"
         r_end = f"{p2 or p1}{end_num}{s2}"
@@ -413,6 +423,18 @@ def extract_stamp_catalog_ref(
     m_single = STAMP_SINGLE_RE.search(title)
     if m_single:
         return canonicalize_any_publisher(m_single.group(1)), m_single.group(2), None, None, False, False
+
+    m_np_range = NUM_THEN_PUB_RANGE_RE.search(title)
+    if m_np_range:
+        p1, n1, s1, p2, n2, s2, pub_raw = m_np_range.groups()
+        end_num = expand_abbreviated_end(n1, n2)
+        r_start = f"{p1}{n1}{s1}"
+        r_end = f"{p2 or p1}{end_num}{s2}"
+        return canonicalize_any_publisher(pub_raw), f"{r_start}-{r_end}", r_start, r_end, True, False
+
+    m_np_single = NUM_THEN_PUB_SINGLE_RE.search(title)
+    if m_np_single:
+        return canonicalize_any_publisher(m_np_single.group(2)), m_np_single.group(1), None, None, False, False
 
     if allow_hash_codes:
         m_hr = HASH_RANGE_RE.search(title)

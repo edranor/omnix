@@ -45,7 +45,8 @@ from omc_common import (  # noqa: E402
 )
 
 GENERATOR_NAME = "omnix-delcampe-to-omc/1.0"
-DELCAMPE_ITEM_URL_RE = re.compile(r"(https?://[^/\"'\s]*delcampe\.[^/\"'\s]+/[^\"'\s]+-(\d{6,12})\.html)", re.IGNORECASE)
+DELCAMPE_ITEM_URL_RE = re.compile(r"((?:https?://[^/\"'\s]*delcampe\.[^/\"'\s]+)?/[^\"'\s]+-(\d{6,12})\.html)", re.IGNORECASE)
+DELCAMPE_ITEM_ID_ATTR_RE = re.compile(r"^item-(\d{6,12})$", re.IGNORECASE)
 
 
 class _DelcampeHtmlParser(HTMLParser):
@@ -86,18 +87,21 @@ class _DelcampeHtmlParser(HTMLParser):
         if self._in_ignored:
             return
 
+        elem_id = attr_map.get("id", "")
+        m_elem_id = DELCAMPE_ITEM_ID_ATTR_RE.match(elem_id)
         is_card_root = (
             not self._in_card
             and tag in ("li", "div", "article")
             and (
-                bool(attr_map.get("data-item-id"))
-                or any(tok in cls_tokens for tok in ("item-gallery", "item-list", "item-card", "product-item", "delcampe-item"))
+                bool(m_elem_id)
+                or bool(attr_map.get("data-item-id"))
+                or any(tok in cls_tokens for tok in ("item-bloc", "item-gallery", "item-list", "item-card", "product-item", "delcampe-item"))
             )
         )
         if is_card_root:
             self._in_card = True
             self._card_depth = 1
-            self._item_id = attr_map.get("data-item-id", "")
+            self._item_id = (m_elem_id.group(1) if m_elem_id else "") or attr_map.get("data-item-id", "")
             self._url = ""
             self._title_parts = []
             self._price_parts = []
@@ -114,15 +118,17 @@ class _DelcampeHtmlParser(HTMLParser):
 
         if not self._is_void(tag):
             self._card_depth += 1
-        if tag == "a" and href and not self._url:
-            self._url = href
+        if tag == "a" and href:
+            is_item_link = "item-link" in cls_tokens or "data-link-item-on-result" in attr_map
             m_del = DELCAMPE_ITEM_URL_RE.search(href)
-            if m_del and not self._item_id:
-                self._item_id = m_del.group(2)
+            if (is_item_link or (m_del and not self._url)) and not href.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+                self._url = f"https://www.delcampe.net{href}" if href.startswith("/") else href
+                if m_del and not self._item_id:
+                    self._item_id = m_del.group(2)
 
         if self._in_title_depth > 0 and not self._is_void(tag):
             self._in_title_depth += 1
-        elif any(k in cls for k in ("item-title", "product-title", "item-link")):
+        elif any(tok in cls_tokens for tok in ("item-title", "product-title")):
             self._in_title_depth = 1
 
         if self._in_price_depth > 0 and not self._is_void(tag):

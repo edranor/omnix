@@ -86,7 +86,13 @@ COUNTRY_RESEARCH_TOKENS: dict[str, str] = {
 
 # Common countries for title detection (ordered longest-first to avoid partial matches)
 COUNTRY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"\b(?:great\s+britain|united\s+kingdom|g\.?b\.?|u\.?k\.?)\b", re.IGNORECASE), "Great Britain"),
+    (
+        re.compile(
+            r"\b(?:great\s+britain|united\s+kingdom|grande[\s\-]+bretagne|royaume[\s\-]+uni|gro(?:ss|ß)britannien|england|g\.?b\.?|u\.?k\.?)\b",
+            re.IGNORECASE,
+        ),
+        "Great Britain",
+    ),
     (re.compile(r"\b(?:united\s+states|u\.?s\.?a\.?)\b", re.IGNORECASE), "United States"),
     (re.compile(r"\bfalkland\s+is(?:lands|\.)?\b", re.IGNORECASE), "Falkland Islands"),
     (re.compile(r"\bnew\s+zealand\b", re.IGNORECASE), "New Zealand"),
