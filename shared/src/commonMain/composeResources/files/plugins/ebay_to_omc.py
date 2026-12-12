@@ -725,10 +725,12 @@ class _EbaySearchHtmlParser(HTMLParser):
             if "/itm/" in href and not self._card_url:
                 self._card_url = href
 
-        if tag_lower in ("s", "del") or "STRIKETHROUGH" in cls or "strikethrough" in cls.lower():
+        if self._in_strike_depth > 0:
             self._in_strike_depth += 1
-            if self._in_price_depth > 0:
-                self._price_strikethrough = True
+        elif tag_lower in ("s", "del") or "strikethrough" in cls.lower():
+            self._in_strike_depth = 1
+        if self._in_strike_depth > 0 and self._in_price_depth > 0:
+            self._price_strikethrough = True
 
         if self._in_title_depth > 0:
             self._in_title_depth += 1
@@ -778,7 +780,7 @@ class _EbaySearchHtmlParser(HTMLParser):
             self._in_shipping_depth -= 1
         if self._in_date_depth > 0:
             self._in_date_depth -= 1
-        if tag_lower in ("s", "del") and self._in_strike_depth > 0:
+        if self._in_strike_depth > 0:
             self._in_strike_depth -= 1
 
         self._card_depth -= 1

@@ -486,6 +486,40 @@ class TestEbayToOmcPlugin(unittest.TestCase):
             _, _, _, _, _, is_m = ebay_to_omc.extract_catalog_reference(multi_title, default_catalog_system="SG")
             self.assertTrue(is_m, f"Expected multi-item rejection for: {multi_title}")
 
+    def test_strikethrough_span_before_price_does_not_leak_to_actual_price(self):
+        html_with_prior_strike = """
+        <html><body><ul>
+          <li class="s-card" data-listingid="555000000509">
+            <a href="https://www.ebay.co.uk/itm/555000000509"><img src="a.jpg"></a>
+            <div class="s-card__caption"><span>Sold 10 Dec 2026</span></div>
+            <div role="heading" class="s-card__title"><span>GB 1951 SG 509 2s6d U/M</span></div>
+            <span class="su-styled-text strikethrough">Was £12.00</span>
+            <span class="su-styled-text positive bold s-card__price">£6.50</span>
+          </li>
+          <li class="s-card" data-listingid="555000000510">
+            <a href="https://www.ebay.co.uk/itm/555000000510"><img src="b.jpg"></a>
+            <div class="s-card__caption"><span>Sold 10 Dec 2026</span></div>
+            <div role="heading" class="s-card__title"><span>GB 1951 SG 510 5s red U/M</span></div>
+            <span class="su-styled-text positive strikethrough s-card__price">£25.00</span>
+          </li>
+        </ul></body></html>
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            html_path = os.path.join(tmpdir, "strike-leak.html")
+            with open(html_path, "w", encoding="utf-8") as fh:
+                fh.write(html_with_prior_strike)
+            doc, summary, _ = ebay_to_omc.build_omc_document(
+                input_path=html_path,
+                default_country="Great Britain",
+                default_catalog_system="SG",
+                skip_best_offer=True,
+            )
+
+        self.assertEqual(summary["emitted_comps"], 1)
+        self.assertEqual(summary["skipped_best_offer"], 1)
+        self.assertEqual(doc["comps"][0]["lot_number"], "555000000509")
+        self.assertAlmostEqual(doc["comps"][0]["sale_price"], 6.50)
+
 
 if __name__ == "__main__":
     unittest.main()
