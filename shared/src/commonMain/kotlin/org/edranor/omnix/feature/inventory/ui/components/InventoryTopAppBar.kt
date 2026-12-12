@@ -28,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Bolt
@@ -81,6 +80,7 @@ import org.edranor.omnix.ui.components.DatasetSelectorChip
 import org.edranor.omnix.ui.components.OmnixDropdownMenu
 import org.edranor.omnix.ui.components.SetSelectorChip
 import org.edranor.omnix.ui.components.TooltipIconButton
+import org.edranor.omnix.ui.components.ValuationCompsMenuItem
 import org.edranor.omnix.ui.components.ViewSwitcherSegmentedControl
 import org.edranor.omnix.ui.components.removeCascadingFilters
 import org.edranor.omnix.ui.components.table.LayoutMode
@@ -421,22 +421,10 @@ fun InventoryTopAppBar(
                             },
                         )
 
-                        if (onOpenValuationComps != null) {
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("Valuation Assistant (Comps & OMC)") },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.AutoMirrored.Outlined.ShowChart,
-                                        contentDescription = "Valuation Assistant (Comps & OMC)",
-                                    )
-                                },
-                                onClick = {
-                                    showMoreActionsMenu = false
-                                    onOpenValuationComps()
-                                },
-                            )
-                        }
+                        ValuationCompsMenuItem(
+                            onOpenValuationComps = onOpenValuationComps,
+                            onDismissMenu = { showMoreActionsMenu = false },
+                        )
 
                         val localPlugins =
                             customTools.filter {
