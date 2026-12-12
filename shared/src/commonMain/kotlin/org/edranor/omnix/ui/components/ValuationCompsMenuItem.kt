@@ -25,7 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 
-const val VALUATION_COMPS_MENU_LABEL = "Valuation Assistant (Comps & OMC)"
+const val VALUATION_COMPS_MENU_LABEL = "Valuation Assistant (Sold Prices)"
 
 /**
  * Shared dropdown menu item for jumping to the Valuation Assistant (Comparable Sales & OMC) workflow

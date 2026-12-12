@@ -18,12 +18,18 @@
 package org.edranor.omnix.feature.valuation.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.core.domain.tools.CustomToolType
+import org.edranor.omnix.core.domain.tools.ToolHook
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.settings.presentation.StandalonePluginRunResult
 import org.edranor.omnix.feature.valuation.domain.CompValuationDriftItem
+import org.edranor.omnix.feature.valuation.domain.OmcImportPreview
 import org.edranor.omnix.feature.valuation.presentation.QuickPricingGridState
 import org.edranor.omnix.feature.valuation.presentation.ValuationToolsUiState
 import org.junit.Rule
@@ -109,5 +115,59 @@ class MarketCompsAndSpotTabTest {
         assertEquals(2, byIdCalls.size)
         assertEquals(listOf("ref-stale"), byIdCalls[1].first)
         assertNull(byIdCalls[1].second, "Cross-collection Stale Comps must not inherit Tab 3 publisher")
+    }
+
+    @Test
+    fun topLevelActionButtons_usePlainCollectorLabels() {
+        val converter =
+            CustomTool(
+                id = "builtin_ebay_to_omc",
+                name = "eBay Sold (HTML / CSV) to OMC Converter",
+                type = CustomToolType.LOCAL_PLUGIN,
+                path = "python3",
+                arguments = "ebay_to_omc.py --ipc",
+                hook = ToolHook.OMC_EXTRACTOR,
+            )
+        val state = ValuationToolsUiState(omcConverterPlugins = listOf(converter))
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                MarketCompsAndSpotTab(
+                    state = state,
+                    onFetchSpotRatesOnline = {},
+                    onApplyCompMedian = {},
+                    onOpenReferenceItem = {},
+                    omcImportCallbacks =
+                        OmcImportDialogCallbacks(
+                            onReadFile = { null },
+                            onPreviewOmc = { _, _ ->
+                                OmcImportPreview(
+                                    sourceName = "test",
+                                    eventDate = "2026-01-01",
+                                    currency = "GBP",
+                                    totalEntriesInFeed = 0,
+                                    singleMatches = emptyList(),
+                                    setMatches = emptyList(),
+                                    unmatchedRows = emptyList(),
+                                )
+                            },
+                            onPreviewInventoryApply = { _, _ -> emptyList() },
+                            onCommitAndApply = { _, _, _ -> },
+                            onDismiss = {},
+                        ),
+                    omcConverterCallbacks =
+                        OmcConverterCallbacks(
+                            resolveInputFields = { emptyList() },
+                            onRunConverter = { _, _, _, _ ->
+                                StandalonePluginRunResult(isOk = true, message = "ok")
+                            },
+                        ),
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Import Sold Prices").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Convert Auction / eBay File").assertIsDisplayed()
     }
 }

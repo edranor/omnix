@@ -226,7 +226,7 @@ internal fun MarketCompsAndSpotTab(
                 ) {
                     Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Import Market Comps (OMC)")
+                    Text("Import Sold Prices")
                 }
             }
             if (supportsLocalPlugins && omcConverterCallbacks != null && state.omcConverterPlugins.isNotEmpty()) {
@@ -234,7 +234,7 @@ internal fun MarketCompsAndSpotTab(
                     OutlinedButton(onClick = { showConverterMenu = true }) {
                         Icon(Icons.Outlined.Extension, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Run OMC Converter")
+                        Text("Convert Auction / eBay File")
                     }
                     DropdownMenu(
                         expanded = showConverterMenu,
@@ -317,7 +317,7 @@ internal fun MarketCompsAndSpotTab(
                 } else {
                     null
                 },
-            useOutputPathLabel = "Import OMC JSON",
+            useOutputPathLabel = "Import Sold Prices",
             onDismiss = { activeConverterPlugin = null },
         )
     }

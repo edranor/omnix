@@ -470,7 +470,7 @@ private fun RunPluginResultBanner(
                     Text(
                         text =
                             "Next step: Open Valuation Assistant > Comparable Sales & Spot > " +
-                                "Import Market Comps (OMC) to load this file.",
+                                "Import Sold Prices to load this file.",
                         style = MaterialTheme.typography.labelSmall,
                         color = contentColor,
                     )

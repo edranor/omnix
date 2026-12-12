@@ -227,14 +227,14 @@ internal fun OmcImportDialog(
                 ) {
                     Column {
                         Text(
-                            text = "Import Omnix Market Comps (OMC)",
+                            text = "Import Sold Prices",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
                             text =
                                 when (step) {
-                                    0 -> "Step 1 of 3 • Load or paste OMC JSON"
+                                    0 -> "Step 1 of 3 • Load or paste a sold-prices feed (.omc.json)"
                                     1 -> "Step 2 of 3 • Review matched single-item comps and complete sets"
                                     else -> "Step 3 of 3 • Apply updated valuations to owned inventory items"
                                 },
