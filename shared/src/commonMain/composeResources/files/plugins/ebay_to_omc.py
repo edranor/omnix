@@ -664,6 +664,7 @@ class _EbaySearchHtmlParser(HTMLParser):
         self._in_shipping_depth = 0
         self._in_date_depth = 0
         self._in_strike_depth = 0
+        self._clipped_depth = 0
         self._price_strikethrough = False
         self._skip_depth = 0
 
@@ -712,6 +713,7 @@ class _EbaySearchHtmlParser(HTMLParser):
                 self._in_shipping_depth = 0
                 self._in_date_depth = 0
                 self._in_strike_depth = 0
+                self._clipped_depth = 0
                 self._price_strikethrough = False
             return
 
@@ -724,6 +726,11 @@ class _EbaySearchHtmlParser(HTMLParser):
             href = attr_map.get("href", "")
             if "/itm/" in href and not self._card_url:
                 self._card_url = href
+
+        if self._clipped_depth > 0:
+            self._clipped_depth += 1
+        elif "clipped" in cls_tokens:
+            self._clipped_depth = 1
 
         if self._in_strike_depth > 0:
             self._in_strike_depth += 1
@@ -782,6 +789,8 @@ class _EbaySearchHtmlParser(HTMLParser):
             self._in_date_depth -= 1
         if self._in_strike_depth > 0:
             self._in_strike_depth -= 1
+        if self._clipped_depth > 0:
+            self._clipped_depth -= 1
 
         self._card_depth -= 1
         if self._card_depth <= 0:
@@ -789,7 +798,7 @@ class _EbaySearchHtmlParser(HTMLParser):
             self._in_card = False
 
     def handle_data(self, data: str) -> None:
-        if self._skip_depth > 0 or not self._in_card:
+        if self._skip_depth > 0 or self._clipped_depth > 0 or not self._in_card:
             return
         text = data.strip()
         if not text:

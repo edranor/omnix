@@ -520,6 +520,37 @@ class TestEbayToOmcPlugin(unittest.TestCase):
         self.assertEqual(doc["comps"][0]["lot_number"], "555000000509")
         self.assertAlmostEqual(doc["comps"][0]["sale_price"], 6.50)
 
+    def test_clipped_accessibility_spans_are_skipped_regardless_of_locale(self):
+        localized_html = """
+        <html><body><ul>
+          <li class="s-card" data-listingid="777000000493">
+            <a href="https://www.ebay.de/itm/777000000493"><img src="de.jpg"></a>
+            <div class="s-card__caption"><span>Sold 10 Dez 2026</span></div>
+            <div role="heading" class="s-card__title">
+              <span>Germany Michel 493 Postfrisch MNH</span>
+              <span class="clipped">Wird in neuem Fenster oder Tab geöffnet</span>
+            </div>
+            <span class="su-styled-text positive bold s-card__price">€14.50</span>
+          </li>
+        </ul></body></html>
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            html_path = os.path.join(tmpdir, "ebay-de.html")
+            with open(html_path, "w", encoding="utf-8") as fh:
+                fh.write(localized_html)
+            doc, summary, _ = ebay_to_omc.build_omc_document(
+                input_path=html_path,
+                default_catalog_system="Mi",
+            )
+
+        self.assertEqual(summary["emitted_comps"], 1)
+        comp = doc["comps"][0]
+        self.assertEqual(comp["description"], "Germany Michel 493 Postfrisch MNH")
+        self.assertNotIn("Wird in neuem Fenster", comp["description"])
+        self.assertEqual(comp["catalog_system"], "Mi")
+        self.assertEqual(comp["catalog_code"], "493")
+        self.assertEqual(comp["currency"], "EUR")
+
 
 if __name__ == "__main__":
     unittest.main()
