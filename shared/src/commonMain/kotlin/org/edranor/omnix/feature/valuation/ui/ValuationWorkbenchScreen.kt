@@ -149,6 +149,12 @@ fun ValuationWorkbenchScreen(
                         onDeleteSnapshot = { id -> viewModel.deletePortfolioSnapshot(id) },
                     )
                 }
+                if (shouldShowValuationGettingStarted(state.portfolioSummary, state.isGettingStartedDismissed)) {
+                    ValuationGettingStartedCard(
+                        onSelectTab = { tab -> selectedTab = tab.tabIndex },
+                        onDismiss = { viewModel.dismissGettingStarted() },
+                    )
+                }
             }
 
             PrimaryTabRow(selectedTabIndex = selectedTab) {

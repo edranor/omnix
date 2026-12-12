@@ -156,6 +156,7 @@ data class ValuationToolsUiState(
     val defaultImportDir: String = "",
     val catalogScansDir: String = "",
     val compsDownloadsDir: String = "",
+    val isGettingStartedDismissed: Boolean = false,
     val omcConverterPlugins: List<CustomTool> = emptyList(),
     val omcConverterDescriptions: Map<String, String> = emptyMap(),
     val baselineImportPrefs: BaselineImportPreferences = BaselineImportPreferences(),
@@ -966,6 +967,12 @@ class ValuationToolsViewModel(
         _state.update { it.copy(statusMessage = null) }
     }
 
+    /** Persists dismissal of the first-run getting-started card. */
+    fun dismissGettingStarted() {
+        ValuationPreferencesStore.setGettingStartedDismissed(settingsRepository, true)
+        _state.update { it.copy(isGettingStartedDismissed = true) }
+    }
+
     @Suppress("LongParameterList")
     private fun computeSummary(
         inventory: List<InventoryItemModel>,
@@ -980,32 +987,23 @@ class ValuationToolsViewModel(
         compsByRef: Map<String, List<MarketCompModel>> = cachedComps.groupBy { it.referenceItemId },
         todayIso: String? = _state.value.todayIso,
     ): ValuationPortfolioSummary =
-        ValuationTriageEngine.computePortfolioSummary(
-            inventoryItems = inventory,
-            triageItems = triage,
+        buildValuationPortfolioSummary(
+            inventory = inventory,
+            triage = triage,
             ratesToBase = ratesToBase,
             baseCurrency = baseCurrency,
-            baselinesByRefId = baselinesByRef,
-            replacementMultiplier = replacementSettings.databaseDefault.multiplier,
-            replacementFloor = replacementSettings.databaseDefault.floor,
-            replacementUseCatalogBaseline = replacementSettings.databaseDefault.useCatalogBaseline,
-            replacementCatalogPercent = replacementSettings.databaseDefault.catalogPercent,
-            replacementApplyFloorToCatalogBaseline = replacementSettings.databaseDefault.applyFloorToCatalogBaseline,
-            valuationRoundingStep = replacementSettings.databaseDefault.roundingStep,
-            referenceItemsById = refMap,
-            categoryReplacementOverrides = replacementSettings.categoryOverrides,
-            preferredCatalogNamesForRef = preferredCatalogResolver,
-            conditionMultiplierForItem = { item ->
-                item.conditionId?.let { cachedConditionsById[it]?.valueMultiplier }
-                    ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
-            },
+            baselinesByRef = baselinesByRef,
+            refMap = refMap,
+            replacementSettings = replacementSettings,
+            preferredCatalogResolver = preferredCatalogResolver,
+            conditionsById = cachedConditionsById,
             marketStateForItem = ::resolveMarketStateForItem,
-            keyItemThreshold = replacementSettings.databaseDefault.keyItemThreshold,
-            bulkLiquidationPercent = replacementSettings.databaseDefault.bulkLiquidationPercent,
             rules = rules,
-            compsByRefId = compsByRef,
+            compsByRef = compsByRef,
             todayIso = todayIso,
-        ).let { attachCompleteSetBonuses(it, cachedSets, cachedSetMembers, inventory, ratesToBase, baseCurrency) }
+            sets = cachedSets,
+            setMembers = cachedSetMembers,
+        )
 
     private fun resolveMarketStateForItem(item: InventoryItemModel): String? {
         val cond = item.conditionId?.let { cachedConditionsById[it] }
@@ -1493,6 +1491,7 @@ private fun applyScannerSettingsToState(
             settingsRepository?.compsDownloadsLocation?.value?.trim()?.ifEmpty { null }
                 ?: settingsRepository?.defaultImportLocation?.value?.trim()?.ifEmpty { null }
                 ?: fallbackImportDir,
+        isGettingStartedDismissed = ValuationPreferencesStore.isGettingStartedDismissed(settingsRepository),
         baselineImportPrefs = ValuationPreferencesStore.loadBaselineImportPreferences(settingsRepository),
         quickPricingGrid =
             ValuationPreferencesStore.resolveQuickPricingDefaults(
@@ -1508,3 +1507,48 @@ private fun applyScannerSettingsToState(
                 currentYear = state.currentYear,
             ),
     )
+
+@Suppress("LongParameterList")
+private fun buildValuationPortfolioSummary(
+    inventory: List<InventoryItemModel>,
+    triage: List<TriageItem>,
+    ratesToBase: Map<String, Double>,
+    baseCurrency: String,
+    baselinesByRef: Map<String, List<CatalogBaselineModel>>,
+    refMap: Map<String, ReferenceItemModel>,
+    replacementSettings: ResolvedReplacementSettings,
+    preferredCatalogResolver: (ReferenceItemModel) -> List<String>,
+    conditionsById: Map<Long, org.edranor.omnix.feature.referencedata.domain.ConditionModel>,
+    marketStateForItem: (InventoryItemModel) -> String?,
+    rules: List<ValuationRuleModel>,
+    compsByRef: Map<String, List<MarketCompModel>>,
+    todayIso: String?,
+    sets: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetModel>,
+    setMembers: Map<String, Set<String>>,
+): ValuationPortfolioSummary =
+    ValuationTriageEngine.computePortfolioSummary(
+        inventoryItems = inventory,
+        triageItems = triage,
+        ratesToBase = ratesToBase,
+        baseCurrency = baseCurrency,
+        baselinesByRefId = baselinesByRef,
+        replacementMultiplier = replacementSettings.databaseDefault.multiplier,
+        replacementFloor = replacementSettings.databaseDefault.floor,
+        replacementUseCatalogBaseline = replacementSettings.databaseDefault.useCatalogBaseline,
+        replacementCatalogPercent = replacementSettings.databaseDefault.catalogPercent,
+        replacementApplyFloorToCatalogBaseline = replacementSettings.databaseDefault.applyFloorToCatalogBaseline,
+        valuationRoundingStep = replacementSettings.databaseDefault.roundingStep,
+        referenceItemsById = refMap,
+        categoryReplacementOverrides = replacementSettings.categoryOverrides,
+        preferredCatalogNamesForRef = preferredCatalogResolver,
+        conditionMultiplierForItem = { item ->
+            item.conditionId?.let { conditionsById[it]?.valueMultiplier }
+                ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
+        },
+        marketStateForItem = marketStateForItem,
+        keyItemThreshold = replacementSettings.databaseDefault.keyItemThreshold,
+        bulkLiquidationPercent = replacementSettings.databaseDefault.bulkLiquidationPercent,
+        rules = rules,
+        compsByRefId = compsByRef,
+        todayIso = todayIso,
+    ).let { attachCompleteSetBonuses(it, sets, setMembers, inventory, ratesToBase, baseCurrency) }

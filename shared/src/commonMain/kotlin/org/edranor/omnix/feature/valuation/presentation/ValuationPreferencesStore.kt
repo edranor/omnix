@@ -30,6 +30,18 @@ import org.edranor.omnix.feature.valuation.domain.BaselineImportPreferences
  * and Import Catalog Baselines / Scan Page Image dialog.
  */
 internal object ValuationPreferencesStore {
+    const val KEY_GETTING_STARTED_DISMISSED = "valuation_getting_started_dismissed"
+
+    fun isGettingStartedDismissed(settingsRepository: SettingsRepository?): Boolean =
+        settingsRepository?.getSetting(KEY_GETTING_STARTED_DISMISSED).equals("true", ignoreCase = true)
+
+    fun setGettingStartedDismissed(
+        settingsRepository: SettingsRepository?,
+        dismissed: Boolean,
+    ) {
+        settingsRepository?.upsertSetting(KEY_GETTING_STARTED_DISMISSED, dismissed.toString())
+    }
+
     fun loadBaselineImportPreferences(settingsRepository: SettingsRepository?): BaselineImportPreferences {
         val repo = settingsRepository ?: return BaselineImportPreferences()
 
