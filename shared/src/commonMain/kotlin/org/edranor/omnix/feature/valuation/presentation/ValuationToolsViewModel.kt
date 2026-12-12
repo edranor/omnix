@@ -1481,16 +1481,23 @@ private fun applyScannerSettingsToState(
             ),
         cameraBridgeUrl = cameraBridgeUrl,
         defaultImportDir =
-            settingsRepository?.defaultImportLocation?.value?.trim()?.ifEmpty { null }
-                ?: fallbackImportDir,
+            ValuationPreferencesStore.resolveWorkflowDirectory(
+                overridePath = null,
+                defaultImportPath = settingsRepository?.defaultImportLocation?.value,
+                fallbackDir = fallbackImportDir,
+            ),
         catalogScansDir =
-            settingsRepository?.catalogScansLocation?.value?.trim()?.ifEmpty { null }
-                ?: settingsRepository?.defaultImportLocation?.value?.trim()?.ifEmpty { null }
-                ?: fallbackImportDir,
+            ValuationPreferencesStore.resolveWorkflowDirectory(
+                overridePath = settingsRepository?.catalogScansLocation?.value,
+                defaultImportPath = settingsRepository?.defaultImportLocation?.value,
+                fallbackDir = fallbackImportDir,
+            ),
         compsDownloadsDir =
-            settingsRepository?.compsDownloadsLocation?.value?.trim()?.ifEmpty { null }
-                ?: settingsRepository?.defaultImportLocation?.value?.trim()?.ifEmpty { null }
-                ?: fallbackImportDir,
+            ValuationPreferencesStore.resolveWorkflowDirectory(
+                overridePath = settingsRepository?.compsDownloadsLocation?.value,
+                defaultImportPath = settingsRepository?.defaultImportLocation?.value,
+                fallbackDir = fallbackImportDir,
+            ),
         isGettingStartedDismissed = ValuationPreferencesStore.isGettingStartedDismissed(settingsRepository),
         baselineImportPrefs = ValuationPreferencesStore.loadBaselineImportPreferences(settingsRepository),
         quickPricingGrid =

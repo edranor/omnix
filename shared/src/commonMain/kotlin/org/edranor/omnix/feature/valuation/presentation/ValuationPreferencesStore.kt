@@ -42,6 +42,19 @@ internal object ValuationPreferencesStore {
         settingsRepository?.upsertSetting(KEY_GETTING_STARTED_DISMISSED, dismissed.toString())
     }
 
+    /**
+     * Resolves an optional workflow-specific directory override, falling back to the user's
+     * default import directory and finally [fallbackDir] when blank or unset.
+     */
+    fun resolveWorkflowDirectory(
+        overridePath: String?,
+        defaultImportPath: String?,
+        fallbackDir: String,
+    ): String =
+        overridePath?.trim()?.ifEmpty { null }
+            ?: defaultImportPath?.trim()?.ifEmpty { null }
+            ?: fallbackDir
+
     fun loadBaselineImportPreferences(settingsRepository: SettingsRepository?): BaselineImportPreferences {
         val repo = settingsRepository ?: return BaselineImportPreferences()
 

@@ -302,7 +302,7 @@ internal fun MarketCompsAndSpotTab(
         RunPluginDialog(
             tool = converterTool,
             description = state.omcConverterDescriptions[converterTool.id],
-            defaultDir = state.compsDownloadsDir.ifEmpty { state.defaultImportDir },
+            defaultDir = state.compsDownloadsDir.ifBlank { state.defaultImportDir },
             resolveInputFields = omcConverterCallbacks.resolveInputFields,
             onRunPlugin = omcConverterCallbacks.onRunConverter,
             onSelectFile = omcConverterCallbacks.onSelectFile,
