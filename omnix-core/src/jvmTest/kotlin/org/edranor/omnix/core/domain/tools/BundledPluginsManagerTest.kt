@@ -175,6 +175,14 @@ class BundledPluginsManagerTest {
             assertTrue(ebayCommonFile.exists(), "ebay_catalog_common.py should exist")
             assertTrue(ebayCommonFile.readText().contains("PUBLISHER_ALIASES"))
 
+            val omcCommonFile = File(tempDir, "omc_common.py")
+            assertTrue(omcCommonFile.exists(), "omc_common.py should exist")
+            assertTrue(omcCommonFile.readText().contains("omnix_market_comps_v1"))
+
+            val sanFile = File(tempDir, "san_to_omc.py")
+            assertTrue(sanFile.exists(), "san_to_omc.py should exist")
+            assertTrue(sanFile.readText().contains("omnix-san-to-omc"))
+
             val readmeFile = File(tempDir, "README.md")
             assertTrue(readmeFile.exists(), "README.md should exist")
             assertTrue(readmeFile.readText().contains("Omnix Local Plugins"))
@@ -270,6 +278,13 @@ class BundledPluginsManagerTest {
             assertTrue(ebaySearchPlugin.showInDetailContext)
             assertTrue(ebaySearchPlugin.files.contains("ebay_sold_search.py"))
             assertTrue(ebaySearchPlugin.files.contains("ebay_catalog_common.py"))
+
+            val sanPlugin = plugins.first { it.id == "builtin_san_to_omc" }
+            assertEquals(ToolHook.OMC_EXTRACTOR, sanPlugin.hook)
+            assertTrue(sanPlugin.files.contains("san_to_omc.py"))
+            assertTrue(sanPlugin.files.contains("omc_common.py"))
+            assertTrue(sanPlugin.files.contains("ebay_catalog_common.py"))
+            assertTrue(sanPlugin.inputFields.any { it.key == "input_path" })
         }
 
     @Test
