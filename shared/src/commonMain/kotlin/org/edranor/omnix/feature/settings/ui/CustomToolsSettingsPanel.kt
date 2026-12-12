@@ -39,6 +39,17 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.ExperimentalUuidApi
 
+internal fun resolveStandalonePluginDefaultDir(
+    hook: ToolHook,
+    defaultDir: String,
+    compsDownloadsDir: String,
+): String =
+    if (hook == ToolHook.OMC_EXTRACTOR) {
+        compsDownloadsDir.trim().ifEmpty { defaultDir.trim() }
+    } else {
+        defaultDir.trim()
+    }
+
 /**
  * Settings panel for managing external custom tools and built-in plugins.
  *
@@ -262,11 +273,11 @@ fun CustomToolsSettingsPanel(
             tool = activeRunningTool,
             description = viewModel.descriptionForTool(activeRunningTool),
             defaultDir =
-                if (activeRunningTool.hook == ToolHook.OMC_EXTRACTOR) {
-                    compsDownloadsDir.ifEmpty { defaultDir }
-                } else {
-                    defaultDir
-                },
+                resolveStandalonePluginDefaultDir(
+                    hook = activeRunningTool.hook,
+                    defaultDir = defaultDir,
+                    compsDownloadsDir = compsDownloadsDir,
+                ),
             resolveInputFields = { viewModel.resolveInputFields(it) },
             onRunPlugin = { targetTool, fields, inputValues, rawJson ->
                 viewModel.runStandalonePlugin(targetTool, fields, inputValues, rawJson)
