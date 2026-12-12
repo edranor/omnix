@@ -672,11 +672,56 @@ def render_checklist_html(plan: SearchPlan, site: str) -> str:
 """
 
 
-def write_checklist_file(plan: SearchPlan, site: str) -> str:
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    path = os.path.join(tempfile.gettempdir(), f"omnix_ebay_sold_search_{stamp}.html")
-    with open(path, "w", encoding="utf-8") as fh:
+CHECKLIST_FILE_PREFIX = "omnix_ebay_sold_search_"
+CHECKLIST_FILE_SUFFIX = ".html"
+MAX_RETAINED_CHECKLIST_FILES = 5
+
+
+def _prune_old_checklist_files(directory: str, keep: int = MAX_RETAINED_CHECKLIST_FILES) -> None:
+    """Removes older Omnix eBay checklist temp files, retaining the [keep] most recent."""
+    if keep < 1:
+        return
+    try:
+        candidates: list[tuple[float, str]] = []
+        for name in os.listdir(directory):
+            if not (name.startswith(CHECKLIST_FILE_PREFIX) and name.endswith(CHECKLIST_FILE_SUFFIX)):
+                continue
+            full_path = os.path.join(directory, name)
+            try:
+                if os.path.isfile(full_path):
+                    candidates.append((os.path.getmtime(full_path), full_path))
+            except OSError:
+                continue
+        if len(candidates) <= keep:
+            return
+        candidates.sort(key=lambda entry: entry[0], reverse=True)
+        for _, old_path in candidates[keep:]:
+            try:
+                os.remove(old_path)
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
+def write_checklist_file(
+    plan: SearchPlan,
+    site: str,
+    output_dir: str | None = None,
+    max_retained: int = MAX_RETAINED_CHECKLIST_FILES,
+) -> str:
+    target_dir = output_dir or tempfile.gettempdir()
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        prefix=CHECKLIST_FILE_PREFIX,
+        suffix=CHECKLIST_FILE_SUFFIX,
+        dir=target_dir,
+        delete=False,
+    ) as fh:
         fh.write(render_checklist_html(plan, site=site))
+        path = fh.name
+    _prune_old_checklist_files(target_dir, keep=max_retained)
     return path
 
 

@@ -246,6 +246,36 @@ class TestEbaySoldSearchPlugin(unittest.TestCase):
         self.assertEqual(ebay_sold_search.format_research_country_token("United Kingdom", "united kingdom"), "GB")
         self.assertEqual(ebay_sold_search.format_research_country_token("United States", "usa"), "USA")
 
+    def test_write_checklist_file_avoids_same_second_collisions_and_prunes_old_files(self):
+        import tempfile
+
+        plan = ebay_sold_search.build_search_plan([_make_stamp("ref-509", "GB 509")])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            created: list[str] = []
+            for idx in range(5):
+                path = ebay_sold_search.write_checklist_file(
+                    plan,
+                    site="ebay.co.uk",
+                    output_dir=tmpdir,
+                    max_retained=3,
+                )
+                # Ensure deterministic mtime ordering for pruning assertions
+                os.utime(path, (1_700_000_000 + idx, 1_700_000_000 + idx))
+                created.append(path)
+
+            # All 5 calls in the same second must produce distinct filenames
+            self.assertEqual(len(set(created)), 5)
+
+            # Only the 3 most recent checklist files should remain on disk
+            remaining = [
+                f for f in os.listdir(tmpdir)
+                if f.startswith(ebay_sold_search.CHECKLIST_FILE_PREFIX)
+                and f.endswith(ebay_sold_search.CHECKLIST_FILE_SUFFIX)
+            ]
+            self.assertEqual(len(remaining), 3)
+            self.assertTrue(os.path.isfile(created[-1]))
+            self.assertFalse(os.path.exists(created[0]))
+
 
 if __name__ == "__main__":
     unittest.main()
