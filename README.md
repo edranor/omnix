@@ -91,7 +91,7 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 - [**Developer & Architecture Guide**](docs/DEVELOPER_GUIDE.md): In-depth guide to Clean Architecture, the four-app Omnix Commerce ecosystem, KMP structure, SQLDelight database views, EZEntry, Storefront sync, mobile sync endpoints, and coding conventions.
 - [**Drupal & OCF Migration Workflow**](docs/MIGRATION_WORKFLOW.md): Step-by-step legacy extraction, Python pre-import sanitization, Desktop OCF ingestion, BackOffice order import, and catalog enrichment workflow.
 - [**Category View Layouts**](docs/CATEGORY_VIEWS.md): Recommended Table, Card, Detail, and Inventory displays per category matching factory defaults in `SysCategoryDefaults.kt`.
-- [**Roadmap & Planned Proposals**](TODO.md): Active development checklist and links to planned design proposals ([`docs/ITEM_VALUATION_PROPOSAL.md`](docs/ITEM_VALUATION_PROPOSAL.md)).
+- [**Roadmap & TODO List**](TODO.md): Active development checklist and planned enhancements.
 - [**Pre-Release System Test Checklist**](docs/SYSTEM_TEST_CHECKLIST.md): Standardized 12-step smoke test and comprehensive pre-release verification audit.
 
 ## System Requirements & Sizing Guidelines
