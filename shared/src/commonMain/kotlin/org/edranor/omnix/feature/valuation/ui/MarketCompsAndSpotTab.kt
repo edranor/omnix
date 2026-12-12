@@ -247,7 +247,7 @@ internal fun MarketCompsAndSpotTab(
                             enabled = ownedMissingCompIds.isNotEmpty() && launchEbaySearchByIds != null,
                             onClick = {
                                 showEbaySearchMenu = false
-                                launchEbaySearchByIds?.invoke(ownedMissingCompIds, activeQuickPricingPublisherCode)
+                                launchEbaySearchByIds?.invoke(ownedMissingCompIds, null)
                             },
                         )
                         DropdownMenuItem(
@@ -255,7 +255,7 @@ internal fun MarketCompsAndSpotTab(
                             enabled = staleCompRefIds.isNotEmpty() && launchEbaySearchByIds != null,
                             onClick = {
                                 showEbaySearchMenu = false
-                                launchEbaySearchByIds?.invoke(staleCompRefIds, activeQuickPricingPublisherCode)
+                                launchEbaySearchByIds?.invoke(staleCompRefIds, null)
                             },
                         )
                     }
