@@ -41,7 +41,10 @@ class SelectFileDialogTest {
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun includeSoldCheckboxAppearsOnlyForOcfSelectionAndPassesToggleState() {
-        var selectedResult: Triple<List<String>, Long?, Boolean>? = null
+        var selectedFilesResult: List<String>? = null
+        var includeSoldResult: Boolean? = null
+        var skipExistingResult: Boolean? = null
+        var includeVariantsResult: Boolean? = null
 
         composeRule.setContent {
             MaterialTheme {
@@ -50,40 +53,56 @@ class SelectFileDialogTest {
                     availableFiles = listOf("colnect_stamps.csv", "shop_migration.json"),
                     isOcfFileDetector = { fileName -> fileName.endsWith(".json", ignoreCase = true) },
                     onDismiss = {},
-                    onFileSelected = { files, scriptId, includeSold ->
-                        selectedResult = Triple(files, scriptId, includeSold)
+                    onFileSelected = { files, _, includeSold, skipExisting, includeVariants ->
+                        selectedFilesResult = files
+                        includeSoldResult = includeSold
+                        skipExistingResult = skipExisting
+                        includeVariantsResult = includeVariants
                     },
                 )
             }
         }
 
-        // Initially nothing is selected: checkbox is hidden
+        // Skip existing items and Include variants checkboxes are always visible
+        composeRule.onNodeWithText("Skip existing items").assertIsDisplayed()
+        composeRule.onNodeWithText("Include variants").assertIsDisplayed()
+
+        // Initially nothing is selected: OCF checkbox is hidden
         composeRule.onNodeWithText("Include sold inventory items").assertDoesNotExist()
 
-        // Selecting a non-OCF CSV keeps checkbox hidden, then deselect it before choosing OCF JSON
+        // Selecting a non-OCF CSV keeps OCF checkbox hidden, then deselect it before choosing OCF JSON
         composeRule.onNodeWithText("colnect_stamps.csv").performMouseInput { click() }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Include sold inventory items").assertDoesNotExist()
         composeRule.onNodeWithText("colnect_stamps.csv").performMouseInput { click() }
         composeRule.waitForIdle()
 
-        // Selecting an OCF JSON reveals the checkbox (default checked -> true)
+        // Selecting an OCF JSON reveals the checkbox (default checked -> true), skipExisting defaults to false, includeVariants defaults to true
         composeRule.onNodeWithText("shop_migration.json").performMouseInput { click() }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Include sold inventory items").assertIsDisplayed()
 
         composeRule.onNodeWithText("Import (1)").performClick()
         composeRule.waitForIdle()
-        assertEquals(listOf("shop_migration.json"), selectedResult?.first)
-        assertTrue(selectedResult?.third ?: false)
+        assertEquals(listOf("shop_migration.json"), selectedFilesResult)
+        assertTrue(includeSoldResult ?: false)
+        assertFalse(skipExistingResult ?: true)
+        assertTrue(includeVariantsResult ?: false)
 
-        // Toggle checkbox off and import again -> passes false
-        selectedResult = null
+        // Toggle includeSold off, skipExisting on, includeVariants off -> passes false / true / false
+        selectedFilesResult = null
+        includeSoldResult = null
+        skipExistingResult = null
+        includeVariantsResult = null
         composeRule.onNodeWithText("Include sold inventory items").performClick()
+        composeRule.onNodeWithText("Skip existing items").performClick()
+        composeRule.onNodeWithText("Include variants").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Import (1)").performClick()
         composeRule.waitForIdle()
-        assertEquals(listOf("shop_migration.json"), selectedResult?.first)
-        assertFalse(selectedResult?.third ?: true)
+        assertEquals(listOf("shop_migration.json"), selectedFilesResult)
+        assertFalse(includeSoldResult ?: true)
+        assertTrue(skipExistingResult ?: false)
+        assertFalse(includeVariantsResult ?: true)
     }
 }

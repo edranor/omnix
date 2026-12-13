@@ -85,7 +85,10 @@ class CoinSanitizer:
         r"\bshillings?\b": ("Shilling", "1/-", 12.0),
         r"\b1\s*/\s*-\b": ("Shilling", "1/-", 12.0),
         r"\b1\s*s\b": ("Shilling", "1/-", 12.0),
-        r"\bhalf\s*sovereigns?\b": ("Half Sovereign", "10/-", 120.0),
+        r"\b(?:quarter|1/4|¼)\s*sovereigns?\b": ("Quarter Sovereign", "¼ Sovereign", 60.0),
+        r"\b(?:half|1/2|½|0\.5)\s*sovereigns?\b": ("Half Sovereign", "10/-", 120.0),
+        r"\b(?:double|two|2)\s*sovereigns?\b": ("Two Sovereigns", "£2", 480.0),
+        r"\b(?:quintuple|five|5)\s*sovereigns?\b": ("Five Sovereigns", "£5", 1200.0),
         r"\bsovereigns?\b": ("Sovereign", "£1", 240.0),
     }
 
@@ -1106,7 +1109,19 @@ class CoinSanitizer:
         "crown": "Five Shillings",
         "1 crown": "Five Shillings",
         "10/-": "Half Sovereign",
+        "¼ sovereign": "Quarter Sovereign",
+        "1/4 sovereign": "Quarter Sovereign",
+        "quarter sovereign": "Quarter Sovereign",
+        "½ sovereign": "Half Sovereign",
+        "1/2 sovereign": "Half Sovereign",
         "half sovereign": "Half Sovereign",
+        "1 sovereign": "Sovereign",
+        "sovereign": "Sovereign",
+        "2 sovereigns": "Two Sovereigns",
+        "two sovereigns": "Two Sovereigns",
+        "double sovereign": "Two Sovereigns",
+        "5 sovereigns": "Five Sovereigns",
+        "five sovereigns": "Five Sovereigns",
         "½p": "Half Penny",
         "1/2p": "Half Penny",
         "1p": "One Penny",
@@ -1149,6 +1164,7 @@ class CoinSanitizer:
         title: str = "",
         country: str = "",
         allow_standalone_unit: bool = True,
+        year: Optional[int] = None,
     ) -> Tuple[Optional[str], Optional[str], Optional[float], List[str]]:
         """
         Normalizes a denomination string or infers it from the title.
@@ -1156,19 +1172,68 @@ class CoinSanitizer:
         """
         changes: List[str] = []
         denom = cls.clean_text_hygiene(raw_denom) if raw_denom else ""
+        c_low = (country or "").lower()
+        is_british = any(k in c_low for k in [
+            "great britain", "united kingdom", "uk", "england", "jersey", "guernsey",
+            "isle of man", "iom", "gibraltar", "falkland", "st. helena", "st helena",
+            "saint helena", "ascension", "alderney", "pitcairn", "british",
+            "ireland", "irish", "eire"
+        ])
+        denom_low = denom.lower()
+        title_low = (title or "").lower()
+        is_explicit_pre_decimal = (
+            "old penny" in denom_low
+            or "old pence" in denom_low
+            or "maundy" in title_low
+            or bool(re.search(r"\b\d+\s*d\b", title_low))
+            or bool(re.search(r"\b\d+\s*d\b", denom_low))
+        )
+        is_decimal_british = (is_british or not c_low) and not is_explicit_pre_decimal and (
+            "new penn" in denom_low
+            or "new pence" in denom_low
+            or "new penn" in title_low
+            or "new pence" in title_low
+            or bool(re.search(r"\b(?:1/2|½|1|2|5|10|20|25|50)\s*p\b", title_low))
+            or (year is not None and year >= 1971)
+        )
 
-        # 0. Check title first for specific sub-denominations or compound denominations
-        # that should override a generic base denomination (e.g. "Tenth Penny" overrides "Penny",
-        # "Third Farthing" overrides "Farthing", "Two Shillings" overrides "Shilling",
-        # "Half Crown" overrides "Sixpence" or "Shilling", "Halfpenny" overrides "Penny")
+        # 0. Check title (and explicit compound denom) first for specific sub-denominations or
+        # multiples that must override a generic base denomination (e.g. "3 Pence" / "3d" / "Threepence"
+        # overrides "British old penny" / "Penny", "Half Sovereign" / "1/2 Sovereign" overrides "Sovereign",
+        # "5 Shillings" overrides "Shilling", "50 New Pence" overrides "British new penny").
         sub_denom_patterns = [
             (r"\bquarter\s*farthingd?\b|\b(?:1/4|¼)\s*farthing\b|\b1/16\s*d\b", ("Quarter Farthing", "¼ Farthing", 0.0625)),
             (r"\bthird\s*farthingd?\b|\b(?:1/3|⅓)\s*farthing\b|\b1/12\s*d\b", ("Third Farthing", "⅓ Farthing", 0.083333)),
             (r"\bhalf\s*farthingd?\b|\b(?:1/2|½)\s*farthing\b|\b1/8\s*d\b", ("Half Farthing", "½ Farthing", 0.125)),
             (r"\b(?:one\s+)?tenth\s*pennyd?\b|\b(?:one\s+)?tenth\s*of\s*a\s*penny\b|\b1/10\s*d\b|\b1/10\s*penny\b", ("One Tenth Penny", "1/10d", 0.1)),
-            (r"\b(?:1/2|½|half)\s*(?:pennyd?|pence|pennies)\b|\b(?<!new\s)halfpence\b|\b(?<!new\s)halfpennyd?\b|\b(?<!new\s)ha['’]penny\b|\b(?:1/2|½)\s*d\b", ("Halfpenny", "½d", 0.5)),
+        ]
+        if is_british or not c_low:
+            sub_denom_patterns.extend([
+                (r"\b(?:five|5)\s*pounds?\b|£5\b", ("Five Pounds", "£5", 500.0)),
+                (r"\b(?:two|2)\s*pounds?\b|£2\b", ("Two Pounds", "£2", 200.0)),
+                (r"\b(?:one|1)\s*pound\b|£1\b", ("One Pound", "£1", 100.0)),
+                (r"\b(?:fifty|50)\s*(?:new\s+)?(?:pence|p)\b", ("Fifty Pence", "50p", 50.0)),
+                (r"\b(?:twenty\s*five|25)\s*(?:new\s+)?(?:pence|p)\b", ("Twenty Five Pence", "25p", 25.0)),
+                (r"\b(?:twenty|20)\s*(?:new\s+)?(?:pence|p)\b", ("Twenty Pence", "20p", 20.0)),
+                (r"\b(?:ten|10)\s*(?:new\s+)?(?:pence|p)\b", ("Ten Pence", "10p", 10.0)),
+                (r"\b(?:five|5)\s*(?:new\s+)?(?:pence|p)\b", ("Five Pence", "5p", 5.0)),
+            ])
+            if is_decimal_british:
+                sub_denom_patterns.extend([
+                    (r"\b(?:1/2|½|half)\s*(?:new\s+)?(?:pennyd?|pence|pennies|p)\b|\bnew\s+half\s*(?:penny|pence)\b", ("Half Penny", "½p", 0.5)),
+                    (r"\b(?:two|2)\s*(?:new\s+)?(?:pence|p)\b", ("Two Pence", "2p", 2.0)),
+                    (r"\b(?:one|1)\s*(?:new\s+)?(?:penny|pence|p)\b", ("One Penny", "1p", 1.0)),
+                ])
+        sub_denom_patterns.extend([
             (r"\bquarter\s*crowns?\b", ("Quarter Crown", "¼ Crown", 15.0)),
-            (r"\bhalf\s*crowns?\b|\b(?:two|2)\s*shillings?\s*(?:&|and)\s*(?:sixpence|6\s*d)\b|\b2\s*s\s*(?:&|and)\s*6\s*d\b|\b2['/’]6s?\b", ("Half Crown", "2/6", 30.0)),
+            (r"\bhalf\s*crowns?\b|\b(?:2\.5|2\s*1/2|2½)\s*shillings?\b|\b(?:two|2)\s*shillings?\s*(?:&|and)\s*(?:sixpence|6\s*d)\b|\b2\s*s\s*(?:&|and)\s*6\s*d\b|\b2['/’]6s?\b", ("Half Crown", "2/6", 30.0)),
+            (r"\b(?:1/4|¼|quarter)\s*(?:old\s+)?(?:pennyd?|pence|pennies)\b|\b(?:1/4|¼)\s*d\b|\bfarthingd?\b", ("Farthing", "¼d", 0.25)),
+            (r"\b(?:1/2|½|half)\s*(?:old\s+)?(?:pennyd?|pence|pennies)\b|\b(?<!new\s)halfpence\b|\b(?<!new\s)halfpennyd?\b|\b(?<!new\s)ha['’]penny\b|\b(?:1/2|½)\s*d\b", ("Halfpenny", "½d", 0.5)),
+            (r"\b(?:twopenced?|(?:two|2)\s*(?:old\s+)?pence|(?<![/0-9])2\s*d)\b", ("Twopence", "2d", 2.0)),
+            (r"\b(?:threepenced?|(?:three|3)\s*(?:old\s+)?pence|(?<![/0-9])3\s*d)\b", ("Threepence", "3d", 3.0)),
+            (r"\b(?:fourpenced?|groat|(?:four|4)\s*(?:old\s+)?pence|(?<![/0-9])4\s*d)\b", ("Fourpence", "4d", 4.0)),
+            (r"\b(?:sixpenced?|(?:six|6)\s*(?:old\s+)?pence|(?<![/0-9])6\s*d)\b", ("Sixpence", "6d", 6.0)),
+            (r"\b(?:five|5)\s*shillings?\b|\b5\s*/\s*-\b|\b5\s*s\b", ("Crown", "5/-", 60.0)),
             (r"\bdouble\s*florin\b|\b4\s*/\s*-\b", ("Double Florin", "4/-", 48.0)),
             (r"\b(?:two|2)\s*shillings?\b|\b2\s*/\s*-\b|\b2\s*s\b", ("Two Shillings", "2/-", 24.0)),
             (r"\bquarter\s*shillings?\b", ("Quarter Shilling", "3d", 3.0)),
@@ -1178,7 +1243,10 @@ class CoinSanitizer:
             (r"\b(?:1/26\s*shillings?|(?:one\s+)?twenty\s*sixth\s*(?:of\s*a\s*)?shillings?)\b", ("One Twenty-Sixth Shilling", "1/26 Shilling", 0.461)),
             (r"\b(?:1/48\s*shillings?|(?:one\s+)?forty\s*eighth\s*(?:of\s*a\s*)?shillings?)\b", ("One Forty-Eighth Shilling", "1/48 Shilling", 0.25)),
             (r"\b(?:1/52\s*shillings?|(?:one\s+)?fifty\s*second\s*(?:of\s*a\s*)?shillings?)\b", ("One Fifty-Second Shilling", "1/52 Shilling", 0.231)),
-            (r"\bhalf\s*sovereigns?\b", ("Half Sovereign", "10/-", 120.0)),
+            (r"\b(?:quarter|1/4|¼)\s*sovereigns?\b", ("Quarter Sovereign", "¼ Sovereign", 60.0)),
+            (r"\b(?:half|1/2|½|0\.5)\s*sovereigns?\b", ("Half Sovereign", "10/-", 120.0)),
+            (r"\b(?:double|two|2)\s*sovereigns?\b", ("Two Sovereigns", "£2", 480.0)),
+            (r"\b(?:quintuple|five|5)\s*sovereigns?\b", ("Five Sovereigns", "£5", 1200.0)),
             (r"\bdimes?\b", ("Dime", "10 Cents", 10.0)),
             (r"\b(?:quarter\s*dollars?|quarters?)\b(?!\s*farthing)(?!\s*crown)(?!\s*shilling)", ("Quarter", "25 Cents", 25.0)),
             (r"\bhalf\s*dollars?\b", ("Half Dollar", "50 Cents", 50.0)),
@@ -1187,7 +1255,7 @@ class CoinSanitizer:
             (r"\bcuarto(?:\s*de)?\s*balboa\b", ("Cuarto de Balboa", "¼ Balboa", 0.25)),
             (r"\bdecimo(?:\s*de)?\s*balboa\b", ("Decimo de Balboa", "1/10 Balboa", 0.1)),
             (r"\bmedio\s*dinero\b", ("Medio Dinero", "½ Dinero", 0.05)),
-        ]
+        ])
         if title:
             for pattern, (canon_name, fv, pence) in sub_denom_patterns:
                 if re.search(pattern, title, re.IGNORECASE):
@@ -1195,6 +1263,12 @@ class CoinSanitizer:
                         changes.append(f"Inferred denomination '{canon_name}' from title")
                     elif denom != canon_name:
                         changes.append(f"Inferred specific denomination '{canon_name}' from title (overriding '{denom}')")
+                    return canon_name, fv, pence, changes
+        if denom:
+            for pattern, (canon_name, fv, pence) in sub_denom_patterns:
+                if re.search(pattern, denom, re.IGNORECASE):
+                    if denom != canon_name:
+                        changes.append(f"Standardized denomination '{denom}' -> '{canon_name}'")
                     return canon_name, fv, pence, changes
 
         # 1. Test against canonical pre-decimal table
@@ -1211,13 +1285,6 @@ class CoinSanitizer:
                     return canon_name, fv, pence, changes
 
         # 2. Test against canonical decimal table (for British and British-derived sterling territories)
-        c_low = (country or "").lower()
-        is_british = any(k in c_low for k in [
-            "great britain", "united kingdom", "uk", "england", "jersey", "guernsey",
-            "isle of man", "iom", "gibraltar", "falkland", "st. helena", "st helena",
-            "saint helena", "ascension", "alderney", "pitcairn", "british",
-            "ireland", "irish", "eire"
-        ])
         if is_british or not c_low:
             for pattern, (canon_name, fv, pence) in cls.CANONICAL_DECIMAL.items():
                 if denom and re.search(pattern, denom, re.IGNORECASE):
@@ -2029,15 +2096,46 @@ class CoinSanitizer:
         orig_denom = item.get("denominationName") or item.get("denomination_name") or item.get("denomination") or ""
         orig_fv = item.get("faceValue") or item.get("face_value")
         eff_country = clean_country or orig_country
+        effective_denom = orig_denom
+        if orig_fv and orig_denom:
+            fv_str = str(orig_fv).strip()
+            denom_str = str(orig_denom).strip()
+            if re.match(r"^(?:british\s+)?sovereigns?$", denom_str, re.IGNORECASE):
+                if re.match(r"^(?:1/4|¼|1/2|½|0\.5|2|5)$", fv_str):
+                    effective_denom = f"{fv_str} Sovereign"
+                elif re.search(r"\bsovereigns?\b", fv_str, re.IGNORECASE):
+                    effective_denom = fv_str
+            elif re.match(r"^(?:british\s+)?(?:old\s+)?(?:new\s+)?penn(?:y|ies)$", denom_str, re.IGNORECASE):
+                if re.match(r"^(?:1/4|¼|1/2|½|1|2|3|4|5|6|10|20|25|50)$", fv_str):
+                    is_singular = fv_str in ("1/4", "¼", "1/2", "½", "1")
+                    if "new" in denom_str.lower():
+                        unit_word = "New Penny" if is_singular else "New Pence"
+                    elif "old" in denom_str.lower():
+                        unit_word = "Old Penny" if is_singular else "Old Pence"
+                    else:
+                        unit_word = "Penny" if is_singular else "Pence"
+                    effective_denom = f"{fv_str} {unit_word}"
+                elif re.match(r"^(?:1/4|¼|1/2|½|1|2|3|4|6)\s*d$", fv_str, re.IGNORECASE):
+                    effective_denom = fv_str
+            elif re.match(r"^(?:british\s+)?shillings?$", denom_str, re.IGNORECASE) and re.match(r"^(?:2|2\.5|2½|2\s*1/2|5)$", fv_str):
+                effective_denom = f"{fv_str} Shillings"
+            elif re.match(r"^(?:british\s+)?pounds?$", denom_str, re.IGNORECASE):
+                if re.match(r"^(?:1|2|5)$", fv_str):
+                    effective_denom = f"{fv_str} {'Pound' if fv_str == '1' else 'Pounds'}"
+                elif re.search(r"\bpounds?\b|£\d+", fv_str, re.IGNORECASE):
+                    effective_denom = fv_str
         allow_standalone = bool(clean_title or orig_title or not orig_fv)
         canon_denom, fv, num_val, denom_changes = cls.sanitize_denomination(
-            orig_denom,
+            effective_denom,
             clean_title or orig_title,
             country=eff_country,
             allow_standalone_unit=allow_standalone,
+            year=year,
         )
         if not fv and orig_title and orig_title != clean_title:
-            canon_denom, fv, num_val, denom_changes = cls.sanitize_denomination(orig_denom, orig_title, country=eff_country)
+            canon_denom, fv, num_val, denom_changes = cls.sanitize_denomination(
+                effective_denom, orig_title, country=eff_country, year=year
+            )
 
         # Also normalize already-populated face_value (e.g. "10 Franc" -> "10 Francs", "2.5 Escudo" -> "2½ Escudos")
         # when title did not yield a face_value
@@ -2055,7 +2153,26 @@ class CoinSanitizer:
                             denom_changes.append(f"Standardized denomination '{orig_denom}' -> '{fv_unit}' from face value '{orig_fv}'")
                         canon_denom = fv_unit
 
-        if canon_denom and canon_denom != orig_denom:
+        orig_symbol = str(item.get("denominationSymbol") or item.get("denomination_symbol") or "").strip()
+        is_british_base = bool(
+            orig_denom
+            and re.match(
+                r"^(?:british\s+)?(?:(?:old\s+|new\s+)?penn(?:y|ies)|shillings?|pounds?|sovereigns?)$",
+                str(orig_denom).strip(),
+                re.IGNORECASE,
+            )
+        )
+        preserve_structured_world_denom = bool(
+            orig_denom
+            and orig_symbol
+            and len(orig_symbol) <= 3
+            and orig_symbol.lower() != str(orig_denom).strip().lower()
+            and not is_british_base
+            and orig_fv
+            and re.match(r"^(?:\d+(?:\.\d+)?|\d+/\d+|[¼½¾⅓⅔])$", str(orig_fv).strip())
+        )
+
+        if not preserve_structured_world_denom and canon_denom and canon_denom != orig_denom:
             cleaned["denominationName"] = canon_denom
             changes.extend(denom_changes)
             if "denomination" in item or "drupal_nid" in item:
@@ -2072,14 +2189,14 @@ class CoinSanitizer:
                     cleaned["face_value"] = orig_fv
                 changes.append(f"Formatted face value with unicode fraction: '{orig_fv}'")
 
-        if fv and (not orig_fv or orig_fv != fv):
+        if not preserve_structured_world_denom and fv and (not orig_fv or orig_fv != fv):
             cleaned["faceValue"] = fv
             if "face_value" in item or "drupal_nid" in item:
                 cleaned["face_value"] = fv
             changes.append(f"Set face value to '{fv}'")
 
         orig_fv_num = item.get("faceValueNum") or item.get("face_value_num")
-        if num_val is not None and (orig_fv_num is None or orig_fv_num == 0.0 or orig_fv_num != num_val):
+        if not preserve_structured_world_denom and num_val is not None and (orig_fv_num is None or orig_fv_num == 0.0 or orig_fv_num != num_val):
             cleaned["faceValueNum"] = num_val
             if "face_value_num" in item or "drupal_nid" in item:
                 cleaned["face_value_num"] = num_val
@@ -2341,6 +2458,12 @@ class CoinSanitizer:
             test_t = re.sub(r"\(\s*\)|\[\s*\]", "", test_t)
             test_t = re.sub(r"(?<=\s)[,\-\/;&]+(?=\s)", " ", test_t)
             test_t = re.sub(r"[ \t,;/]+", " ", test_t).strip(" \t,.-;/?'")
+            # Clean up stray leading/trailing punctuation inside parentheses and unwrap redundant outer parentheses
+            test_t = re.sub(r"\(\s*[,;.\-\s]+", "(", test_t)
+            test_t = re.sub(r"[,;.\-\s]+\s*\)", ")", test_t)
+            test_t = re.sub(r"\(\s*\)|\[\s*\]", "", test_t).strip(" \t,.-;/?'")
+            while test_t.startswith("(") and test_t.endswith(")") and "(" not in test_t[1:-1]:
+                test_t = test_t[1:-1].strip(" \t,.-;/?'")
 
             # Where title can be derived from Country + Face Value (+ Year), title is set to None.
             # Any remaining distinguishing words from the title are moved to additional_text when year is known and not a lot.

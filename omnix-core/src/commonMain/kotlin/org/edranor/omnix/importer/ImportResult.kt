@@ -9,4 +9,5 @@ data class ImportResult(
     val errors: List<String> = emptyList(),
     val settingsToImport: Map<String, String>? = null,
     val expectedCount: Int? = null,
+    val skippedCount: Int = 0,
 )

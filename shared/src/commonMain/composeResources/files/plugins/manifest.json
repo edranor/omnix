@@ -15,6 +15,20 @@
     ]
   },
   {
+    "id": "builtin_catalog_enricher",
+    "name": "Catalog & Numista Enricher",
+    "description": "Enriches coins with Spink, KM#, Numista N# catalog codes and technical specifications using offline concordances and the Numista API.",
+    "executable": "python3",
+    "arguments": "enrich_catalog.py",
+    "hook": "MANUAL",
+    "showInRowMenu": true,
+    "showInTableContext": true,
+    "showInDetailContext": true,
+    "files": [
+      "enrich_catalog.py"
+    ]
+  },
+  {
     "id": "builtin_event_hook_tester",
     "name": "Event Hook Tester",
     "description": "Logs and tests reactive event hooks, printing event metadata and database item details.",

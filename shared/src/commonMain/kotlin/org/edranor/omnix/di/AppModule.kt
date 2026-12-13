@@ -208,7 +208,7 @@ val appModule =
         factory { org.edranor.omnix.feature.referencedata.presentation.ImportOverridesViewModel(get()) }
         factory { ConditionsViewModel(get(), get()) }
         factory { org.edranor.omnix.feature.referencedata.presentation.SchemaEditorViewModel(get()) }
-        factory { CountriesViewModel(get(), get(), get(), getOrNull(), getOrNull()) }
+        factory { CountriesViewModel(get(), get(), get(), getOrNull(), getOrNull(), getOrNull()) }
         // DataSourcesViewModel and DenominationsViewModel take non-nullable params — use get()
         factory { DataSourcesViewModel(get()) }
         factory { DenominationsViewModel(get(), get(), get()) }

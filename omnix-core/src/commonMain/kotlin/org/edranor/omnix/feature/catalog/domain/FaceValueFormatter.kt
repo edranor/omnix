@@ -257,9 +257,18 @@ object FaceValueFormatter {
             return "${cleanFv}d"
         }
 
+        // 3b. Already-prefixed currency values (e.g. £1, £5, $1, €2) should not have a conflicting
+        // denomination symbol appended or prepended (e.g. "£1" + "sovereign" -> "£1", not "£1sovereign").
+        if (cleanFv.firstOrNull() in setOf('£', '$', '€', '¥')) {
+            return cleanFv
+        }
+
         // 4. General denomination symbol formatting
         val s = denominationSymbol?.trim()
         if (!s.isNullOrBlank()) {
+            if (cleanFv.any { it.isLetter() } && !cleanFv.equals(s, ignoreCase = true)) {
+                return cleanFv
+            }
             return if (denominationIsSymbolPrefix) {
                 if (cleanFv.startsWith(s)) cleanFv else "$s$cleanFv"
             } else {

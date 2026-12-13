@@ -28,12 +28,17 @@ class ColnectQuickJsImporter(
      * @param content Raw CSV text content.
      * @param fileName Original file name used for fallback metadata resolution.
      * @param notifyOnCompletion Whether to notify the event bus on completion.
+     * @param skipExisting Whether existing items in the database should be skipped instead of updated.
+     * @param includeVariants Whether variant rows should be included when importing.
+     * @param onProgress Optional callback reporting import progress.
      * @return [ImportResult] containing imported item count and diagnostic messages.
      */
     suspend fun importCsv(
         content: String,
         fileName: String,
         notifyOnCompletion: Boolean = true,
+        skipExisting: Boolean = false,
+        includeVariants: Boolean = true,
         onProgress: ((imported: Int, total: Int, stage: String) -> Unit)? = null,
     ): ImportResult {
         onProgress?.invoke(0, 0, "Preprocessing Colnect CSV...")
@@ -54,8 +59,9 @@ class ColnectQuickJsImporter(
                 }.toString()
 
             val jsStringLiteral = Json.encodeToString(inputObjects)
+            val optionsLiteral = if (includeVariants) "{\"includeVariants\": true}" else "{\"includeVariants\": false}"
             js.evaluate<Any>("var inputCsvStr = $jsStringLiteral;")
-            jsonContent = js.evaluate<String>("processColnectCsvContents(inputCsvStr)")
+            jsonContent = js.evaluate<String>("processColnectCsvContents(inputCsvStr, $optionsLiteral)")
         } catch (e: Exception) {
             OmnixLogger.e("ColnectQuickJsImporter", "QuickJS error: ${e.message}", e)
             return ImportResult(0, listOf("QuickJS error: ${e.message}"))
@@ -83,6 +89,7 @@ class ColnectQuickJsImporter(
                     jsonImporter.importJson(
                         jsonContent,
                         notifyOnCompletion = notifyOnCompletion,
+                        skipExisting = skipExisting,
                         onProgress = onProgress,
                     )
                 }

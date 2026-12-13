@@ -286,4 +286,59 @@ Name;Country;Series;Catalog Codes;Issued on;Expiry date;Width;Height;Watermark;F
             val refOnlyInv = inventoryRepo.getInventoryItemsForReferenceItem(refOnlyStamp.id).first()
             assertTrue(refOnlyInv.isEmpty(), "Reference-only item should have no inventory record")
         }
+
+    @Test
+    fun testColnectImporterIncludeVariantsFalseCollapsesYearProofAndMinorVariants() =
+        runTest {
+            val csvContent =
+                """
+                "Coins on Colnect","List exported on 2026-01-01"
+                Name,Country,Series,"Catalog Codes","Issued on","Last issue date",Distribution,Composition,Edge,Orientation,Shape,Rim,Weight,Diameter,Thickness,Currency,FaceValue,"Known mintage","Parent Item","Variant Note",Link
+                "1 Sovereign (Elizabeth II)","United Kingdom of Great Britain & Northern Ireland","Elizabeth II","KM:908",1957,1968,"Bullion Coinage",Gold,Reeded,Medal,Circular,Raised,7.9881,22.05,,"£ - British pound",1,45583000,,"Proof","https://colnect.com/en/coins/coin/21245-1_Sovereign"
+                "1 Sovereign (Elizabeth II)","United Kingdom of Great Britain & Northern Ireland","Elizabeth II","KM:908",1957,1968,"Bullion Coinage",Gold,Reeded,Medal,Circular,Raised,7.9881,22.05,,"£ - British pound",1,45583000,,,"https://colnect.com/en/coins/coin/21245-1_Sovereign"
+                "1 Sovereign (Elizabeth II)","United Kingdom of Great Britain & Northern Ireland","Elizabeth II","KM:908",1958,1968,"Bullion Coinage",Gold,Reeded,Medal,Circular,Raised,7.9881,22.05,,"£ - British pound",1,45583000,,,"https://colnect.com/en/coins/coin/21245-1_Sovereign"
+                "1 Sovereign (Elizabeth II) minor","United Kingdom of Great Britain & Northern Ireland","Elizabeth II","KM:908a",1958,1968,"Bullion Coinage",Gold,Reeded,Medal,Circular,Raised,7.9881,22.05,,"£ - British pound",1,1000,21245,,"https://colnect.com/en/coins/coin/21299-1_Sovereign_minor"
+                "1/2 Penny (Elizabeth II)","United Kingdom of Great Britain & Northern Ireland","Elizabeth II","KM:896",1953,1953,"Standard Circulation",Bronze,Plain,Medal,Circular,Raised,5.67,25.5,,"d - British penny",1/2,8925000,,,"https://colnect.com/en/coins/coin/30001-Half_Penny"
+                "END of Colnect list"
+                """.trimIndent()
+
+            // 1. includeVariants = false -> skips minor variant and collapses duplicate URL-ID rows (preferring non-Proof)
+            val driverNoVariants = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driverNoVariants)
+            driverNoVariants.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val dbNoVariants = OmnixDatabase(driverNoVariants)
+            val importerNoVariants = ColnectQuickJsImporter(createJsonImporter(dbNoVariants, driverNoVariants))
+
+            val resNoVariants =
+                importerNoVariants.importCsv(
+                    csvContent,
+                    "colnect_coins_no_variants.csv",
+                    includeVariants = false,
+                )
+            assertTrue(resNoVariants.errors.isEmpty(), "Import errors: ${resNoVariants.errors}")
+            assertEquals(2, resNoVariants.importedCount)
+
+            val noVariantItems = ReferenceItemsRepository(dbNoVariants, driverNoVariants).getAllReferenceItems().first()
+            assertEquals(2, noVariantItems.size)
+            val sovereign = noVariantItems.first { it.details["ColnectGroupId"] == "21245" }
+            assertEquals(1957L, sovereign.issueYear)
+            assertTrue(sovereign.details["Variant Note"].isNullOrBlank(), "Non-Proof row should be preferred over Proof")
+            assertTrue(noVariantItems.any { it.details["ColnectGroupId"] == "30001" })
+
+            // 2. includeVariants = true (default) -> imports all 5 rows
+            val driverWithVariants = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driverWithVariants)
+            driverWithVariants.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val dbWithVariants = OmnixDatabase(driverWithVariants)
+            val importerWithVariants = ColnectQuickJsImporter(createJsonImporter(dbWithVariants, driverWithVariants))
+
+            val resWithVariants =
+                importerWithVariants.importCsv(
+                    csvContent,
+                    "colnect_coins_with_variants.csv",
+                    includeVariants = true,
+                )
+            assertTrue(resWithVariants.errors.isEmpty(), "Import errors: ${resWithVariants.errors}")
+            assertEquals(5, resWithVariants.importedCount)
+        }
 }

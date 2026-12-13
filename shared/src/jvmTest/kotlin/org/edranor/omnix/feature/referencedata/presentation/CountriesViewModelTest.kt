@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -162,5 +163,31 @@ class CountriesViewModelTest {
         runTest {
             val map = viewModel.getCountryDefaultPublishers("co1")
             assertTrue(map.isEmpty())
+        }
+
+    @Test
+    fun testUpdateCountryNotifiesAppEventBusForCatalogRefresh() =
+        runTest {
+            val eventBus = org.edranor.omnix.core.eventbus.DefaultAppEventBus()
+            val vm = CountriesViewModel(countriesRepository, publishersRepository, categoriesRepository, appEventBus = eventBus)
+            val notified = mutableListOf<String>()
+            val job =
+                backgroundScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                    eventBus.referenceItemEvents.collect { notified.add(it) }
+                }
+            try {
+                val ausId = countriesRepository.addCountry("Australia", null, "Australia")
+                val existing = countriesRepository.getCountryByName("Australia")!!
+                vm.processIntent(CountriesViewModel.Intent.SetEditingCountry(existing))
+                vm.processIntent(CountriesViewModel.Intent.SaveCountry("Australia", "AU", "Australia", emptyMap()))
+                vm.state.map { it.editingCountry }.first { it == null }
+
+                val updated = countriesRepository.getCountryByName("Australia")!!
+                assertEquals(ausId, updated.id)
+                assertEquals("AU", updated.code)
+                assertTrue(notified.isNotEmpty(), "Updating a country should notify AppEventBus so catalog tables refresh")
+            } finally {
+                job.cancel()
+            }
         }
 }

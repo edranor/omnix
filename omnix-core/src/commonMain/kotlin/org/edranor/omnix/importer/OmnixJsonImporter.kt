@@ -113,6 +113,8 @@ class OmnixJsonImporter(
      *
      * @param jsonContent The raw JSON string containing serialized items and reference data.
      * @param notifyOnCompletion Whether to notify the event bus on completion.
+     * @param skipExisting Whether existing items in the database should be skipped instead of updated.
+     * @param onProgress Optional callback reporting import progress.
      * @return [ImportResult] containing count of imported items and any diagnostic errors.
      */
     @OptIn(ExperimentalEncodingApi::class)
@@ -120,6 +122,7 @@ class OmnixJsonImporter(
     suspend fun importJson(
         jsonContent: String,
         notifyOnCompletion: Boolean = true,
+        skipExisting: Boolean = false,
         onProgress: ((imported: Int, total: Int, stage: String) -> Unit)? = null,
     ): ImportResult {
         onProgress?.invoke(0, 0, "Parsing JSON data...")
@@ -150,7 +153,12 @@ class OmnixJsonImporter(
             return ImportResult(0, listOf("Invalid Omnix JSON format: missing or incorrect Source"))
         }
 
-        return importExportData(exportData, notifyOnCompletion = notifyOnCompletion, onProgress = onProgress)
+        return importExportData(
+            exportData,
+            notifyOnCompletion = notifyOnCompletion,
+            skipExisting = skipExisting,
+            onProgress = onProgress,
+        )
     }
 
     /**
@@ -158,6 +166,7 @@ class OmnixJsonImporter(
      *
      * @param exportData The deserialized export payload.
      * @param notifyOnCompletion Whether to notify appEventBus after import.
+     * @param skipExisting Whether existing items in the database should be skipped instead of updated.
      * @param onProgress Optional callback receiving count of imported items, total items, and stage description.
      * @return [ImportResult] containing count of imported items and any diagnostic errors.
      */
@@ -166,6 +175,7 @@ class OmnixJsonImporter(
     suspend fun importExportData(
         exportData: OmnixExportData,
         notifyOnCompletion: Boolean = true,
+        skipExisting: Boolean = false,
         onProgress: ((imported: Int, total: Int, stage: String) -> Unit)? = null,
     ): ImportResult {
         val declaredTotal = exportData.header?.totalItems ?: exportData.totalItems
@@ -235,6 +245,7 @@ class OmnixJsonImporter(
         }
 
         var importedCount = 0
+        var skippedCount = 0
         val errors = mutableListOf<String>()
         val schemaCache = mutableMapOf<String, List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>()
 
@@ -754,6 +765,10 @@ class OmnixJsonImporter(
                             )
 
                         val existingId = resolveExistingReferenceItemId(exportItem, sourceIdToUse)
+                        if (skipExisting && existingId != null) {
+                            skippedCount++
+                            continue
+                        }
 
                         val safeTitle = exportItem.item.title?.trim()?.takeIf { it.isNotBlank() }
                         val safeYear = exportItem.item.issueYear?.takeIf { it in 1000L..9999L }
@@ -1234,7 +1249,7 @@ class OmnixJsonImporter(
         }
 
         val finalImportedCount = if (importedCount > 0) importedCount else importedDatasetsCount
-        if (declaredTotal != null && declaredTotal > 0 && finalImportedCount != declaredTotal) {
+        if (declaredTotal != null && declaredTotal > 0 && (finalImportedCount + skippedCount) != declaredTotal) {
             val msg = "Integrity check mismatch: expected $declaredTotal items from file header, but imported $finalImportedCount"
             OmnixLogger.w("OmnixJsonImporter", msg)
             errors.add(msg)
@@ -1247,7 +1262,7 @@ class OmnixJsonImporter(
                 hasErrors = errors.isNotEmpty(),
             ),
         )
-        return ImportResult(finalImportedCount, errors, exportData.systemSettings, declaredTotal)
+        return ImportResult(finalImportedCount, errors, exportData.systemSettings, declaredTotal, skippedCount)
     }
 
     private suspend fun seedLocationsForExportData(

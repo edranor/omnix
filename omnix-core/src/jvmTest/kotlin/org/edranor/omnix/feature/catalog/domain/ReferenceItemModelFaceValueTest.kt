@@ -199,5 +199,13 @@ class ReferenceItemModelFaceValueTest {
 
         val usDime = createItem(faceValue = "10 Cents", denomName = "Dime")
         assertEquals("10 Cents", usDime.displayFaceValue)
+
+        // Sanitized British Sovereign: faceValue = "£1" with suffix symbol "sovereign" must not render "£1sovereign"
+        val sovereign = createItem(faceValue = "£1", symbol = "sovereign", isPrefix = false, denomName = "Sovereign")
+        assertEquals("£1", sovereign.displayFaceValue)
+
+        // Face value already containing a unit word with a separate symbol should not append the symbol
+        val sovereignWord = createItem(faceValue = "1 Sovereign", symbol = "sovereign", isPrefix = false, denomName = "Sovereign")
+        assertEquals("1 Sovereign", sovereignWord.displayFaceValue)
     }
 }

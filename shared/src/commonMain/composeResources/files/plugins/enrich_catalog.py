@@ -277,7 +277,7 @@ BRITISH_COIN_CONCORDANCE = [
     # --- SHILLINGS ---
     {
         "denomination": "Shilling",
-        "denom_regex": r"\bshilling\b",
+        "denom_regex": r"^(?:1\s*shilling|one\s*shilling|shilling|1/-)$",
         "min_year": 1947,
         "max_year": 1966,
         "monarch": "George VI / Elizabeth II",
@@ -289,7 +289,7 @@ BRITISH_COIN_CONCORDANCE = [
     },
     {
         "denomination": "Shilling",
-        "denom_regex": r"\bshilling\b",
+        "denom_regex": r"^(?:1\s*shilling|one\s*shilling|shilling|1/-)$",
         "min_year": 1937,
         "max_year": 1946,
         "monarch": "George VI",
@@ -301,7 +301,7 @@ BRITISH_COIN_CONCORDANCE = [
     },
     {
         "denomination": "Shilling",
-        "denom_regex": r"\bshilling\b",
+        "denom_regex": r"^(?:1\s*shilling|one\s*shilling|shilling|1/-)$",
         "min_year": 1920,
         "max_year": 1936,
         "monarch": "George V",
@@ -313,7 +313,7 @@ BRITISH_COIN_CONCORDANCE = [
     },
     {
         "denomination": "Shilling",
-        "denom_regex": r"\bshilling\b",
+        "denom_regex": r"^(?:1\s*shilling|one\s*shilling|shilling|1/-)$",
         "min_year": 1887,
         "max_year": 1919,
         "monarch": "Victoria / Edward VII / George V",
@@ -379,7 +379,7 @@ BRITISH_COIN_CONCORDANCE = [
     # --- BRONZE PENNIES ---
     {
         "denomination": "Penny",
-        "denom_regex": r"\b(penny|1d)\b",
+        "denom_regex": r"^(?:1\s*penny|one\s*penny|penny|1d)$",
         "min_year": 1937,
         "max_year": 1952,
         "monarch": "George VI",
@@ -393,7 +393,7 @@ BRITISH_COIN_CONCORDANCE = [
     },
     {
         "denomination": "Penny",
-        "denom_regex": r"\b(penny|1d)\b",
+        "denom_regex": r"^(?:1\s*penny|one\s*penny|penny|1d)$",
         "min_year": 1911,
         "max_year": 1936,
         "monarch": "George V",
@@ -407,7 +407,7 @@ BRITISH_COIN_CONCORDANCE = [
     },
     {
         "denomination": "Penny",
-        "denom_regex": r"\b(penny|1d)\b",
+        "denom_regex": r"^(?:1\s*penny|one\s*penny|penny|1d)$",
         "min_year": 1902,
         "max_year": 1910,
         "monarch": "Edward VII",
@@ -421,7 +421,7 @@ BRITISH_COIN_CONCORDANCE = [
     },
     {
         "denomination": "Penny",
-        "denom_regex": r"\b(penny|1d)\b",
+        "denom_regex": r"^(?:1\s*penny|one\s*penny|penny|1d)$",
         "min_year": 1860,
         "max_year": 1901,
         "monarch": "Victoria",
@@ -463,6 +463,7 @@ class NumistaClient:
         self.cache_dir = cache_dir or (Path.home() / ".cache" / "omnix" / "numista")
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.consecutive_errors = 0
+        self.last_error: Optional[str] = None
         self.last_request_time = 0.0
 
     def _wait_pacing(self):
@@ -523,17 +524,20 @@ class NumistaClient:
 
             if resp.status_code == 200:
                 self.consecutive_errors = 0
+                self.last_error = None
                 data = resp.json()
                 with open(cache_file, "w", encoding="utf-8") as f:
                     json.dump(data, f)
                 return data
             else:
                 self.consecutive_errors += 1
+                self.last_error = f"Numista API returned HTTP {resp.status_code}: {resp.text[:160].strip()}"
                 if self.consecutive_errors >= 3:
                     print("    [CIRCUIT BREAKER] 3 consecutive API errors. Pausing remote lookups.")
                 return None
         except Exception as e:
             self.consecutive_errors += 1
+            self.last_error = f"Numista API network error: {e}"
             print(f"    [NETWORK ERROR] {e}")
             return None
 
@@ -734,11 +738,14 @@ class CatalogEnricher:
         cur = conn.cursor()
 
         # Query all coins missing catalog codes or physical specs
-        query = """
+        ri_cols = {r[1] for r in cur.execute("PRAGMA table_info(reference_item)").fetchall()}
+        fv_select = "ri.face_value," if "face_value" in ri_cols else "NULL as face_value,"
+        query = f"""
         SELECT 
             ri.id,
             ri.title,
             ri.issue_year,
+            {fv_select}
             ri.details,
             c.name as country_name,
             d.name as denomination_name,
@@ -769,7 +776,9 @@ class CatalogEnricher:
         types_map: Dict[Tuple[str, str, Optional[int]], List[sqlite3.Row]] = {}
         for r in rows:
             c_name = r["country_name"] or "Unknown"
-            d_name = r["denomination_name"] or self._extract_denom_from_title(r["title"])
+            d_name = self._build_effective_denomination(
+                r["denomination_name"], r["face_value"], r["title"] or "", c_name
+            )
             yr = r["issue_year"]
             key = (c_name, d_name, yr)
             types_map.setdefault(key, []).append(r)
@@ -790,22 +799,29 @@ class CatalogEnricher:
 
             # 1. Try built-in offline concordance first
             offline_match = self.find_offline_match(country, denom, year)
+            offline_has_codes = bool(offline_match and offline_match.get("spink") and offline_match.get("km"))
             if offline_match:
                 print(f"-> [OFFLINE MATCH]")
                 stats["enriched_types"] += 1
                 stats["enriched_items"] += item_count
                 self._apply_offline_match(conn, matching_rows, offline_match)
-                continue
+                if offline_has_codes or self.offline_only or not (self.numista and self.numista.api_key):
+                    continue
 
             # 2. Try Numista API if enabled and not offline-only
             if not self.offline_only and self.numista and self.numista.api_key:
-                queries = self._build_search_queries(country, denom, year, matching_rows[0]["title"])
+                catalog_codes = self._get_item_catalog_codes(
+                    conn, matching_rows[0]["id"], matching_rows[0]["details"]
+                )
+                queries = self._build_search_queries(
+                    country, denom, year, matching_rows[0]["title"], catalog_codes=catalog_codes
+                )
                 found_match = False
                 for q in queries:
                     search_res = self.numista.search_type(q)
                     types_list = search_res.get("types", []) if search_res else []
                     if types_list:
-                        best_match = self._pick_best_numista_type(types_list, denom, year)
+                        best_match = self._pick_best_numista_type(types_list, denom, year, country=country)
                         if best_match:
                             numista_id = best_match.get("id")
                             numista_title = best_match.get("title")
@@ -826,24 +842,165 @@ class CatalogEnricher:
         conn.close()
         return stats
 
+    def _build_effective_denomination(
+        self,
+        denom_name: Optional[str],
+        face_value: Optional[str],
+        title: str = "",
+        country: str = "",
+    ) -> str:
+        """Builds a clean Numista-friendly denomination string (e.g. '1 Cent', '50 Cents', '1 Dollar')
+        combining face_value + denomination_name when title is cleared/None."""
+        fv = (face_value or "").strip()
+        dn = (denom_name or "").strip()
+
+        # If face_value already carries a unit (e.g. "1 Sovereign", "2/6", "50p", "£1", "2 Cents")
+        if fv and not re.match(r"^(?:\d+(?:\.\d+)?|\d+/\d+|[¼½¾⅓⅔])$", fv):
+            return re.sub(r"(?<=\d)(?=[a-zA-Z])", " ", fv).strip()
+
+        # Strip country adjective prefix from Colnect denomination names (e.g. "Australian cent" -> "cent")
+        clean_dn = dn
+        if clean_dn:
+            clean_dn = re.sub(
+                r"(?i)^(?:australian|british|canadian|new\s+zealand|united\s+states|us|japanese|east\s+caribbean|eurozone|french|german|italian|spanish|mexican|indian|south\s+african|swiss|swedish|norwegian|danish|polish|russian|chinese|korean|thai|brazilian|argentine)\s+",
+                "",
+                clean_dn,
+            ).strip()
+            clean_dn = re.sub(r"\s*\((?:old|new)\)\s*", " ", clean_dn, flags=re.IGNORECASE).strip()
+
+        if fv and clean_dn:
+            return f"{fv} {clean_dn}".strip()
+        if clean_dn:
+            return clean_dn
+        if title:
+            return self._extract_denom_from_title(title, country)
+        return fv or "Unknown"
+
+    def _normalize_country_for_numista(self, country: str) -> str:
+        """Maps common Omnix/Colnect country names to Numista issuer names."""
+        clean = country.replace("& States", "").strip()
+        low = clean.lower()
+        if low in ("great britain", "uk", "united kingdom of great britain & northern ireland",
+                   "united kingdom of great britain and northern ireland"):
+            return "United Kingdom"
+        if low in ("usa", "u.s.a.", "united states of america"):
+            return "United States"
+        return clean
+
+    def _normalize_catalog_code_for_search(self, pub_code: str, pub_name: str, code_value: str) -> Optional[str]:
+        """Normalizes WCC/KM/Y/Spink/Schön codes into Numista-searchable reference strings."""
+        val = (code_value or "").strip()
+        if not val:
+            return None
+        p_code = (pub_code or "").upper().strip()
+        p_name = (pub_name or "").lower().strip()
+
+        # Skip Colnect internal IDs and existing Numista IDs
+        if p_code in ("COLNECT", "CN", "NUMISTA", "N", "N#") or "colnect" in p_name or "numista" in p_name:
+            return None
+        if val.upper().startswith("N#"):
+            return None
+
+        # Normalize World Coins / Krause-Mishler / Yeoman codes (e.g. "km908", "KM# 908a", "y137")
+        m_km = re.match(r"^(KM|Y|C|X|S|SP|SCH)\s*[#.\-]?\s*(\d+[a-zA-Z0-9.\-]*)$", val, re.IGNORECASE)
+        if m_km:
+            prefix = m_km.group(1).upper()
+            num = m_km.group(2)
+            if prefix in ("S", "SP"):
+                return f"Spink {num}"
+            return f"{prefix} {num}"
+
+        # Bare numeric value under a known publisher (e.g. publisher WCC/KM with value "908")
+        if re.match(r"^\d+[a-zA-Z0-9.\-]*$", val):
+            if p_code in ("WCC", "KM", "KM#") or "world coins" in p_name or "krause" in p_name:
+                return f"KM {val}"
+            if p_code in ("Y", "Y#") or "yeoman" in p_name:
+                return f"Y {val}"
+            if p_code in ("S", "SP", "SPINK") or "spink" in p_name:
+                return f"Spink {val}"
+
+        return None
+
+    def _get_item_catalog_codes(
+        self, conn: sqlite3.Connection, item_id: str, details_json: Optional[str] = None
+    ) -> List[str]:
+        """Collects normalized catalog codes (KM, Y, Spink, etc.) for an item from DB and details."""
+        codes: List[str] = []
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                SELECT p.code AS pub_code, p.name AS pub_name, rpc.code_value
+                FROM reference_item_publisher_code rpc
+                JOIN publisher p ON rpc.publisher_id = p.id
+                WHERE rpc.reference_item_id = ?
+                """,
+                (item_id,),
+            )
+            for r in cur.fetchall():
+                norm = self._normalize_catalog_code_for_search(
+                    r["pub_code"] or "", r["pub_name"] or "", r["code_value"] or ""
+                )
+                if norm and norm not in codes:
+                    codes.append(norm)
+        except Exception:
+            pass
+
+        if details_json:
+            try:
+                details = json.loads(details_json) if isinstance(details_json, str) else details_json
+                if isinstance(details, dict):
+                    for key in ("KM", "WCC", "World Coins", "Spink", "Catalog Codes"):
+                        raw = details.get(key)
+                        if isinstance(raw, str) and raw.strip():
+                            for token in re.split(r"[,;/]", raw):
+                                token = token.strip()
+                                # Handle Colnect-style "World Coins km908"
+                                token_clean = re.sub(r"(?i)^world\s+coins\s+", "", token).strip()
+                                norm = self._normalize_catalog_code_for_search(key, key, token_clean)
+                                if norm and norm not in codes:
+                                    codes.append(norm)
+            except Exception:
+                pass
+
+        return codes
+
     def _pick_best_numista_type(
-        self, types_list: List[Dict[str, Any]], denom: str, year: Optional[int]
+        self,
+        types_list: List[Dict[str, Any]],
+        denom: str,
+        year: Optional[int],
+        country: str = "",
     ) -> Optional[Dict[str, Any]]:
         """Selects the most specific matching Numista coin type from search results."""
         if not types_list:
             return None
 
-        clean_denom = denom.lower()
+        clean_denom = re.sub(r"(?<=\d)(?=[a-zA-Z])", " ", denom or "").lower()
         clean_denom = re.sub(r"\bone\b", "1", clean_denom)
         clean_denom = re.sub(r"\btwo\b", "2", clean_denom)
         clean_denom = re.sub(r"\bfive\b", "5", clean_denom)
         clean_denom = re.sub(r"\bten\b", "10", clean_denom)
         clean_denom = re.sub(r"\bbolianos?\b", "boliviano", clean_denom)
 
+        # Narrow candidates by issuer country when possible so catalog code searches
+        # (e.g. "KM 908") don't accidentally pick another country's coin.
+        candidates = types_list
+        if country:
+            target_country = self._normalize_country_for_numista(country).lower()
+            raw_country = country.replace("& States", "").strip().lower()
+            country_matches = [
+                t for t in types_list
+                if target_country in ((t.get("issuer") or {}).get("name") or "").lower()
+                or raw_country in ((t.get("issuer") or {}).get("name") or "").lower()
+            ]
+            if country_matches:
+                candidates = country_matches
+
         # 1. Exact match on title (e.g. "1 Boliviano" matches "1 Boliviano")
-        for t in types_list:
+        for t in candidates:
             t_title = t.get("title", "").lower()
-            if clean_denom in t_title:
+            if clean_denom and clean_denom in t_title:
                 if year and t.get("min_year") and t.get("max_year"):
                     if t["min_year"] <= year <= t["max_year"]:
                         return t
@@ -852,26 +1009,51 @@ class CatalogEnricher:
 
         # 2. Match within year range
         if year:
-            for t in types_list:
+            for t in candidates:
                 if t.get("min_year") and t.get("max_year"):
                     if t["min_year"] <= year <= t["max_year"]:
                         return t
 
-        return types_list[0]
+        return candidates[0]
 
     def _build_search_queries(
-        self, country: str, denom: str, year: Optional[int], title: str = ""
+        self,
+        country: str,
+        denom: str,
+        year: Optional[int],
+        title: str = "",
+        catalog_codes: Optional[List[str]] = None,
     ) -> List[str]:
         """Constructs prioritized search queries to find coins on Numista."""
         queries = []
         clean_country = country.replace("& States", "").strip()
+        numista_country = self._normalize_country_for_numista(country)
+        clean_denom = re.sub(r"(?<=\d)(?=[a-zA-Z])", " ", denom or "").strip()
 
-        # 1. Primary: Country + Denomination + Year (e.g. "Bolivia 20 Centavos 1997")
-        q1 = f"{clean_country} {denom} {year or ''}".strip()
+        # 0. Highest priority: Known catalog references (e.g. WCC/KM# 908, Y# 137, Spink)
+        if catalog_codes:
+            for code in catalog_codes:
+                if numista_country:
+                    queries.append(f"{numista_country} {code}".strip())
+                if year:
+                    queries.append(f"{code} {year}".strip())
+                queries.append(code)
+
+        # 1. Primary: Country + Denomination + Year (e.g. "United Kingdom 1 Sovereign 1957")
+        if numista_country and numista_country != clean_country:
+            queries.append(f"{numista_country} {clean_denom} {year or ''}".strip())
+        q1 = f"{clean_country} {clean_denom} {year or ''}".strip()
         queries.append(q1)
 
+        # 1b. Title-based fallback when title has useful denomination info (e.g. Colnect "1 Sovereign (Elizabeth II)")
+        if title:
+            clean_title = re.sub(r"\([^)]*\)", "", title).strip()
+            clean_title = re.sub(r"\s+", " ", clean_title)
+            if clean_title and clean_title.lower() != clean_denom.lower():
+                queries.append(f"{numista_country or clean_country} {clean_title} {year or ''}".strip())
+
         # 2. Extract numeric amount + unit from title/denom if present
-        full_text = f"{denom} {title}"
+        full_text = f"{clean_denom} {title}"
         m = re.search(
             r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twenty\s*five|twenty|fifty)\s*(cents?|centavos?|centimes?|centimos?|centesimi)\b",
             full_text,
@@ -1031,7 +1213,13 @@ class CatalogEnricher:
 
                 if code in known_cat_map:
                     pid, pub_name, display_label = known_cat_map[code]
-                    actual_pub_id = self.get_or_create_publisher(conn, code, pub_name, 1)
+                    if code == "SP" and getattr(self, "pub_spink_id", None):
+                        actual_pub_id = self.pub_spink_id
+                    elif code == "KM" and getattr(self, "pub_km_id", None):
+                        actual_pub_id = self.pub_km_id
+                    else:
+                        canonical_code = "SPINK" if code == "SP" else code
+                        actual_pub_id = self.get_or_create_publisher(conn, canonical_code, pub_name, 1)
                     if code == "KM":
                         val_str = f"KM# {num}" if not num.startswith("KM") else num
                     elif code == "SP":
@@ -1133,7 +1321,11 @@ class CatalogEnricher:
 
 
 def resolve_default_database() -> str:
-    """Finds the active Omnix database in user workspace or fallback standard paths."""
+    """Finds the active Omnix database from environment or fallback standard paths."""
+    for env_key in ("OMNIX_DB_PATH", "OMNIX_DATABASE_PATH"):
+        env_db = os.environ.get(env_key, "").strip()
+        if env_db:
+            return env_db
     base_dir = Path.home() / "Documents" / "Omnix" / "Data" / "Databases"
     coins_db = base_dir / "coins.db"
     if coins_db.exists():
@@ -1184,6 +1376,7 @@ def handle_stdin_plugin_mode(db_path: str, api_key: str, offline_only: bool) -> 
 
     bulk_updates: Dict[str, Dict[str, str]] = {}
     matched_labels = []
+    missing_row_count = 0
 
     for item in items:
         item_id = item["id"]
@@ -1193,9 +1386,11 @@ def handle_stdin_plugin_mode(db_path: str, api_key: str, offline_only: bool) -> 
         year = item.get("issueYear")
 
         # Fetch live row from DB to get latest columns/details
+        ri_cols = {r[1] for r in cur.execute("PRAGMA table_info(reference_item)").fetchall()}
+        fv_select = "ri.face_value," if "face_value" in ri_cols else "NULL AS face_value,"
         cur.execute(
-            """
-            SELECT ri.id, ri.title, ri.issue_year, ri.details, c.name AS country_name, d.name AS denomination_name
+            f"""
+            SELECT ri.id, ri.title, ri.issue_year, {fv_select} ri.details, c.name AS country_name, d.name AS denomination_name
             FROM reference_item ri
             LEFT JOIN country c ON ri.country_id = c.id
             LEFT JOIN country_denomination d ON ri.denomination_id = d.id
@@ -1205,73 +1400,150 @@ def handle_stdin_plugin_mode(db_path: str, api_key: str, offline_only: bool) -> 
         )
         row = cur.fetchone()
         if not row:
+            missing_row_count += 1
             continue
 
         item_country = row["country_name"] or country
-        item_denom = row["denomination_name"] or denom or enricher._extract_denom_from_title(title, item_country)
+        item_title = row["title"] or title or ""
+        item_fv = row["face_value"] or item.get("faceValue") or item.get("face_value") or ""
+        item_denom = enricher._build_effective_denomination(
+            row["denomination_name"] or denom, item_fv, item_title, item_country
+        )
         item_year = row["issue_year"] or year
 
         # 1. Offline concordance
-        match = enricher.find_offline_match(item_country, item_denom, item_year)
+        match = (
+            enricher.find_offline_match(item_country, row["denomination_name"] or denom or "", item_year)
+            or enricher.find_offline_match(item_country, item_denom, item_year)
+        )
+        offline_updates: Dict[str, str] = {}
         if match:
             enricher._apply_offline_match(conn, [row], match)
-            matched_labels.append(f"Concordance ({match.get('spink') or match.get('km')})")
-            item_updates: Dict[str, str] = {}
+            conc_label = (
+                match.get("spink")
+                or match.get("km")
+                or match.get("km_prefix")
+                or match.get("denomination")
+                or "Specs"
+            )
             if match.get("composition"):
-                item_updates["Composition"] = match["composition"]
+                offline_updates["Composition"] = match["composition"]
             if match.get("weight_g"):
-                item_updates["Weight"] = f"{match['weight_g']} g"
+                offline_updates["Weight"] = f"{match['weight_g']} g"
             if match.get("diameter_mm"):
-                item_updates["Diameter"] = f"{match['diameter_mm']} mm"
+                offline_updates["Diameter"] = f"{match['diameter_mm']} mm"
             if match.get("edge"):
-                item_updates["Edge"] = match["edge"]
+                offline_updates["Edge"] = match["edge"]
             if match.get("shape"):
-                item_updates["Shape"] = match["shape"]
+                offline_updates["Shape"] = match["shape"]
             if match.get("spink"):
-                item_updates["Spink"] = match["spink"]
+                offline_updates["Spink"] = match["spink"]
             if match.get("km"):
-                item_updates["KM"] = match["km"]
-            bulk_updates[item_id] = item_updates
-            continue
+                offline_updates["KM"] = match["km"]
+
+            # If the offline concordance already has both Spink & KM (or Numista is unavailable), stop here.
+            # Otherwise fall through to Numista so we still obtain exact N#/Spink/KM catalog codes.
+            has_complete_codes = bool(match.get("spink") and match.get("km"))
+            if has_complete_codes or offline_only or not (numista_client and api_key):
+                matched_labels.append(f"Concordance ({conc_label})")
+                bulk_updates[item_id] = offline_updates
+                continue
 
         # 2. Remote Numista
         if not offline_only and numista_client and api_key:
-            queries = enricher._build_search_queries(item_country, item_denom, item_year, title)
+            catalog_codes = enricher._get_item_catalog_codes(conn, item_id, row["details"])
+            queries = enricher._build_search_queries(
+                item_country, item_denom, item_year, item_title, catalog_codes=catalog_codes
+            )
             for q in queries:
                 search_res = numista_client.search_type(q)
                 types_list = search_res.get("types", []) if search_res else []
                 if types_list:
-                    best_match = enricher._pick_best_numista_type(types_list, item_denom, item_year)
+                    best_match = enricher._pick_best_numista_type(
+                        types_list, item_denom, item_year, country=item_country
+                    )
                     if best_match:
                         numista_id = best_match.get("id")
                         if numista_id:
                             # Fetch detailed specs (KM#, composition, weight, diameter, etc.)
                             type_details = numista_client.get_type_details(int(numista_id))
                             applied_updates = enricher._apply_numista_match(conn, [row], best_match, type_details)
+                            merged = dict(offline_updates)
+                            merged.update(applied_updates)
                             matched_labels.append(f"Numista N#{numista_id}")
-                            bulk_updates[item_id] = applied_updates
+                            bulk_updates[item_id] = merged
                             break
             if item_id in bulk_updates:
                 continue
 
+        # If Numista didn't match but offline concordance applied specs, still report the offline match cleanly
+        if match and offline_updates:
+            conc_label = (
+                match.get("spink")
+                or match.get("km")
+                or match.get("km_prefix")
+                or match.get("denomination")
+                or "Specs"
+            )
+            matched_labels.append(f"Concordance ({conc_label})")
+            bulk_updates[item_id] = offline_updates
+
     conn.close()
 
     # Emit standard Omnix PluginResponse JSON
-    msg = f"Enriched {len(matched_labels)} item(s): {', '.join(matched_labels)}" if matched_labels else "No catalog matches found"
+    missing_key_error = not matched_labels and not offline_only and not api_key
+    api_error = numista_client.last_error if (numista_client and not matched_labels) else None
+    all_rows_missing = not matched_labels and missing_row_count == len(items) and len(items) > 0
     if matched_labels:
+        msg = f"Enriched {len(matched_labels)} item(s): {', '.join(matched_labels)}"
         action = "UPDATE_ITEM" if len(items) == 1 else "UPDATE_ITEMS"
         single_updates = bulk_updates.get(items[0]["id"], {}) if len(items) == 1 else {}
+        response = {
+            "success": True,
+            "action": action,
+            "updates": single_updates,
+            "bulkUpdates": bulk_updates,
+            "displayMessage": msg,
+        }
+    elif all_rows_missing:
+        response = {
+            "success": False,
+            "action": "NONE",
+            "updates": {},
+            "bulkUpdates": {},
+            "displayMessage": None,
+            "errorMessage": f"Item not found in database '{db_path}'. Check the tool's --db argument (or omit --db to use OMNIX_DB_PATH).",
+        }
+    elif missing_key_error:
+        err_msg = (
+            "Numista API key is missing. Configure it in Settings -> APIs "
+            "(or pass --api-key) to enable Numista catalog enrichment."
+        )
+        response = {
+            "success": False,
+            "action": "NONE",
+            "updates": {},
+            "bulkUpdates": {},
+            "displayMessage": None,
+            "errorMessage": err_msg,
+        }
+    elif api_error:
+        response = {
+            "success": False,
+            "action": "NONE",
+            "updates": {},
+            "bulkUpdates": {},
+            "displayMessage": None,
+            "errorMessage": api_error,
+        }
     else:
-        action = "NONE"
-        single_updates = {}
-
-    response = {
-        "success": True,
-        "action": action,
-        "updates": single_updates,
-        "bulkUpdates": bulk_updates,
-        "displayMessage": msg,
-    }
+        response = {
+            "success": True,
+            "action": "NONE",
+            "updates": {},
+            "bulkUpdates": {},
+            "displayMessage": "No catalog matches found",
+        }
     print(json.dumps(response))
     return True
 

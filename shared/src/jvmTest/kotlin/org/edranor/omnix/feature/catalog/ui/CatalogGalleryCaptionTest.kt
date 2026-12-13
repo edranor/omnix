@@ -427,4 +427,14 @@ class CatalogGalleryCaptionTest {
         assertEquals("GB-462", evaluateGalleryCaption("Catalog Ref", itemWithRef, allColumns))
         assertEquals("GB-462", evaluateGalleryCaption("{Catalog Ref}", itemWithRef, allColumns))
     }
+
+    @Test
+    fun testSplitCaptionAfterLeadingYear() {
+        assertEquals("1937\nOne Farthing", splitCaptionAfterLeadingYear("1937 One Farthing"))
+        assertEquals("1945\nOne Farthing Ind: Imp:", splitCaptionAfterLeadingYear("  1945   One Farthing Ind: Imp: "))
+        assertNull(splitCaptionAfterLeadingYear("1937"))
+        assertNull(splitCaptionAfterLeadingYear("KM# 844"))
+        assertNull(splitCaptionAfterLeadingYear("1937\nOne Farthing"))
+        assertNull(splitCaptionAfterLeadingYear("One Farthing 1937"))
+    }
 }

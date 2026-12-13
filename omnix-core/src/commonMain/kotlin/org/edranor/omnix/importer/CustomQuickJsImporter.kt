@@ -31,6 +31,7 @@ class CustomQuickJsImporter(
      * @param fileName File name of the import data.
      * @param notifyOnCompletion Whether to notify the event bus on completion.
      * @param excludeSoldInventory Whether sold inventory items should be omitted when processing OCF output.
+     * @param skipExisting Whether existing items in the database should be skipped instead of updated.
      * @param onProgress Optional callback reporting import progress.
      * @return [ImportResult] containing imported item counts and any error diagnostics.
      */
@@ -39,6 +40,7 @@ class CustomQuickJsImporter(
         fileName: String,
         notifyOnCompletion: Boolean = true,
         excludeSoldInventory: Boolean = false,
+        skipExisting: Boolean = false,
         onProgress: ((imported: Int, total: Int, stage: String) -> Unit)? = null,
     ): ImportResult {
         onProgress?.invoke(0, 0, "Executing custom preprocessor...")
@@ -109,6 +111,7 @@ class CustomQuickJsImporter(
                     jsonImporter.importJson(
                         jsonContent,
                         notifyOnCompletion = notifyOnCompletion,
+                        skipExisting = skipExisting,
                         onProgress = onProgress,
                     )
                 }

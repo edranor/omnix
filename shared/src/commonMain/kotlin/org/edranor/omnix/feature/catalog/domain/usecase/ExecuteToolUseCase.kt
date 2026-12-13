@@ -66,8 +66,10 @@ class ExecuteToolUseCase(
             if (intermediateItem != item || isDenomChanged || hasNewImage) {
                 applyUpdateToRepository(item, updates)
                 errorMessage = processNewImage(intermediateItem, updates, errorMessage)
-                updatedItem = repository.getReferenceItemById(item.id).firstOrNull()
             }
+            // Always reload from repository when the plugin signaled UPDATE_ITEM / UPDATE_ITEMS,
+            // since plugins (e.g. enrich_catalog.py) may have written publisher codes directly to SQLite.
+            updatedItem = repository.getReferenceItemById(item.id).firstOrNull()
         }
 
         val triggeredReports = triggerRequestedReports(response.triggerReports, response.reportParameters)

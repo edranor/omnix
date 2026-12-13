@@ -381,7 +381,7 @@ fun FrameWindowScope.DesktopApp(
                             }
                         },
                         onDismiss = { showImportDialog = false },
-                        onFileSelected = { selectedFiles, selectedScriptId, includeSoldInventory ->
+                        onFileSelected = { selectedFiles, selectedScriptId, includeSoldInventory, skipExisting, includeVariants ->
                             showImportDialog = false
                             importProgressFlow.value =
                                 org.edranor.omnix.ImportProgressState(
@@ -395,6 +395,8 @@ fun FrameWindowScope.DesktopApp(
                                     selectedFiles = selectedFiles,
                                     selectedCustomScriptId = selectedScriptId,
                                     includeSoldInventory = includeSoldInventory,
+                                    skipExisting = skipExisting,
+                                    includeVariants = includeVariants,
                                     directory = activeImportLocation,
                                     onProgress = { progressState ->
                                         importProgressFlow.value = progressState

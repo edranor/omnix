@@ -1668,8 +1668,47 @@ object OcfScript {
             var itemSetsMap = {};
             var soldItemsCollector = [];
 
-            for (var i = 0; i < rawItems.length; i++) {
-                var raw = rawItems[i];
+            var includeVariants = !(options && options.includeVariants === false);
+            var effectiveItems = rawItems;
+            if (!includeVariants) {
+                effectiveItems = [];
+                var seenByGroupId = {};
+                for (var vfIdx = 0; vfIdx < rawItems.length; vfIdx++) {
+                    var vfItem = rawItems[vfIdx];
+                    if (!vfItem || typeof vfItem !== 'object') continue;
+                    var vfMinorRaw = vfItem.minor_variant_ref || vfItem.minorVariantRef || vfItem.minor_variant_root_source_ref || vfItem.minorVariantRootSourceRef || "";
+                    var vfMinor = String(vfMinorRaw).trim();
+                    var vfSourceRaw = vfItem.source_ref || vfItem.sourceRef || vfItem.sku || vfItem.id || "";
+                    var vfSource = String(vfSourceRaw).trim();
+                    var vfGroupRaw = (vfItem.details && typeof vfItem.details === 'object')
+                        ? (vfItem.details.ColnectGroupId || vfItem.details.colnectGroupId || "")
+                        : "";
+                    var vfGroup = String(vfGroupRaw).trim();
+                    var vfSelfId = vfGroup || vfSource;
+                    if (vfMinor && (!vfSelfId || vfMinor !== vfSelfId)) {
+                        continue;
+                    }
+                    if (vfGroup) {
+                        var vfNoteRaw = (vfItem.details && typeof vfItem.details === 'object')
+                            ? (vfItem.details["Variant Note"] || vfItem.details.variantNote || "")
+                            : "";
+                        var vfIsProof = /\bproof\b/i.test(String(vfNoteRaw));
+                        if (seenByGroupId[vfGroup]) {
+                            var vfPrev = seenByGroupId[vfGroup];
+                            if (vfPrev.isProof && !vfIsProof) {
+                                effectiveItems[vfPrev.index] = vfItem;
+                                vfPrev.isProof = false;
+                            }
+                            continue;
+                        }
+                        seenByGroupId[vfGroup] = { index: effectiveItems.length, isProof: vfIsProof };
+                    }
+                    effectiveItems.push(vfItem);
+                }
+            }
+
+            for (var i = 0; i < effectiveItems.length; i++) {
+                var raw = effectiveItems[i];
                 var catName = normalizeCategoryName(raw.category || globalCategoryName);
                 var catId = catName.toLowerCase().replace(/[^a-z0-9]/g, '_');
 
@@ -2267,9 +2306,11 @@ object OcfScript {
                 return a.name.localeCompare(b.name);
             });
 
-            var declaredTotalItems = (sourceData.header && sourceData.header.total_items !== undefined && sourceData.header.total_items !== null)
-                ? Number(sourceData.header.total_items)
-                : ((sourceData.total_items !== undefined && sourceData.total_items !== null) ? Number(sourceData.total_items) : items.length);
+            var declaredTotalItems = !includeVariants
+                ? items.length
+                : ((sourceData.header && sourceData.header.total_items !== undefined && sourceData.header.total_items !== null)
+                    ? Number(sourceData.header.total_items)
+                    : ((sourceData.total_items !== undefined && sourceData.total_items !== null) ? Number(sourceData.total_items) : items.length));
 
             var explicitDefaultCatalogs = (sourceData.default_catalogs && typeof sourceData.default_catalogs === 'object' && !Array.isArray(sourceData.default_catalogs))
                 ? sourceData.default_catalogs

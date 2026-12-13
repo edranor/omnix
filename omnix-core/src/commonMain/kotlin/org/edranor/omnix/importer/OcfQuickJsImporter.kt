@@ -47,6 +47,8 @@ class OcfQuickJsImporter(
      * @param fileName Original file name used for fallback resolution.
      * @param notifyOnCompletion Whether to notify the event bus on completion.
      * @param excludeSoldInventory Whether sold inventory items should be omitted during catalog import.
+     * @param skipExisting Whether existing items in the database should be skipped instead of updated.
+     * @param includeVariants Whether variant items should be included when importing.
      * @param onProgress Optional callback reporting import progress.
      * @return [ImportResult] containing imported item count and diagnostic messages.
      */
@@ -55,6 +57,8 @@ class OcfQuickJsImporter(
         fileName: String,
         notifyOnCompletion: Boolean = true,
         excludeSoldInventory: Boolean = false,
+        skipExisting: Boolean = false,
+        includeVariants: Boolean = true,
         onProgress: ((imported: Int, total: Int, stage: String) -> Unit)? = null,
     ): ImportResult {
         onProgress?.invoke(0, 0, "Preprocessing catalog data...")
@@ -75,7 +79,11 @@ class OcfQuickJsImporter(
 
             val jsStringLiteral = Json.encodeToString(inputObjects)
             js.evaluate<Any>("var inputStr = $jsStringLiteral;")
-            val optionsLiteral = if (excludeSoldInventory) "{\"excludeSoldInventory\": true}" else "{\"excludeSoldInventory\": false}"
+            val optionsLiteral =
+                buildJsonObject {
+                    put("excludeSoldInventory", excludeSoldInventory)
+                    put("includeVariants", includeVariants)
+                }.toString()
             jsonContent = js.evaluate<String>("processOcfContents(inputStr, $optionsLiteral)")
         } catch (e: Exception) {
             OmnixLogger.e("OcfQuickJsImporter", "QuickJS error: ${e.message}", e)
@@ -97,6 +105,7 @@ class OcfQuickJsImporter(
             jsonImporter.importJson(
                 jsonContent,
                 notifyOnCompletion = notifyOnCompletion,
+                skipExisting = skipExisting,
                 onProgress = onProgress,
             )
         } catch (e: Exception) {

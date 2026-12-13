@@ -383,7 +383,7 @@ function convertColnectCsvToOcf(inputContentsStr) {
                 };
             }
 
-            ocfItems.push({
+            const ocfItem = {
                 "category": categoryName,
                 "title": name,
                 "country": countryName,
@@ -402,7 +402,9 @@ function convertColnectCsvToOcf(inputContentsStr) {
                 "catalog_codes": rawCatCodes || null,
                 "details": details,
                 "inventory": inventoryPayload
-            });
+            };
+
+            ocfItems.push(ocfItem);
         }
     }
 
@@ -416,7 +418,7 @@ function convertColnectCsvToOcf(inputContentsStr) {
     };
 }
 
-function processColnectCsvContents(inputContentsStr) {
+function processColnectCsvContents(inputContentsStr, options) {
     const ocfPayload = convertColnectCsvToOcf(inputContentsStr);
     if (ocfPayload && ocfPayload.error) {
         return JSON.stringify(ocfPayload);
@@ -425,12 +427,12 @@ function processColnectCsvContents(inputContentsStr) {
         try {
             const ocfMod = require('./ocf_to_omnix.js');
             if (ocfMod && typeof ocfMod.processOcfContents === 'function') {
-                return ocfMod.processOcfContents(JSON.stringify(ocfPayload));
+                return ocfMod.processOcfContents(JSON.stringify(ocfPayload), options);
             }
         } catch (e) {}
     }
     if (typeof processOcfContents === 'function') {
-        return processOcfContents(JSON.stringify(ocfPayload));
+        return processOcfContents(JSON.stringify(ocfPayload), options);
     }
     return JSON.stringify({ error: "OCF processor (processOcfContents) is not loaded" });
 }

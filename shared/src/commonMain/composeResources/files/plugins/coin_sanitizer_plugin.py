@@ -123,13 +123,15 @@ def run_event_hook_mode(item_id: str, db_path: str) -> int:
             if (has_denom_table and has_denom_col)
             else ""
         )
+        has_denom_sym_col = has_denom_table and _has_column(conn, "country_denomination", "symbol")
+        denom_sym_expr = "d.symbol AS denomination_symbol," if has_denom_sym_col else "NULL AS denomination_symbol,"
         denom_select = (
-            "r.denomination_id, d.name AS denomination_name,"
+            f"r.denomination_id, d.name AS denomination_name, {denom_sym_expr}"
             if (has_denom_table and has_denom_col)
             else (
-                "r.denomination_id, NULL AS denomination_name,"
+                "r.denomination_id, NULL AS denomination_name, NULL AS denomination_symbol,"
                 if has_denom_col
-                else "NULL AS denomination_id, NULL AS denomination_name,"
+                else "NULL AS denomination_id, NULL AS denomination_name, NULL AS denomination_symbol,"
             )
         )
         insc_select = "r.face_value_inscription," if has_insc_col else "NULL AS face_value_inscription,"
@@ -181,6 +183,7 @@ def run_event_hook_mode(item_id: str, db_path: str) -> int:
             "title": row["title"],
             "countryName": row["country_name"],
             "denominationName": row["denomination_name"],
+            "denominationSymbol": row["denomination_symbol"],
             "issueYear": row["issue_year"],
             "issueDate": row["issue_date"],
             "faceValue": row["face_value"],

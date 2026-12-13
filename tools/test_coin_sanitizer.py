@@ -2896,6 +2896,119 @@ class TestCoinSanitizer(unittest.TestCase):
             self.assertEqual(cleaned.get("country"), expected_country, f"Failed for {sku} ({title})")
             self.assertEqual(cleaned.get("countryName"), expected_country, f"Failed for {sku} ({title})")
 
+    def test_british_sovereign_family_preserves_sovereign_face_values(self):
+        cases = [
+            ("1 Sovereign (Elizabeth II)", "1sovereign", "British sovereign", "Sovereign", "£1", 240.0, "Sovereign"),
+            ("1/2 Sovereign (Elizabeth II)", "1/2", "British sovereign", "Half Sovereign", "10/-", 120.0, "Half Sovereign"),
+            ("½ Sovereign (Elizabeth II)", "½", "British sovereign", "Half Sovereign", "10/-", 120.0, "Half Sovereign"),
+            ("Half Sovereign (Elizabeth II)", "1/2", "British sovereign", "Half Sovereign", "10/-", 120.0, "Half Sovereign"),
+            ("Elizabeth II", "1/2", "British sovereign", "Half Sovereign", "10/-", 120.0, "Half Sovereign"),
+            ("1/4 Sovereign (Elizabeth II)", "1/4", "British sovereign", "Quarter Sovereign", "¼ Sovereign", 60.0, "Quarter Sovereign"),
+            ("2 Sovereigns (Elizabeth II)", "2", "British sovereign", "Two Sovereigns", "£2", 480.0, "Two Pounds"),
+            ("5 Sovereigns (Elizabeth II)", "5", "British sovereign", "Five Sovereigns", "£5", 1200.0, "Five Pounds"),
+        ]
+        for title, fv, denom, exp_denom, exp_fv, exp_num, exp_insc in cases:
+            cleaned, _ = CoinSanitizer.sanitize_item({
+                "title": title,
+                "countryName": "Great Britain",
+                "faceValue": fv,
+                "denominationName": denom,
+                "issueYear": 1957,
+            })
+            self.assertEqual(cleaned.get("denominationName"), exp_denom, f"Denom mismatch for {title}")
+            self.assertEqual(cleaned.get("faceValue"), exp_fv, f"Face value mismatch for {title}")
+            self.assertEqual(cleaned.get("faceValueNum"), exp_num, f"Face value num mismatch for {title}")
+            self.assertEqual(cleaned.get("faceValueInscription"), exp_insc, f"Inscription mismatch for {title}")
+
+    def test_colnect_british_penny_and_shilling_multiples_not_collapsed_to_1d(self):
+        cases = [
+            ("1/4 Penny (Farthing)", "1/4", "British old penny", 1953, "Farthing", "¼d", 0.25),
+            ("1/2 Penny", "1/2", "British old penny", 1953, "Halfpenny", "½d", 0.5),
+            ("1 Penny", "1", "British old penny", 1953, "Penny", "1d", 1.0),
+            ("2 Pence (Maundy)", "2", "British old penny", 1953, "Twopence", "2d", 2.0),
+            ("3 Pence (Elizabeth II)", "3", "British old penny", 1953, "Threepence", "3d", 3.0),
+            ("3d (George VI)", "3d", "Penny", 1945, "Threepence", "3d", 3.0),
+            ("Elizabeth II", "3", "British old penny", 1953, "Threepence", "3d", 3.0),
+            ("4 Pence (Maundy)", "4", "British old penny", 1953, "Fourpence", "4d", 4.0),
+            ("6 Pence (Elizabeth II)", "6", "British old penny", 1953, "Sixpence", "6d", 6.0),
+            ("1 Shilling", "1", "British shilling", 1953, "Shilling", "1/-", 12.0),
+            ("2 Shillings", "2", "British shilling", 1953, "Two Shillings", "2/-", 24.0),
+            ("2½ Shillings (Half Crown)", "2.5", "British shilling", 1953, "Half Crown", "2/6", 30.0),
+            ("Two Shillings & Sixpence", "2/6", "British shilling", 1953, "Half Crown", "2/6", 30.0),
+            ("2s and 6d", "2/6", "British shilling", 1953, "Half Crown", "2/6", 30.0),
+            ("5 Shillings (Crown)", "5", "British shilling", 1953, "Crown", "5/-", 60.0),
+            ("1/2 New Penny", "1/2", "British new penny", 1971, "Half Penny", "½p", 0.5),
+            ("1 New Penny", "1", "British new penny", 1971, "One Penny", "1p", 1.0),
+            ("2 New Pence", "2", "British new penny", 1971, "Two Pence", "2p", 2.0),
+            ("5 New Pence", "5", "British new penny", 1971, "Five Pence", "5p", 5.0),
+            ("10 New Pence", "10", "British new penny", 1971, "Ten Pence", "10p", 10.0),
+            ("20 Pence", "20", "British penny", 1982, "Twenty Pence", "20p", 20.0),
+            ("50 New Pence", "50", "British new penny", 1971, "Fifty Pence", "50p", 50.0),
+            ("1 Pound (Elizabeth II)", "1", "British pound", 1983, "One Pound", "£1", 100.0),
+            ("2 Pounds (Elizabeth II)", "2 Pounds", "British pound", 1998, "Two Pounds", "£2", 200.0),
+            ("5 Pounds (Elizabeth II)", "5 Pounds", "British pound", 1990, "Five Pounds", "£5", 500.0),
+            ("Elizabeth II", "2", "British pound", 1998, "Two Pounds", "£2", 200.0),
+            ("Elizabeth II", "5", "British pound", 1990, "Five Pounds", "£5", 500.0),
+            (None, "2 Pounds", "Pounds", 1998, "Two Pounds", "£2", 200.0),
+            (None, "5 Pounds", "Pounds", 1990, "Five Pounds", "£5", 500.0),
+            (None, "1/2 Sovereign", "Sovereign", 1957, "Half Sovereign", "10/-", 120.0),
+        ]
+        for title, fv, denom, yr, exp_denom, exp_fv, exp_num in cases:
+            cleaned, _ = CoinSanitizer.sanitize_item({
+                "title": title,
+                "countryName": "Great Britain",
+                "faceValue": fv,
+                "denominationName": denom,
+                "issueYear": yr,
+            })
+            self.assertEqual(cleaned.get("denominationName"), exp_denom, f"Denom mismatch for {title} ({denom})")
+            self.assertEqual(cleaned.get("faceValue"), exp_fv, f"Face value mismatch for {title} ({denom})")
+            self.assertEqual(cleaned.get("faceValueNum"), exp_num, f"Face value num mismatch for {title} ({denom})")
+
+    def test_distinguishing_parenthetical_moved_cleanly_to_additional_text(self):
+        cleaned, _ = CoinSanitizer.sanitize_item({
+            "title": "1 Farthing (George VI, Ind: Imp:)",
+            "countryName": "Great Britain",
+            "faceValue": "1/4",
+            "denominationName": "British old penny",
+            "issueYear": 1945,
+        })
+        self.assertIsNone(cleaned.get("title"))
+        self.assertEqual(cleaned.get("denominationName"), "Farthing")
+        self.assertEqual(cleaned.get("faceValue"), "¼d")
+        self.assertEqual(cleaned.get("additional_text"), "Ind: Imp:")
+
+    def test_structured_world_denomination_symbol_preserved_on_sanitize(self):
+        # Australian 2c imported via Colnect with structured denomination symbol "c"
+        cleaned_2c, _ = CoinSanitizer.sanitize_item({
+            "title": "2 Cents (Elizabeth II)",
+            "countryName": "Australia",
+            "denominationName": "Australian cent",
+            "denominationSymbol": "c",
+            "faceValue": "2",
+            "faceValueNum": 2.0,
+            "issueYear": 1966,
+        })
+        self.assertIsNone(cleaned_2c.get("title"))
+        self.assertEqual(cleaned_2c.get("denominationName"), "Australian cent")
+        self.assertEqual(cleaned_2c.get("faceValue"), "2")
+        self.assertEqual(cleaned_2c.get("faceValueNum"), 2.0)
+
+        # Australian $1 imported via Colnect with structured denomination symbol "$" and multiplier 100
+        cleaned_1d, _ = CoinSanitizer.sanitize_item({
+            "title": "1 Dollar (Elizabeth II)",
+            "countryName": "Australia",
+            "denominationName": "Australian dollar",
+            "denominationSymbol": "$",
+            "faceValue": "1",
+            "faceValueNum": 100.0,
+            "issueYear": 1984,
+        })
+        self.assertIsNone(cleaned_1d.get("title"))
+        self.assertEqual(cleaned_1d.get("denominationName"), "Australian dollar")
+        self.assertEqual(cleaned_1d.get("faceValue"), "1")
+        self.assertEqual(cleaned_1d.get("faceValueNum"), 100.0)
+
 
 if __name__ == "__main__":
     unittest.main()

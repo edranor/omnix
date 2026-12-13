@@ -136,4 +136,44 @@ class CountriesRepositoryTest {
 
             assertNull(repository.getDenominationImportRule("cat_stamps", countryId, "unknown"))
         }
+
+    @Test
+    fun testGetOrCreateDenominationParsesColnectSymbolNameFormat() =
+        runTest {
+            val ausId = repository.addCountry("Australia", "AU", "AU")
+            val jpId = repository.addCountry("Japan", "JP", "JP")
+            val deId = repository.addCountry("Germany", "DE", "DE")
+
+            val audId = repository.getOrCreateDenomination(ausId, "$ - Australian dollar", "$ - Australian dollar")
+            val aud = repository.getDenominationById(audId)
+            assertNotNull(aud)
+            assertEquals("Australian dollar", aud.name)
+            assertEquals("$", aud.symbol)
+            assertEquals(true, aud.isSymbolPrefix)
+            assertEquals(100.0, aud.baseMultiplier)
+
+            val aucId = repository.getOrCreateDenomination(ausId, "c - Australian cent", "c - Australian cent")
+            val auc = repository.getDenominationById(aucId)
+            assertNotNull(auc)
+            assertEquals("Australian cent", auc.name)
+            assertEquals("c", auc.symbol)
+            assertEquals(false, auc.isSymbolPrefix)
+            assertEquals(1.0, auc.baseMultiplier)
+
+            val jpyId = repository.getOrCreateDenomination(jpId, "¥ - Japanese yen", "¥ - Japanese yen")
+            val jpy = repository.getDenominationById(jpyId)
+            assertNotNull(jpy)
+            assertEquals("Japanese yen", jpy.name)
+            assertEquals("¥", jpy.symbol)
+            assertEquals(true, jpy.isSymbolPrefix)
+            assertEquals(1.0, jpy.baseMultiplier)
+
+            val eurId = repository.getOrCreateDenomination(deId, "€ - Euro", "€ - Euro")
+            val eur = repository.getDenominationById(eurId)
+            assertNotNull(eur)
+            assertEquals("Euro", eur.name)
+            assertEquals("€", eur.symbol)
+            assertEquals(true, eur.isSymbolPrefix)
+            assertEquals(100.0, eur.baseMultiplier)
+        }
 }

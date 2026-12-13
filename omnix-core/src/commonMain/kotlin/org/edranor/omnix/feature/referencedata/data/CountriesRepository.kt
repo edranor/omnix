@@ -280,11 +280,12 @@ class CountriesRepositoryImpl(
                     it.names.any { alias -> alias.equals(name, ignoreCase = true) }
             }
 
-        val finalName = override?.names?.firstOrNull() ?: name
-        val finalSymbol = override?.symbol ?: symbol
+        val parsed = if (override == null) parseColnectDenomination(name, symbol) else null
+        val finalName = override?.names?.firstOrNull() ?: parsed?.name ?: name
+        val finalSymbol = override?.symbol ?: parsed?.symbol ?: symbol
         val finalDisplayName = override?.displayName
-        val isPrefix = override?.isSymbolPrefix ?: false
-        val multiplier = override?.baseMultiplier ?: 1.0
+        val isPrefix = override?.isSymbolPrefix ?: parsed?.isSymbolPrefix ?: false
+        val multiplier = override?.baseMultiplier ?: parsed?.baseMultiplier ?: 1.0
 
         val existing = queries.getDenominationByNameAndCountry(finalName, countryId).executeAsOneOrNull()
         if (existing != null) {
@@ -454,6 +455,90 @@ fun resolveDefaultCountryChannel(
     explicitChannel: String? = null,
 ): String {
     return explicitChannel?.takeIf { it.isNotBlank() } ?: "DIRECT"
+}
+
+/**
+ * Parsed metadata extracted from Colnect's `"<symbol> - <currency name>"` denomination format
+ * (e.g. `"$ - Australian dollar"` -> symbol `"$"`, name `"Australian dollar"`, prefix `true`, multiplier `100.0`).
+ */
+internal data class ParsedColnectDenomination(
+    val name: String,
+    val symbol: String?,
+    val isSymbolPrefix: Boolean,
+    val baseMultiplier: Double,
+)
+
+private val COLNECT_DENOM_FORMAT_REGEX = Regex("""^([^\s-]+)\s+-\s+(.+)$""")
+
+private val PREFIX_CURRENCY_SYMBOLS =
+    setOf(
+        "$", "£", "€", "¥", "₹", "₽", "₩", "₺", "฿", "₱", "₦", "₴", "₫", "₪",
+        "A$", "C$", "NZ$", "HK$", "US$", "S$", "R$", "NT$", "MX$", "EC$",
+        "CHF", "Rs", "RM", "Rp",
+    )
+
+private val MINOR_UNIT_KEYWORDS =
+    listOf(
+        "cent", "penny", "pence", "farthing", "pfennig", "öre", "øre", "satang",
+        "paisa", "paise", "kopek", "kopeck", "grosz", "haler", "fillér", "filler",
+        "bani", "stotinka", "agora", "rappen", "rapp", "millieme", "piastre",
+        "chetrum", "butut", "tambala", "thebe", "ngwee", "kobo", "pesewa",
+        "sente", "lisente", "centavo", "centime", "centimo", "céntimo", "centesimo", "cêntimo",
+    )
+
+private val MAJOR_DECIMAL_UNIT_KEYWORDS =
+    listOf(
+        "dollar", "euro", "pound", "franc", "mark", "peso", "rupee", "rand",
+        "lira", "krone", "krona", "koruna", "zloty", "złoty", "forint", "real",
+        "boliviano", "balboa", "dirham", "riyal", "dinar", "guilder", "gulden",
+        "escudo", "peseta", "drachma", "schilling", "ruble", "rouble", "yuan",
+        "renminbi", "ringgit", "baht", "shekel", "kuna", "taka", "kyat",
+        "rupiah", "quetzal", "lempira", "cordoba", "córdoba", "colon", "colón",
+        "guarani", "guaraní", "pataca", "pula", "kwacha", "naira", "cedi",
+    )
+
+private fun inferDenominationMultiplier(
+    cleanName: String,
+    symbol: String?,
+): Double {
+    val lower = cleanName.lowercase()
+    return when {
+        lower.contains("shilling") -> 12.0
+        lower.contains("sovereign") -> 240.0
+        lower.contains("florin") -> 24.0
+        lower.contains("crown") && !lower.contains("half") && !lower.contains("quarter") -> 60.0
+        lower.contains("yen") || lower.contains("won") -> 1.0
+        MINOR_UNIT_KEYWORDS.any { lower.contains(it) } -> 1.0
+        symbol != null && symbol.lowercase() in setOf("c", "¢", "d", "p") -> 1.0
+        MAJOR_DECIMAL_UNIT_KEYWORDS.any { lower.contains(it) } -> 100.0
+        else -> 1.0
+    }
+}
+
+internal fun parseColnectDenomination(
+    rawName: String,
+    rawSymbol: String?,
+): ParsedColnectDenomination? {
+    val trimmedName = rawName.trim()
+    val match = COLNECT_DENOM_FORMAT_REGEX.matchEntire(trimmedName) ?: return null
+    val extractedSymbol = match.groupValues[1].trim()
+    val extractedName = match.groupValues[2].trim()
+    if (extractedSymbol.isEmpty() || extractedName.isEmpty()) return null
+
+    val effectiveSymbol =
+        if (rawSymbol.isNullOrBlank() || rawSymbol.trim().equals(trimmedName, ignoreCase = true)) {
+            extractedSymbol
+        } else {
+            rawSymbol.trim()
+        }
+    val isPrefix = effectiveSymbol in PREFIX_CURRENCY_SYMBOLS
+    val multiplier = inferDenominationMultiplier(extractedName, effectiveSymbol)
+    return ParsedColnectDenomination(
+        name = extractedName,
+        symbol = effectiveSymbol,
+        isSymbolPrefix = isPrefix,
+        baseMultiplier = multiplier,
+    )
 }
 
 /**

@@ -1324,4 +1324,158 @@ class JvmEmbeddedApiServerTest {
                 openServer.stop()
             }
         }
+
+    @Test
+    fun testClipImageAppliesToAllHashSuffixedVariantsAndPrioritizesActiveVariant() =
+        runBlocking {
+            database.collectiblesQueries.insertCategory("CAT-COINS", "coins", "Coins", "[]", "[]", null)
+            val variants =
+                listOf(
+                    Triple("item-sovereign-1957", "1 Sovereign (Elizabeth II) 1957", "21245_1111aaaa"),
+                    Triple("item-sovereign-1957-proof", "1 Sovereign (Elizabeth II) 1957 Proof", "21245_85732013"),
+                    Triple("item-sovereign-1958", "1 Sovereign (Elizabeth II) 1958", "21245_deadbeef"),
+                )
+            variants.forEach { (id, title, sourceRef) ->
+                database.collectiblesQueries.insertReferenceItem(
+                    id = id,
+                    category_id = "CAT-COINS",
+                    country_id = null,
+                    title = title,
+                    issue_year = null,
+                    issue_date = null,
+                    issue_date_num = null,
+                    face_value = null,
+                    face_value_num = null,
+                    denomination_id = null,
+                    data_source_id = "DS-COLNECT",
+                    data_source_item_id = sourceRef,
+                    details = "{}",
+                )
+            }
+
+            // Simulate viewing the second variant (not the first row in DB order)
+            activeItemTracker.setActiveItem(
+                ActiveItemInfo(
+                    id = "item-sovereign-1957-proof",
+                    title = "1 Sovereign (Elizabeth II) 1957 Proof",
+                    catalogCode = "GB-000286",
+                    categoryId = "CAT-COINS",
+                ),
+            )
+
+            val frontB64 = Base64.getEncoder().encodeToString(byteArrayOf(10, 20, 30))
+            val frontPayload =
+                """
+                {
+                    "imageBase64": "$frontB64",
+                    "filename": "colnect-21245-front.jpg"
+                }
+                """.trimIndent()
+            val frontReq =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(frontPayload))
+                    .build()
+            val frontResp = client.send(frontReq, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, frontResp.statusCode())
+            assertTrue(frontResp.body().contains("\"success\":true"))
+            assertTrue(frontResp.body().contains("\"itemId\":\"item-sovereign-1957-proof\""))
+            assertTrue(frontResp.body().contains("3 matching items"))
+
+            // Also clip the back image
+            val backB64 = Base64.getEncoder().encodeToString(byteArrayOf(40, 50, 60))
+            val backPayload =
+                """
+                {
+                    "imageBase64": "$backB64",
+                    "filename": "colnect-21245-back.jpg"
+                }
+                """.trimIndent()
+            val backReq =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(backPayload))
+                    .build()
+            val backResp = client.send(backReq, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, backResp.statusCode())
+
+            // Verify EVERY variant received both front (primary) and back (alt) images
+            variants.forEach { (id, _, _) ->
+                val imgs = imageRepository.getImagesForReferenceItem(id).first()
+                assertEquals(2, imgs.size, "Variant $id should have both front and back images")
+                val frontImg = imgs.find { it.originalFilename == "colnect-21245-front.jpg" }
+                val backImg = imgs.find { it.originalFilename == "colnect-21245-back.jpg" }
+                assertNotNull(frontImg, "Variant $id missing front image")
+                assertNotNull(backImg, "Variant $id missing back image")
+                assertEquals(1L, frontImg.isPrimary)
+                assertEquals(0L, frontImg.isAltImage)
+                assertEquals(0L, backImg.isPrimary)
+                assertEquals(1L, backImg.isAltImage)
+            }
+        }
+
+    @Test
+    fun testClipImageWithTargetItemIdSourceRefAppliesToAllHashSuffixedVariants() =
+        runBlocking {
+            database.collectiblesQueries.insertCategory("CAT-COINS-2", "coins", "Coins", "[]", "[]", null)
+            val variantIds = listOf("coin-v1", "coin-v2")
+            database.collectiblesQueries.insertReferenceItem(
+                id = "coin-v1",
+                category_id = "CAT-COINS-2",
+                country_id = null,
+                title = "Coin Variant 1",
+                issue_year = null,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                data_source_id = "DS-COLNECT",
+                data_source_item_id = "99887_a1b2c3d4",
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "coin-v2",
+                category_id = "CAT-COINS-2",
+                country_id = null,
+                title = "Coin Variant 2",
+                issue_year = null,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                data_source_id = "DS-COLNECT",
+                data_source_item_id = "99887_e5f60718",
+                details = "{}",
+            )
+
+            activeItemTracker.clearActiveItem()
+            val b64 = Base64.getEncoder().encodeToString(byteArrayOf(7, 8, 9))
+            val payload =
+                """
+                {
+                    "imageBase64": "$b64",
+                    "filename": "clipped.jpg",
+                    "targetItemId": "colnect-99887"
+                }
+                """.trimIndent()
+            val req =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload))
+                    .build()
+            val resp = client.send(req, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, resp.statusCode())
+            assertTrue(resp.body().contains("2 matching items"))
+
+            variantIds.forEach { id ->
+                val imgs = imageRepository.getImagesForReferenceItem(id).first()
+                assertEquals(1, imgs.size, "Variant $id should receive clipped image")
+                assertEquals("clipped.jpg", imgs[0].originalFilename)
+            }
+        }
 }

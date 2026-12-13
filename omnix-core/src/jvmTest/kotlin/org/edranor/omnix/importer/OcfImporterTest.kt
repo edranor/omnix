@@ -2613,4 +2613,97 @@ class OcfImporterTest {
                 "Expected fail-fast pseudo-country rejection for 'World Stamps', got: ${res.errors}",
             )
         }
+
+    @Test
+    fun testIncludeVariantsFalseFiltersMinorAndGroupedVariantsAtOcfLevel() =
+        runTest {
+            val payload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "source": "Colnect",
+                  "source_id": "src_colnect",
+                  "preserve_titles": true,
+                  "category": "Coins",
+                  "header": { "total_items": 5 },
+                  "items": [
+                    {
+                      "source_ref": "21245_proof1957",
+                      "title": "1 Sovereign (Elizabeth II)",
+                      "country": "Great Britain",
+                      "year": 1957,
+                      "face_value": "1",
+                      "denomination": "£ - British pound",
+                      "details": { "ColnectGroupId": "21245", "Variant Note": "Proof" }
+                    },
+                    {
+                      "source_ref": "21245_1957",
+                      "title": "1 Sovereign (Elizabeth II)",
+                      "country": "Great Britain",
+                      "year": 1957,
+                      "face_value": "1",
+                      "denomination": "£ - British pound",
+                      "details": { "ColnectGroupId": "21245" }
+                    },
+                    {
+                      "source_ref": "21245_1958",
+                      "title": "1 Sovereign (Elizabeth II)",
+                      "country": "Great Britain",
+                      "year": 1958,
+                      "face_value": "1",
+                      "denomination": "£ - British pound",
+                      "details": { "ColnectGroupId": "21245" }
+                    },
+                    {
+                      "source_ref": "21299",
+                      "title": "1 Sovereign (Elizabeth II) minor",
+                      "country": "Great Britain",
+                      "year": 1958,
+                      "face_value": "1",
+                      "denomination": "£ - British pound",
+                      "minor_variant_ref": "21245",
+                      "details": { "ColnectGroupId": "21299" }
+                    },
+                    {
+                      "source_ref": "30001",
+                      "title": "1/2 Penny (Elizabeth II)",
+                      "country": "Great Britain",
+                      "year": 1953,
+                      "face_value": "1/2",
+                      "denomination": "d - British penny",
+                      "details": { "ColnectGroupId": "30001" }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            // 1. includeVariants = false -> collapses group 21245 to non-Proof row and drops minor variant 21299
+            val driverNoVar = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driverNoVar)
+            driverNoVar.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val dbNoVar = OmnixDatabase(driverNoVar)
+            val importerNoVar = OcfQuickJsImporter(createJsonImporter(dbNoVar, driverNoVar))
+
+            val resNoVar = importerNoVar.importOcf(payload, "qe2_ocf.json", includeVariants = false)
+            assertTrue(resNoVar.errors.isEmpty(), "Unexpected errors: ${resNoVar.errors}")
+            assertEquals(2, resNoVar.importedCount)
+
+            val noVarItems = ReferenceItemsRepository(dbNoVar, driverNoVar).getAllReferenceItems().first()
+            assertEquals(2, noVarItems.size)
+            val sovereign = noVarItems.first { it.details["ColnectGroupId"] == "21245" }
+            assertEquals("21245_1957", sovereign.dataSourceItemId)
+            assertTrue(sovereign.details["Variant Note"].isNullOrBlank(), "Non-Proof strike should be preferred over Proof")
+            assertTrue(noVarItems.any { it.details["ColnectGroupId"] == "30001" })
+
+            // 2. includeVariants = true -> imports all 5 items
+            val driverAll = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driverAll)
+            driverAll.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val dbAll = OmnixDatabase(driverAll)
+            val importerAll = OcfQuickJsImporter(createJsonImporter(dbAll, driverAll))
+
+            val resAll = importerAll.importOcf(payload, "qe2_ocf.json", includeVariants = true)
+            assertTrue(resAll.errors.isEmpty(), "Unexpected errors: ${resAll.errors}")
+            assertEquals(5, resAll.importedCount)
+        }
 }

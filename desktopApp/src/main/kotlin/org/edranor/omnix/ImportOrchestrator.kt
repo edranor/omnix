@@ -31,6 +31,8 @@ class ImportOrchestrator(
      * @param selectedFiles List of filenames in the transfer directory to import.
      * @param selectedCustomScriptId Optional database ID of a custom script to use for processing.
      * @param includeSoldInventory Whether SOLD items in OCF imports should also create inventory records. Defaults to true.
+     * @param skipExisting Whether existing reference items matching by source ref or ID should be skipped instead of overwritten. Defaults to false.
+     * @param includeVariants Whether Colnect variant rows (year/mintmark/proof and minor variants) should be imported. Defaults to true.
      * @param directory Directory where the selected files are located. Defaults to [transferDir].
      * @param onProgress Callback receiving detailed progress state with file and item metrics.
      * @param onComplete Callback receiving the total imported count and any extracted application settings.
@@ -40,6 +42,8 @@ class ImportOrchestrator(
         selectedFiles: List<String>,
         selectedCustomScriptId: Long? = null,
         includeSoldInventory: Boolean = true,
+        skipExisting: Boolean = false,
+        includeVariants: Boolean = true,
         directory: String = transferDir,
         onProgress: (ImportProgressState) -> Unit = {},
         onComplete: (Int, Map<String, String>) -> Unit,
@@ -107,6 +111,7 @@ class ImportOrchestrator(
                                 file.name,
                                 notifyOnCompletion = notifyOnCompletion,
                                 excludeSoldInventory = !includeSoldInventory,
+                                skipExisting = skipExisting,
                                 onProgress = fileProgress,
                             )
                     } else if (file.extension == "json") {
@@ -119,10 +124,18 @@ class ImportOrchestrator(
                                     file.name,
                                     notifyOnCompletion = notifyOnCompletion,
                                     excludeSoldInventory = !includeSoldInventory,
+                                    skipExisting = skipExisting,
+                                    includeVariants = includeVariants,
                                     onProgress = fileProgress,
                                 )
                         } else {
-                            result = importer.importJson(content, notifyOnCompletion = notifyOnCompletion, onProgress = fileProgress)
+                            result =
+                                importer.importJson(
+                                    content,
+                                    notifyOnCompletion = notifyOnCompletion,
+                                    skipExisting = skipExisting,
+                                    onProgress = fileProgress,
+                                )
                         }
                     } else if (file.extension == "csv" && OmnixCsvImporter.isOmnixFormat(content)) {
                         val importer =
@@ -140,11 +153,19 @@ class ImportOrchestrator(
                                 org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
                                 org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
                             )
-                        result = importer.importCsv(content, onProgress = fileProgress)
+                        result = importer.importCsv(content, skipExisting = skipExisting, onProgress = fileProgress)
                     } else {
                         val jsonImporter = createJsonImporter()
                         val jsImporter = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)
-                        result = jsImporter.importCsv(content, file.name, notifyOnCompletion = notifyOnCompletion, onProgress = fileProgress)
+                        result =
+                            jsImporter.importCsv(
+                                content,
+                                file.name,
+                                notifyOnCompletion = notifyOnCompletion,
+                                skipExisting = skipExisting,
+                                includeVariants = includeVariants,
+                                onProgress = fileProgress,
+                            )
                     }
                 }
                 if (result != null) {

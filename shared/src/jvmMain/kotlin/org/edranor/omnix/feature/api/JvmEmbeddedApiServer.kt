@@ -129,9 +129,12 @@ internal data class OpenItemResponse(
 )
 
 internal data class ResolvedItemMatch(
-    val itemId: String,
+    val itemIds: List<String>,
     val role: String?,
-)
+) {
+    val itemId: String
+        get() = itemIds.first()
+}
 
 /**
  * JVM implementation of [ApiServer] utilizing standard library `com.sun.net.httpserver.HttpServer`.
@@ -753,8 +756,8 @@ class JvmEmbeddedApiServer(
             return
         }
 
-        val targetItemId = resolveTargetItemId(request, resolvedFromFilename)
-        if (targetItemId == null) {
+        val targetItemIds = resolveTargetItemIds(request, resolvedFromFilename)
+        if (targetItemIds.isEmpty()) {
             val resp =
                 ClipImageResponse(
                     success = false,
@@ -767,28 +770,51 @@ class JvmEmbeddedApiServer(
         val imageBytes = obtainValidClipImageBytes(exchange, request) ?: return
         val originalFilename = candidateFilename ?: "clipped-image.jpg"
         val caption = ImageExportUtils.cleanCaption(request.caption)
-        val (imageId, message) =
-            saveOrUpdateImage(
-                targetItemId = targetItemId,
-                imageBytes = imageBytes,
-                originalFilename = originalFilename,
-                caption = caption,
-                resolvedRole = resolvedFromFilename?.role,
-                replace = request.replace,
-            )
+        val activeItemId = activeItemTracker.activeItem.value?.id
+        val orderedTargetIds =
+            if (activeItemId != null && activeItemId in targetItemIds) {
+                listOf(activeItemId) + targetItemIds.filter { it != activeItemId }
+            } else {
+                targetItemIds
+            }
 
-        onImageClipped?.invoke(targetItemId)
+        var primaryItemId = orderedTargetIds.first()
+        var primaryImageId = ""
+        var primaryMessage = "Image attached successfully"
 
-        val activeTitle = activeItemTracker.activeItem.value?.takeIf { it.id == targetItemId }?.title
-        val itemTitle = activeTitle ?: referenceItemsRepository?.getReferenceItemByIdSync(targetItemId)?.title
+        orderedTargetIds.forEachIndexed { index, itemId ->
+            val (imageId, message) =
+                saveOrUpdateImage(
+                    targetItemId = itemId,
+                    imageBytes = imageBytes,
+                    originalFilename = originalFilename,
+                    caption = caption,
+                    resolvedRole = resolvedFromFilename?.role,
+                    replace = request.replace,
+                )
+            if (index == 0) {
+                primaryItemId = itemId
+                primaryImageId = imageId
+                primaryMessage =
+                    if (orderedTargetIds.size > 1) {
+                        "$message (${orderedTargetIds.size} matching items)"
+                    } else {
+                        message
+                    }
+            }
+            onImageClipped?.invoke(itemId)
+        }
+
+        val activeTitle = activeItemTracker.activeItem.value?.takeIf { it.id == primaryItemId }?.title
+        val itemTitle = activeTitle ?: referenceItemsRepository?.getReferenceItemByIdSync(primaryItemId)?.title
 
         val response =
             ClipImageResponse(
                 success = true,
-                itemId = targetItemId,
+                itemId = primaryItemId,
                 itemTitle = itemTitle,
-                imageId = imageId,
-                message = message,
+                imageId = primaryImageId,
+                message = primaryMessage,
             )
         sendJsonResponse(exchange, 200, json.encodeToString(ClipImageResponse.serializer(), response))
     }
@@ -851,21 +877,26 @@ class JvmEmbeddedApiServer(
         return imageBytes
     }
 
-    private fun resolveTargetItemId(
+    private fun resolveTargetItemIds(
         request: ClipImageRequest,
         resolvedFromFilename: ResolvedItemMatch?,
-    ): String? {
-        var targetItemId = request.targetItemId?.trim()?.takeIf { it.isNotEmpty() }
-        if (targetItemId != null && referenceItemsRepository != null && targetItemId.contains("-")) {
-            val exists = referenceItemsRepository.getReferenceItemByIdSync(targetItemId) != null
-            if (!exists) {
-                val resolvedTarget = resolveItemByFilename(targetItemId, referenceItemsRepository)
-                if (resolvedTarget != null) {
-                    targetItemId = resolvedTarget.itemId
-                }
-            }
+    ): List<String> {
+        val explicitTargetId = request.targetItemId?.trim()?.takeIf { it.isNotEmpty() }
+        if (explicitTargetId != null) {
+            return resolveExplicitTargetIds(explicitTargetId)
         }
-        return targetItemId ?: resolvedFromFilename?.itemId ?: activeItemTracker.activeItem.value?.id
+        if (resolvedFromFilename != null && resolvedFromFilename.itemIds.isNotEmpty()) {
+            return resolvedFromFilename.itemIds
+        }
+        return listOfNotNull(activeItemTracker.activeItem.value?.id)
+    }
+
+    private fun resolveExplicitTargetIds(explicitTargetId: String): List<String> {
+        val repo = referenceItemsRepository ?: return listOf(explicitTargetId)
+        if (!explicitTargetId.contains("-")) return listOf(explicitTargetId)
+        if (repo.getReferenceItemByIdSync(explicitTargetId) != null) return listOf(explicitTargetId)
+        val resolvedTarget = resolveItemByFilename(explicitTargetId, repo)
+        return resolvedTarget?.itemIds?.takeIf { it.isNotEmpty() } ?: listOf(explicitTargetId)
     }
 
     private fun saveOrUpdateImage(
@@ -945,7 +976,7 @@ class JvmEmbeddedApiServer(
 
         val directMatch = repository.getReferenceItemIdBySource(sourceId, rest)
         if (directMatch != null) {
-            return ResolvedItemMatch(itemId = directMatch, role = null)
+            return ResolvedItemMatch(itemIds = listOf(directMatch), role = null)
         }
 
         val allSourceRefs = repository.getAllDataSourceItemIdsForDataSource(sourceId)
@@ -969,20 +1000,19 @@ class JvmEmbeddedApiServer(
     ): ResolvedItemMatch? {
         val exactMatches = allSourceRefs.filter { it == prefix || it.startsWith("$prefix-") }
         if (exactMatches.isNotEmpty()) {
-            val matchedRef = exactMatches.firstOrNull { it == prefix } ?: exactMatches.first()
-            val itemId = repository.getReferenceItemIdBySource(sourceId, matchedRef)
-            if (itemId != null) {
-                return ResolvedItemMatch(itemId = itemId, role = role)
+            val matchedRefs = exactMatches.filter { it == prefix }.ifEmpty { exactMatches }
+            val itemIds = matchedRefs.mapNotNull { repository.getReferenceItemIdBySource(sourceId, it) }.distinct()
+            if (itemIds.isNotEmpty()) {
+                return ResolvedItemMatch(itemIds = itemIds, role = role)
             }
         }
 
-        val hashRegex = Regex("^${Regex.escape(prefix)}_[a-f0-9]{8,32}(?:-.*)?$")
+        val hashRegex = Regex("^${Regex.escape(prefix)}_[a-f0-9]{8,32}(?:-.*)?$", RegexOption.IGNORE_CASE)
         val hashMatches = allSourceRefs.filter { it.matches(hashRegex) }
         if (hashMatches.isNotEmpty()) {
-            val matchedRef = hashMatches.first()
-            val itemId = repository.getReferenceItemIdBySource(sourceId, matchedRef)
-            if (itemId != null) {
-                return ResolvedItemMatch(itemId = itemId, role = role)
+            val itemIds = hashMatches.mapNotNull { repository.getReferenceItemIdBySource(sourceId, it) }.distinct()
+            if (itemIds.isNotEmpty()) {
+                return ResolvedItemMatch(itemIds = itemIds, role = role)
             }
         }
 

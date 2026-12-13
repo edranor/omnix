@@ -108,7 +108,7 @@ import org.edranor.omnix.ui.components.pageUpDownScroll
  * @param isOcfFileDetector Predicate used to detect whether a candidate filename is an OCF JSON file.
  * @param onBrowseDirectory Optional callback to open a directory chooser to select a different import folder.
  * @param onDismiss Callback invoked when the dialog is dismissed without selection.
- * @param onFileSelected Callback invoked with selected filenames, optional custom script ID, and includeSoldInventory flag.
+ * @param onFileSelected Callback invoked with selected filenames, optional custom script ID, includeSoldInventory, skipExisting, and includeVariants flags.
  */
 @Composable
 @Suppress("LongMethod", "CyclomaticComplexMethod", "LongParameterList", "ktlint:standard:function-naming", "FunctionName")
@@ -121,10 +121,12 @@ fun SelectFileDialog(
     isOcfFileDetector: (String) -> Boolean = { fileName -> detectOcfFileFast(directoryPath, fileName) },
     onBrowseDirectory: (() -> Unit)? = null,
     onDismiss: () -> Unit,
-    onFileSelected: (List<String>, Long?, Boolean) -> Unit,
+    onFileSelected: (List<String>, Long?, Boolean, Boolean, Boolean) -> Unit,
 ) {
     var selectedFiles by remember { mutableStateOf(setOf<String>()) }
     var includeSoldInventory by remember { mutableStateOf(true) }
+    var skipExisting by remember { mutableStateOf(false) }
+    var includeVariants by remember { mutableStateOf(true) }
     val hasSelectedOcfFile =
         remember(selectedFiles, directoryPath, isOcfFileDetector) {
             selectedFiles.any { fileName -> isOcfFileDetector(fileName) }
@@ -707,6 +709,62 @@ fun SelectFileDialog(
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { includeVariants = !includeVariants }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = includeVariants,
+                        onCheckedChange = { checked -> includeVariants = checked },
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "Include variants",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "Uncheck to import only one main entry per Colnect item (skips year, proof & minor variants)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { skipExisting = !skipExisting }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = skipExisting,
+                        onCheckedChange = { checked -> skipExisting = checked },
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "Skip existing items",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "Keeps already-imported catalog items untouched (preserves sanitizer & manual edits)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                 // Bottom Action Buttons
                 Row(
@@ -728,6 +786,8 @@ fun SelectFileDialog(
                                 orderedSelection,
                                 selectedScriptId,
                                 hasSelectedOcfFile && includeSoldInventory,
+                                skipExisting,
+                                includeVariants,
                             )
                         },
                         enabled = selectedFiles.isNotEmpty(),

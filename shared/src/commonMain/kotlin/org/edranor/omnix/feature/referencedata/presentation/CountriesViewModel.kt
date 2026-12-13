@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.core.eventbus.AppEventBus
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
@@ -43,6 +44,7 @@ data class CountriesViewState(
  * @param categoriesRepository Repository for category definitions.
  * @param settingsRepository Repository for application settings.
  * @param salesChannelRegistry Registry providing active sales channels.
+ * @param appEventBus Optional event bus used to notify catalog views when countries are updated.
  */
 class CountriesViewModel(
     private val repository: CountriesRepository,
@@ -50,6 +52,7 @@ class CountriesViewModel(
     private val categoriesRepository: CategoriesRepository,
     private val settingsRepository: SettingsRepository? = null,
     private val salesChannelRegistry: SalesChannelRegistry? = null,
+    private val appEventBus: AppEventBus? = null,
 ) : ViewModel() {
     /**
      * User intents supported by [CountriesViewModel].
@@ -283,6 +286,7 @@ class CountriesViewModel(
                         }
                     }
                 }
+                appEventBus?.notifyReferenceItemUpdated()
                 updateState(Action.SetAddingCountry(false))
                 updateState(Action.SetEditingCountry(null))
             } catch (e: CancellationException) {

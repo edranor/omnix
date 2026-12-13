@@ -57,8 +57,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -709,25 +711,21 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
             val caption1 = evaluateGalleryCaption(captionFieldId, item, allColumns)
             if (!caption1.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
+                GalleryCaptionText(
                     text = caption1,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
                 )
             }
 
             val caption2 = evaluateGalleryCaption(captionFieldId2, item, allColumns)
             if (!caption2.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(
+                GalleryCaptionText(
                     text = caption2,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                 )
             }
 
@@ -745,6 +743,50 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
             }
         }
     }
+}
+
+private val LEADING_YEAR_CAPTION_REGEX = Regex("""^(\d{4})\s+(.+)$""")
+
+/**
+ * Splits a gallery caption starting with a 4-digit year (e.g. `"1937 One Farthing"`) onto two lines
+ * (`"1937\nOne Farthing"`) so narrow tiles break cleanly after the year instead of mid-denomination.
+ * Returns `null` if the caption does not start with a 4-digit year followed by text or already contains a newline.
+ */
+internal fun splitCaptionAfterLeadingYear(text: String): String? {
+    if (text.contains('\n')) return null
+    val match = LEADING_YEAR_CAPTION_REGEX.matchEntire(text.trim()) ?: return null
+    val year = match.groupValues[1]
+    val remainder = match.groupValues[2].trim()
+    if (remainder.isEmpty()) return null
+    return "$year\n$remainder"
+}
+
+@Composable
+private fun GalleryCaptionText(
+    text: String,
+    style: TextStyle,
+    color: Color = Color.Unspecified,
+    maxLines: Int = 2,
+) {
+    var useYearSplit by remember(text) { mutableStateOf(false) }
+    val splitVersion = remember(text) { splitCaptionAfterLeadingYear(text) }
+    val displayedText = if (useYearSplit && splitVersion != null) splitVersion else text
+
+    Text(
+        text = displayedText,
+        style = style,
+        color = color,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+        onTextLayout = { layoutResult ->
+            val canSplit = !useYearSplit && splitVersion != null && maxLines >= 2
+            val exceedsSingleLine = layoutResult.lineCount > 1 || layoutResult.hasVisualOverflow
+            if (canSplit && exceedsSingleLine) {
+                useYearSplit = true
+            }
+        },
+    )
 }
 
 /**

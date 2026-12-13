@@ -16,6 +16,7 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.tokenizeCommandLine
 import org.edranor.omnix.core.utils.urlEncode
 import org.edranor.omnix.feature.catalog.ui.ImageExportUtils
+import org.edranor.omnix.feature.inventory.domain.ezentry.getNumistaApiKey
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -40,9 +41,11 @@ open class ToolExecutor(
         return settingsRepository?.pluginsLocation?.value?.ifBlank { null }
     }
 
-    private fun buildPluginEnvironment(): Map<String, String> {
-        val dbPath = databasePathProvider()?.takeIf { it.isNotBlank() } ?: return emptyMap()
-        return mapOf("OMNIX_DB_PATH" to dbPath)
+    internal fun buildPluginEnvironment(): Map<String, String> {
+        val env = mutableMapOf<String, String>()
+        databasePathProvider()?.takeIf { it.isNotBlank() }?.let { env["OMNIX_DB_PATH"] = it }
+        settingsRepository?.getNumistaApiKey()?.takeIf { it.isNotBlank() }?.let { env["NUMISTA_API_KEY"] = it }
+        return env
     }
 
     /**

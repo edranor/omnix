@@ -1659,4 +1659,108 @@ class OmnixJsonImporterTest {
                     .getAllDataSources().first().map { it.id }
             kotlin.test.assertFalse(sources.contains("src_omnix"), "src_omnix should NOT be created!")
         }
+
+    @Test
+    fun testSkipExistingPreservesModifiedItemsAndImportsOnlyNewItems() =
+        runTest {
+            val initialJson =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Coins",
+                  "totalItems": 1,
+                  "items": [
+                    {
+                      "item": {
+                        "id": "coin-1",
+                        "categoryId": "cat_coins",
+                        "title": "1 Sovereign (Original)",
+                        "faceValue": "1",
+                        "dataSourceItemId": "21245_85732013",
+                        "details": {}
+                      },
+                      "source": {
+                        "id": "src_colnect",
+                        "name": "Colnect",
+                        "code": "colnect"
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val firstResult = importer.importJson(initialJson, notifyOnCompletion = false)
+            assertEquals(1, firstResult.importedCount)
+            assertEquals(0, firstResult.skippedCount)
+
+            // Simulate sanitizer / manual edit on coin-1
+            val existing = referenceItemsRepository.getReferenceItemByIdSync("coin-1")!!
+            referenceItemsRepository.insertReferenceItem(
+                existing.copy(title = "1 Sovereign (Sanitized)", faceValue = "1 Sovereign"),
+            )
+
+            // Re-import with skipExisting = true containing coin-1 (with raw Colnect data) + new coin-2
+            val reimportJson =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Coins",
+                  "totalItems": 2,
+                  "items": [
+                    {
+                      "item": {
+                        "id": "coin-1-new-uuid",
+                        "categoryId": "cat_coins",
+                        "title": "1 Sovereign (Raw Colnect)",
+                        "faceValue": "1",
+                        "dataSourceItemId": "21245_85732013",
+                        "details": {}
+                      },
+                      "source": {
+                        "id": "src_colnect",
+                        "name": "Colnect",
+                        "code": "colnect"
+                      }
+                    },
+                    {
+                      "item": {
+                        "id": "coin-2",
+                        "categoryId": "cat_coins",
+                        "title": "Half Sovereign",
+                        "faceValue": "1/2",
+                        "dataSourceItemId": "21246_11223344",
+                        "details": {}
+                      },
+                      "source": {
+                        "id": "src_colnect",
+                        "name": "Colnect",
+                        "code": "colnect"
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val skipResult = importer.importJson(reimportJson, notifyOnCompletion = false, skipExisting = true)
+            assertEquals(1, skipResult.importedCount)
+            assertEquals(1, skipResult.skippedCount)
+            assertTrue(skipResult.errors.isEmpty(), "Should not report integrity error when items are skipped: ${skipResult.errors}")
+
+            val afterSkipCoin1 = referenceItemsRepository.getReferenceItemByIdSync("coin-1")!!
+            assertEquals("1 Sovereign (Sanitized)", afterSkipCoin1.title)
+            assertEquals("1 Sovereign", afterSkipCoin1.faceValue)
+            assertNotNull(referenceItemsRepository.getReferenceItemByIdSync("coin-2"))
+
+            // Re-import with skipExisting = false (default) overwrites coin-1 as before
+            val overwriteResult = importer.importJson(reimportJson, notifyOnCompletion = false, skipExisting = false)
+            assertEquals(2, overwriteResult.importedCount)
+            assertEquals(0, overwriteResult.skippedCount)
+            val afterOverwriteCoin1 = referenceItemsRepository.getReferenceItemByIdSync("coin-1")!!
+            assertEquals("1 Sovereign (Raw Colnect)", afterOverwriteCoin1.title)
+            assertEquals("1", afterOverwriteCoin1.faceValue)
+        }
 }

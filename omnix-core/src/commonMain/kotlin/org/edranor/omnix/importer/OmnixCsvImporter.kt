@@ -59,12 +59,15 @@ class OmnixCsvImporter(
      * Parses and imports an Omnix-formatted CSV string into the database.
      *
      * @param csvContent The raw CSV content string including metadata headers.
+     * @param skipExisting Whether existing items in the database should be skipped instead of updated.
+     * @param onProgress Optional callback reporting import progress.
      * @return [ImportResult] containing count of imported items and any validation errors.
      */
     @OptIn(ExperimentalUuidApi::class)
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     suspend fun importCsv(
         csvContent: String,
+        skipExisting: Boolean = false,
         onProgress: ((imported: Int, total: Int, stage: String) -> Unit)? = null,
     ): ImportResult {
         val cleanContent = csvContent.replace("\uFEFF", "")
@@ -115,6 +118,7 @@ class OmnixCsvImporter(
         val headers = parseCsvLine(headerLine)
 
         var importedCount = 0
+        var skippedCount = 0
         val errors = mutableListOf<String>()
         val schemaCache = mutableMapOf<String, List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>()
         val dynamicKeysPerCategory = mutableMapOf<String, MutableSet<String>>()
@@ -283,6 +287,10 @@ class OmnixCsvImporter(
                 }
 
                 val existingId = referenceItemsRepository.getReferenceItemIdBySource(sourceIdToUse, sourceRef)
+                if (skipExisting && existingId != null) {
+                    skippedCount++
+                    continue
+                }
 
                 val itemModel =
                     ReferenceItemModel(
@@ -366,7 +374,7 @@ class OmnixCsvImporter(
             referenceItemsRepository.backfillSectionIds(catId)
         }
 
-        return ImportResult(importedCount, errors, settingsMap)
+        return ImportResult(importedCount, errors, settingsMap, skippedCount = skippedCount)
     }
 
     private fun parseCsvLine(line: String): List<String> {
