@@ -103,6 +103,7 @@ CREATE TABLE reference_item (
     country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
     section_id TEXT REFERENCES catalog_section(id) ON DELETE SET NULL,
     title TEXT CHECK (title IS NULL OR length(trim(title)) > 0),
+    subject TEXT CHECK (subject IS NULL OR length(trim(subject)) > 0),
     issue_year INTEGER CHECK (issue_year IS NULL OR (issue_year >= 1000 AND issue_year <= 9999)),
     issue_date TEXT,
     issue_date_num INTEGER CHECK (issue_date_num IS NULL OR (issue_date_num >= 10000101 AND issue_date_num <= 99991231)),
@@ -231,6 +232,7 @@ SELECT
     sec.name AS section_name,
     sec.display_name AS section_display_name,
     c.title,
+    c.subject,
     c.issue_year,
     c.issue_date,
     c.issue_date_num,
@@ -578,6 +580,7 @@ SELECT
     cond.code AS condition_grade,
     cond.description AS condition_description,
     riv.title,
+    riv.subject,
     riv.category_id,
     riv.country_name,
     riv.issue_year,
@@ -1170,7 +1173,7 @@ SELECT * FROM reference_item WHERE denomination_id = ?;
 
 updateReferenceItem:
 UPDATE reference_item 
-SET title = ?, issue_year = ?, issue_date = ?, issue_date_num = ?, face_value = ?, face_value_num = ?, face_value_inscription = ?, additional_text = ?, denomination_id = ?, details = ?, 
+SET title = ?, subject = ?, issue_year = ?, issue_date = ?, issue_date_num = ?, face_value = ?, face_value_num = ?, face_value_inscription = ?, additional_text = ?, denomination_id = ?, details = ?, 
     updated_at = CURRENT_TIMESTAMP
 WHERE id = ?;
 
@@ -1207,13 +1210,14 @@ ON CONFLICT(id) DO UPDATE SET
     details = excluded.details;
 
 insertReferenceItemWithSection:
-INSERT INTO reference_item (id, category_id, country_id, section_id, title, issue_year, issue_date, issue_date_num, face_value, face_value_num, face_value_inscription, additional_text, denomination_id, data_source_id, data_source_item_id, details)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO reference_item (id, category_id, country_id, section_id, title, subject, issue_year, issue_date, issue_date_num, face_value, face_value_num, face_value_inscription, additional_text, denomination_id, data_source_id, data_source_item_id, details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     category_id = excluded.category_id,
     country_id = excluded.country_id,
     section_id = COALESCE(excluded.section_id, reference_item.section_id),
     title = excluded.title,
+    subject = excluded.subject,
     issue_year = excluded.issue_year,
     issue_date = excluded.issue_date,
     issue_date_num = excluded.issue_date_num,
@@ -1321,6 +1325,7 @@ AND (
     OR lower(cs.name) = lower(:categoryCode)
 )
 AND COALESCE(lower(trim(ri.title)), '') = COALESCE(lower(trim(:title)), '')
+AND COALESCE(lower(trim(ri.subject)), '') = COALESCE(lower(trim(:subject)), '')
 AND COALESCE(lower(trim(ri.additional_text)), '') = COALESCE(lower(trim(:additionalText)), '')
 AND (
     (:faceValue IS NULL AND :faceValueNum IS NULL)
@@ -3146,6 +3151,7 @@ getItemForImageHash:
 SELECT
     riv.id,
     riv.title,
+    riv.subject,
     riv.catalog_code,
     riv.issue_year,
     riv.country_name,
@@ -3160,6 +3166,7 @@ SELECT
     rii.image_hash,
     riv.id,
     riv.title,
+    riv.subject,
     riv.catalog_code,
     riv.issue_year,
     riv.country_name,

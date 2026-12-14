@@ -180,6 +180,7 @@ class ItemDetailsViewModel(
 
         data class UpdateItemDetails(
             val title: String? = null,
+            val subject: String? = null,
             val issueDate: String?,
             val faceValue: String?,
             val faceValueInscription: String? = null,
@@ -795,6 +796,7 @@ class ItemDetailsViewModel(
                     currentItem = currentItem,
                     validationRules = _state.value.validationRules,
                     title = intent.title,
+                    subject = intent.subject,
                     issueDate = intent.issueDate,
                     faceValue = intent.faceValue,
                     faceValueInscription = intent.faceValueInscription,

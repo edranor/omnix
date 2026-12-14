@@ -771,6 +771,7 @@ class OmnixJsonImporter(
                         }
 
                         val safeTitle = exportItem.item.title?.trim()?.takeIf { it.isNotBlank() }
+                        val safeSubject = exportItem.item.subject?.trim()?.takeIf { it.isNotBlank() }
                         val safeYear = exportItem.item.issueYear?.takeIf { it in 1000L..9999L }
                         val safeIssueDate = exportItem.item.issueDate?.trim()?.ifBlank { null } ?: safeYear?.toString()
                         val safeDateNum =
@@ -797,6 +798,7 @@ class OmnixJsonImporter(
                                 dataSourceId = org.edranor.omnix.feature.catalog.domain.DataSourceId(sourceIdToUse),
                                 denominationId = finalDenominationId?.let { org.edranor.omnix.feature.catalog.domain.DenominationId(it) },
                                 title = safeTitle,
+                                subject = safeSubject,
                                 issueYear = safeYear,
                                 issueDate = safeIssueDate,
                                 issueDateNum = safeDateNum,

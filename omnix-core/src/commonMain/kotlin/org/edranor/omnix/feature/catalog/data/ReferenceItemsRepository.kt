@@ -389,6 +389,7 @@ class ReferenceItemsRepositoryImpl(
         countryName: String?,
         issueYear: Long?,
         title: String?,
+        subject: String?,
         additionalText: String?,
         categoryCode: String?,
         faceValue: String?,
@@ -399,6 +400,7 @@ class ReferenceItemsRepositoryImpl(
             countryName = countryName,
             issueYear = issueYear,
             title = title,
+            subject = subject,
             additionalText = additionalText,
             categoryCode = categoryCode,
             faceValue = faceValue,
@@ -533,6 +535,7 @@ class ReferenceItemsRepositoryImpl(
     override suspend fun updateReferenceItem(
         id: String,
         title: String?,
+        subject: String?,
         issueYear: Long?,
         issueDate: String?,
         issueDateNum: Long?,
@@ -569,6 +572,7 @@ class ReferenceItemsRepositoryImpl(
 
                 queries.updateReferenceItem(
                     title = title,
+                    subject = subject,
                     issue_year = issueYear,
                     issue_date = issueDate,
                     issue_date_num = issueDateNum,
@@ -689,6 +693,7 @@ class ReferenceItemsRepositoryImpl(
                 country_id = item.countryId?.value,
                 section_id = resolvedSectionId,
                 title = item.title,
+                subject = item.subject,
                 issue_year = item.issueYear,
                 issue_date = item.issueDate,
                 issue_date_num = item.issueDateNum,
@@ -809,6 +814,7 @@ class ReferenceItemsRepositoryImpl(
 
                             queries.updateReferenceItem(
                                 title = item.title,
+                                subject = item.subject,
                                 issue_year = item.issue_year,
                                 issue_date = item.issue_date,
                                 issue_date_num = item.issue_date_num,
@@ -863,6 +869,7 @@ class ReferenceItemsRepositoryImpl(
                     country_id = item.country_id,
                     section_id = item.section_id,
                     title = item.title,
+                    subject = item.subject,
                     issue_year = item.issue_year,
                     issue_date = item.issue_date,
                     issue_date_num = item.issue_date_num,

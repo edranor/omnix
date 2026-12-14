@@ -158,6 +158,7 @@ class EZEntrySubmitUseCaseTest {
                     country_id = "c_gb",
                     section_id = null,
                     title = "1/2 Crown",
+                    subject = null,
                     issue_year = 1942L,
                     issue_date = "1942",
                     issue_date_num = 19420101L,

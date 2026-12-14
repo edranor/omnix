@@ -272,6 +272,7 @@ class InventoryItemModelTest {
                 units_per_specimen = 1L,
                 format_multiplier = 1.0,
                 replacement_value = null,
+                subject = null,
             )
 
         val domain = itemView.toDomainModel()

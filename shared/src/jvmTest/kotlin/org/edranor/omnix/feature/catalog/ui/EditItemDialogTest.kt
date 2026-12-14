@@ -113,7 +113,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -146,7 +146,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -178,7 +178,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -231,7 +231,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -275,7 +275,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -316,7 +316,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -363,7 +363,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -402,7 +402,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -444,7 +444,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -483,7 +483,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -493,7 +493,7 @@ class EditItemDialogTest {
         }
 
         val faceValueNode = composeTestRule.onNodeWithText("Face Value")
-        val titleNode = composeTestRule.onNodeWithText("Title")
+        val titleNode = composeTestRule.onNodeWithText("Title (Override)")
         faceValueNode.assertIsDisplayed()
         titleNode.assertIsDisplayed()
 
@@ -519,7 +519,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -571,7 +571,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -619,7 +619,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -660,7 +660,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -704,7 +704,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -748,7 +748,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -790,7 +790,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -832,7 +832,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -885,8 +885,8 @@ class EditItemDialogTest {
                 dataSources = emptyList(),
                 initialTab = "Images",
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, primaryId, _, _, _ ->
-                    savedPrimaryId = primaryId
+                onSave = { payload ->
+                    savedPrimaryId = payload.primaryImageId
                 },
                 onAddImage = {},
                 onSetPrimaryImage = { setPrimaryCallbackId = it },
@@ -950,8 +950,8 @@ class EditItemDialogTest {
                 dataSources = emptyList(),
                 initialTab = "Images",
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, primaryId, _, _, _ ->
-                    savedPrimaryId = primaryId
+                onSave = { payload ->
+                    savedPrimaryId = payload.primaryImageId
                 },
                 onAddImage = {},
                 onSetPrimaryImage = {},
@@ -1040,8 +1040,8 @@ class EditItemDialogTest {
                 dataSources = emptyList(),
                 initialTab = "Images",
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, primaryId, _, _, _ ->
-                    savedPrimaryId = primaryId
+                onSave = { payload ->
+                    savedPrimaryId = payload.primaryImageId
                 },
                 onAddImage = {},
                 onSetPrimaryImage = {},
@@ -1099,8 +1099,8 @@ class EditItemDialogTest {
                 initialTab = "Details",
                 autocompleteValues = autocompleteValues,
                 onDismiss = {},
-                onSave = { _, _, _, denomText, _, _, _, _, _, _, _, _, _, _, _, _ ->
-                    savedDenominationText = denomText
+                onSave = { payload ->
+                    savedDenominationText = payload.denominationText
                 },
                 onAddImage = {},
                 onSetPrimaryImage = {},
@@ -1162,8 +1162,8 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, updatedDetails, _, _, _, _, _, _, _, _, _, _, _ ->
-                    savedDetails = updatedDetails
+                onSave = { payload ->
+                    savedDetails = payload.updatedDetails
                 },
                 onAddImage = {},
                 onSetPrimaryImage = {},
@@ -1222,8 +1222,8 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, updatedDetails, _, _, _, _, _, _, _, _, _, _, _ ->
-                    savedDetails = updatedDetails
+                onSave = { payload ->
+                    savedDetails = payload.updatedDetails
                 },
                 onAddImage = {},
                 onSetPrimaryImage = {},
@@ -1317,7 +1317,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},

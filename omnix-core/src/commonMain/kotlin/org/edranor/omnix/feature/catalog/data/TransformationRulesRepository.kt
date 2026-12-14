@@ -118,6 +118,7 @@ class TransformationRulesRepositoryImpl(
                                 country_id = model.countryId?.value,
                                 section_id = model.sectionId,
                                 title = model.title,
+                                subject = model.subject,
                                 issue_year = model.issueYear,
                                 issue_date = model.issueDate,
                                 issue_date_num = newIssueDateNum,

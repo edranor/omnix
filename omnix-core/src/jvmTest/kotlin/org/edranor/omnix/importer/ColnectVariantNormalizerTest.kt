@@ -84,6 +84,7 @@ class ColnectVariantNormalizerTest {
             primary_image_path = null,
             alt_image_path = null,
             all_images_string = "",
+            subject = null,
         )
     }
 

@@ -28,6 +28,8 @@ import org.edranor.omnix.ui.components.table.EditLayoutSettings
 data class EditDetailsFormState(
     val title: String,
     val onTitleChange: (String) -> Unit,
+    val subject: String = "",
+    val onSubjectChange: (String) -> Unit = {},
     val issueDate: String,
     val onIssueDateChange: (String) -> Unit,
     val faceValue: String,

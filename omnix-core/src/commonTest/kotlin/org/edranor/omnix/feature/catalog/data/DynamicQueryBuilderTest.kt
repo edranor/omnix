@@ -130,6 +130,7 @@ class DynamicQueryBuilderTest {
         val ast = QueryExpr.TextSearch("1937")
         val sql = builder.buildWhereClause(ast, null)
         assertTrue(sql.contains("title LIKE ?"))
+        assertTrue(sql.contains("subject LIKE ?"))
         assertTrue(sql.contains("issue_year LIKE ?"))
         assertTrue(sql.contains("country_name LIKE ?"))
         assertTrue(sql.contains("catalog_code LIKE ?"))
@@ -141,7 +142,7 @@ class DynamicQueryBuilderTest {
         assertTrue(sql.contains("cs.name LIKE ?"))
         assertTrue(sql.contains("json_extract(details, '$.Series')"))
         assertTrue(sql.contains("t.name LIKE ?"))
-        assertEquals(12, builder.binds.size)
+        assertEquals(13, builder.binds.size)
         assertTrue(builder.binds.all { it == "%1937%" })
     }
 
@@ -167,7 +168,7 @@ class DynamicQueryBuilderTest {
                     "JOIN theme t ON rit.theme_id = t.id WHERE t.name LIKE ?)",
             ),
         )
-        assertEquals(12, builder.binds.size)
+        assertEquals(13, builder.binds.size)
         assertTrue(builder.binds.all { it == "%Machin%" })
     }
 

@@ -387,6 +387,13 @@ class CoreSchemaManager(
                     import_aliases = listOf("face_value_inscription", "face value inscription", "inscription"),
                 ),
                 FieldDefinition(
+                    "Subject",
+                    "Subject",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "subject",
+                    import_aliases = listOf("subject", "depiction"),
+                ),
+                FieldDefinition(
                     "Additional Text",
                     "Additional Text",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,

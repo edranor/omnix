@@ -487,14 +487,38 @@
     "table_name": "reference_item_view",
     "aliases": [
       "title",
+      "title_override",
+      "title override",
       "name"
     ],
     "user_facing": true,
     "in_reports": true,
     "core_mapping": "title",
-    "description": "Title or description of the collectible item",
-    "example": "King George VI 2d Orange",
+    "description": "Explicit title override for the derived title (or primary title for non-denominated collectibles)",
+    "example": "Penny Black",
     "snippet": "{{ item.title }}"
+  },
+  {
+    "external_name": "subject",
+    "internal_name": "subject",
+    "display_label": "Subject",
+    "canonical_field": "subject",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Item",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "subject",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "subject",
+      "depiction"
+    ],
+    "user_facing": true,
+    "in_reports": true,
+    "core_mapping": "subject",
+    "description": "What the collectible depicts or commemorates (e.g., stamp motif, commemorative coin theme, banknote portrait)",
+    "example": "Fly Agaric",
+    "snippet": "{{ item.subject }}"
   },
   {
     "external_name": "derived_title",

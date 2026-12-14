@@ -244,6 +244,7 @@ class InventoryMapperTest {
                 specimen_format = "SINGLE",
                 units_per_specimen = 1L,
                 format_multiplier = 1.0,
+                subject = null,
             )
 
         val model = view.toDomainModel()

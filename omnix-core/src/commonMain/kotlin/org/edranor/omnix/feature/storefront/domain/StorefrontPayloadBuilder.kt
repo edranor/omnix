@@ -163,6 +163,7 @@ object StorefrontPayloadBuilder {
         val itemDetails =
             ListingItemDetails(
                 title = itemTitle,
+                subject = referenceItem.subject,
                 categoryCode = categoryCode?.uppercase(),
                 countryCode = referenceItem.countryShortName,
                 countryName = referenceItem.countryName,

@@ -321,6 +321,7 @@ class ExecuteToolUseCase(
         repository.updateReferenceItem(
             id = intermediateItem.id,
             title = intermediateItem.title,
+            subject = intermediateItem.subject,
             issueYear = intermediateItem.issueYear,
             issueDate = intermediateItem.issueDate,
             issueDateNum = intermediateItem.issueDateNum,

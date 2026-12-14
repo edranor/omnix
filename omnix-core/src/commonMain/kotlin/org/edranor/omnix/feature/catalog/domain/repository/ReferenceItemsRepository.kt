@@ -238,6 +238,7 @@ interface ReferenceItemsRepository {
      * @param countryName Optional country display name.
      * @param issueYear Optional issue year.
      * @param title Optional item title.
+     * @param subject Optional item subject or depiction.
      * @param additionalText Optional variety/residual differentiator.
      * @param categoryCode Optional category schema code or name.
      * @param faceValue Optional display face value.
@@ -249,6 +250,7 @@ interface ReferenceItemsRepository {
         countryName: String?,
         issueYear: Long?,
         title: String? = null,
+        subject: String? = null,
         additionalText: String? = null,
         categoryCode: String? = null,
         faceValue: String? = null,
@@ -326,6 +328,7 @@ interface ReferenceItemsRepository {
     suspend fun updateReferenceItem(
         id: String,
         title: String?,
+        subject: String? = null,
         issueYear: Long?,
         issueDate: String?,
         issueDateNum: Long?,

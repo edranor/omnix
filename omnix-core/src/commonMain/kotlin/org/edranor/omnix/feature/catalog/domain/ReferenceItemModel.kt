@@ -97,6 +97,7 @@ data class ReferenceItemModel(
     val sectionName: String? = null,
     val sectionDisplayName: String? = null,
     val title: String? = null,
+    val subject: String? = null,
     val issueYear: Long? = null,
     val issueDate: String? = null,
     val issueDateNum: Long? = null,

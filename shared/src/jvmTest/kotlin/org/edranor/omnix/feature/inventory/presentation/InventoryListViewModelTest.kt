@@ -1084,6 +1084,7 @@ class InventoryListViewModelTest {
                 country_id = null,
                 section_id = null,
                 title = "Status Test Stamp",
+                subject = null,
                 issue_year = 1920L,
                 issue_date = null,
                 issue_date_num = null,

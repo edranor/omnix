@@ -212,6 +212,7 @@ class ReferenceItemMapperTest {
                 details = "{\"edition\": \"1st\"}",
                 created_at = "2026-01-01",
                 updated_at = "2026-01-02",
+                subject = null,
             )
 
         val domain = entity.toDomainModel()
@@ -344,6 +345,7 @@ class ReferenceItemMapperTest {
                 details = "{\"Color\":\"Blue\"}",
                 created_at = "2026-01-01",
                 updated_at = "2026-01-02",
+                subject = null,
                 category_code = "stamps",
                 category_name = "Stamps",
                 country_name = "United Kingdom",

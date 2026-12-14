@@ -26,6 +26,7 @@ object ToolUpdateHelper {
     private val internalKeys =
         setOf(
             "title",
+            "subject",
             "issue_date",
             "issue_year",
             "face_value",
@@ -58,6 +59,7 @@ object ToolUpdateHelper {
                 .toMutableMap()
 
         var newTitle = item.title
+        var newSubject = item.subject
         var newCountryName = item.countryName
         var newIssueDate = item.issueDate
         var newIssueYear = item.issueYear
@@ -71,6 +73,7 @@ object ToolUpdateHelper {
         updates.forEach { (k, v) ->
             when (k) {
                 "title" -> newTitle = v.takeIf { it.isNotBlank() && it != "null" }
+                "subject" -> newSubject = v.takeIf { it.isNotBlank() && it != "null" }
                 "country", "country_name" -> newCountryName = v
                 "issue_date" -> {
                     newIssueDate = v
@@ -108,6 +111,7 @@ object ToolUpdateHelper {
 
         return item.copy(
             title = newTitle,
+            subject = newSubject,
             countryName = newCountryName,
             issueYear = newIssueYear,
             issueDate = newIssueDate,

@@ -44,6 +44,7 @@ class DatabaseMigrationManager {
 
         val database = OmnixDatabase(driver)
         applySchema(driver, database, OmnixDatabase.Schema)
+        ensureReferenceItemSubjectColumn(driver)
         ensureValuationSchema(driver)
         ensureValuationRuleExtensionColumns(driver)
         ensureCatalogEditionYearColumns(driver)
@@ -704,117 +705,7 @@ class DatabaseMigrationManager {
 
             if (altered) {
                 driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
-                driver.execute(
-                    null,
-                    """
-                    CREATE VIEW inventory_item_view AS
-                    SELECT
-                        i.id,
-                        i.lot_id,
-                        lot.name AS lot_name,
-                        lot.lot_type AS lot_type,
-                        i.reference_item_id,
-                        i.condition_id,
-                        i.status,
-                        i.custom_attributes,
-                        i.created_at,
-                        iif.currency,
-                        iif.purchase_price,
-                        iif.original_purchase_price,
-                        iif.original_currency,
-                        iif.cost_additional,
-                        iif.current_value,
-                        iif.replacement_value,
-                        iif.sold_price,
-                        COALESCE(iif.valuation_basis, 'MANUAL') AS valuation_basis,
-                        iif.valuation_reviewed_at,
-                        COALESCE(iif.valuation_locked, 0) AS valuation_locked,
-                        COALESCE(iif.specimen_format, 'SINGLE') AS specimen_format,
-                        COALESCE(iif.units_per_specimen, 1) AS units_per_specimen,
-                        COALESCE(iif.format_multiplier, 1.0) AS format_multiplier,
-                        i.acquisition_date,
-                        i.acquisition_date_num,
-                        i.sold_date,
-                        i.sold_date_num,
-                        i.acquired_from,
-                        i.sold_to,
-                        i.disposition_notes,
-                        iic.cert_service,
-                        iic.cert_number,
-                        iic.cert_grade,
-                        iic.cert_url,
-                        COALESCE(
-                            NULLIF(TRIM(iis.sku), ''),
-                            NULLIF(TRIM(json_extract(riv.details, '$.SKU')), ''),
-                            NULLIF(TRIM(json_extract(riv.details, '$.sku')), '')
-                        ) AS sku,
-                        CASE
-                            WHEN iif.sold_price IS NOT NULL THEN iif.sold_price - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
-                            ELSE NULL
-                        END AS realized_gain_loss,
-                        CASE
-                            WHEN iif.current_value IS NOT NULL THEN iif.current_value - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
-                            ELSE NULL
-                        END AS unrealized_gain_loss,
-                        cond.code AS condition_code,
-                        cond.code AS condition_grade,
-                        cond.description AS condition_description,
-                        riv.title,
-                        riv.category_id,
-                        riv.country_name,
-                        riv.issue_year,
-                        riv.section_id,
-                        riv.section_name,
-                        riv.section_display_name,
-                        NULLIF(COALESCE(
-                            (SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1),
-                            riv.primary_image_path
-                        ), '') AS primary_image_path,
-                        NULLIF((SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS inventory_image_path,
-                        COALESCE(
-                            (SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY sort_order ASC, created_at ASC)),
-                            ''
-                        ) AS all_inventory_images_string,
-                        riv.catalog_code,
-                        riv.catalog_code_prefix,
-                        riv.catalog_code_number,
-                        riv.catalog_code_suffix,
-                        riv.face_value,
-                        riv.face_value_num,
-                        riv.face_value_inscription,
-                        riv.additional_text,
-                        riv.issue_date,
-                        riv.issue_date_num,
-                        riv.details,
-                        COALESCE(
-                            (SELECT SUM(loc.quantity)
-                             FROM inventory_item_location_view loc
-                             WHERE loc.inventory_item_id = i.id),
-                            0
-                        ) AS quantity,
-                        COALESCE(
-                            (SELECT loc.location_name
-                             FROM inventory_item_location_view loc
-                             WHERE loc.inventory_item_id = i.id
-                             ORDER BY loc.location_name ASC LIMIT 1),
-                            ''
-                        ) AS location,
-                        COALESCE(
-                            (SELECT GROUP_CONCAT(loc.location_id || '::' || COALESCE(loc.location_name, '') || '::' || loc.quantity, '|||')
-                             FROM inventory_item_location_view loc
-                             WHERE loc.inventory_item_id = i.id),
-                            ''
-                        ) AS locations_string
-                    FROM inventory_item i
-                    LEFT JOIN inventory_lot lot ON i.lot_id = lot.id
-                    LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
-                    LEFT JOIN inventory_item_certification iic ON i.id = iic.inventory_item_id
-                    LEFT JOIN inventory_item_storefront iis ON i.id = iis.inventory_item_id
-                    LEFT JOIN condition_grade cond ON i.condition_id = cond.id
-                    LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
-                    """.trimIndent(),
-                    0,
-                )
+                driver.execute(null, CREATE_INVENTORY_ITEM_VIEW_SQL, 0)
             }
 
             // Upgrade legacy 1.0.0 inventory_item_valuation_history if it still has the restrictive CHECK constraint

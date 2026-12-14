@@ -100,6 +100,29 @@ private val HARDCODED_READ_ONLY_KEYS =
     listOf("Colnect ID", "url", "Stamp ID", "Coin ID", "Banknote ID", "DataSource", "Data Source", "Source", "data_source.name")
 
 /**
+ * Encapsulates all edited catalog item fields submitted when saving from [EditItemDialog].
+ */
+data class EditItemSavePayload(
+    val title: String?,
+    val subject: String?,
+    val issueDate: String?,
+    val faceValue: String?,
+    val faceValueInscription: String?,
+    val additionalText: String?,
+    val denominationText: String?,
+    val updatedDetails: Map<String, String>,
+    val updatedCatalogs: List<org.edranor.omnix.feature.catalog.domain.CatalogReference>,
+    val majorVariantSourceId: String?,
+    val majorVariantSourceRef: String?,
+    val minorVariantSourceId: String?,
+    val minorVariantSourceRef: String?,
+    val overprintSourceId: String?,
+    val overprintSourceRef: String?,
+    val primaryImageId: String?,
+    val sectionId: String?,
+)
+
+/**
  * A dialog screen for creating or editing a reference item in the catalog.
  * It provides tabs for editing standard properties, dynamic category-specific details,
  * images, and catalog reference codes.
@@ -124,24 +147,7 @@ fun EditItemDialog(
     onTabChanged: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
     dataSources: List<org.edranor.omnix.feature.referencedata.domain.DataSourceModel>,
-    onSave: (
-        title: String?,
-        issueDate: String?,
-        faceValue: String?,
-        denominationText: String?,
-        updatedDetails: Map<String, String>,
-        updatedCatalogs: List<org.edranor.omnix.feature.catalog.domain.CatalogReference>,
-        majorVariantSourceId: String?,
-        majorVariantSourceRef: String?,
-        minorVariantSourceId: String?,
-        minorVariantSourceRef: String?,
-        overprintSourceId: String?,
-        overprintSourceRef: String?,
-        primaryImageId: String?,
-        sectionId: String?,
-        faceValueInscription: String?,
-        additionalText: String?,
-    ) -> Unit,
+    onSave: (EditItemSavePayload) -> Unit,
     onAddImage: (ByteArray) -> Unit,
     onSetPrimaryImage: (String) -> Unit,
     onDeleteImage: (String) -> Unit,
@@ -166,6 +172,7 @@ fun EditItemDialog(
     }
 
     val initialTitle = remember { item.title ?: "" }
+    val initialSubject = remember { item.subject ?: "" }
     val initialIssueDate = remember { item.issueDate ?: "" }
     val initialFaceValue = remember { item.faceValue ?: "" }
     val initialFaceValueInscription = remember { item.faceValueInscription ?: "" }
@@ -200,6 +207,7 @@ fun EditItemDialog(
         }
 
     var title by remember { mutableStateOf(initialTitle) }
+    var subject by remember { mutableStateOf(initialSubject) }
     var issueDate by remember { mutableStateOf(initialIssueDate) }
     var faceValue by remember { mutableStateOf(initialFaceValue) }
     var faceValueInscription by remember { mutableStateOf(initialFaceValueInscription) }
@@ -271,7 +279,9 @@ fun EditItemDialog(
             mutableStateListOf(*sortedEntries.toTypedArray())
         }
 
-    val isTitleBlank = title.isBlank()
+    val hasDerivedTitle =
+        issueDate.isNotBlank() || faceValue.isNotBlank() || faceValueInscription.isNotBlank()
+    val isTitleBlank = !hasDerivedTitle && title.isBlank()
     val isDynamicFieldBlank =
         detailsList.any { (key, value) ->
             if (key.isBlank()) return@any true
@@ -370,8 +380,11 @@ fun EditItemDialog(
     val hasUnsavedChanges by remember {
         derivedStateOf {
             title != initialTitle ||
+                subject != initialSubject ||
                 issueDate != initialIssueDate ||
                 faceValue != initialFaceValue ||
+                faceValueInscription != initialFaceValueInscription ||
+                additionalText != initialAdditionalText ||
                 denominationText != initialDenominationText ||
                 displayCountry != initialDisplayCountry ||
                 publisherName != initialPublisherName ||
@@ -587,6 +600,8 @@ fun EditItemDialog(
                                             EditDetailsFormState(
                                                 title = title,
                                                 onTitleChange = { title = it },
+                                                subject = subject,
+                                                onSubjectChange = { subject = it },
                                                 issueDate = issueDate,
                                                 onIssueDateChange = { issueDate = it },
                                                 faceValue = faceValue,
@@ -812,22 +827,25 @@ fun EditItemDialog(
                                         newDetails["_user_added_keys"] = userKeysStr
                                     }
                                     onSave(
-                                        title.trim().takeIf { it.isNotBlank() },
-                                        issueDate.takeIf { it.isNotBlank() },
-                                        faceValue.takeIf { it.isNotBlank() },
-                                        denominationText?.takeIf { it.isNotBlank() },
-                                        newDetails,
-                                        catalogsList.toList(),
-                                        majorVariantSourceId.takeIf { majorVariantSourceRef?.isNotBlank() == true },
-                                        majorVariantSourceRef?.takeIf { it.isNotBlank() },
-                                        minorVariantSourceId.takeIf { minorVariantSourceRef?.isNotBlank() == true },
-                                        minorVariantSourceRef?.takeIf { it.isNotBlank() },
-                                        overprintSourceId.takeIf { overprintSourceRef?.isNotBlank() == true },
-                                        overprintSourceRef?.takeIf { it.isNotBlank() },
-                                        selectedPrimaryImageId,
-                                        sectionId,
-                                        faceValueInscription.trim().takeIf { it.isNotBlank() },
-                                        additionalText.trim().takeIf { it.isNotBlank() },
+                                        EditItemSavePayload(
+                                            title = title.trim().takeIf { it.isNotBlank() },
+                                            subject = subject.trim().takeIf { it.isNotBlank() },
+                                            issueDate = issueDate.takeIf { it.isNotBlank() },
+                                            faceValue = faceValue.takeIf { it.isNotBlank() },
+                                            faceValueInscription = faceValueInscription.trim().takeIf { it.isNotBlank() },
+                                            additionalText = additionalText.trim().takeIf { it.isNotBlank() },
+                                            denominationText = denominationText?.takeIf { it.isNotBlank() },
+                                            updatedDetails = newDetails,
+                                            updatedCatalogs = catalogsList.toList(),
+                                            majorVariantSourceId = majorVariantSourceId.takeIf { majorVariantSourceRef.isNotBlank() },
+                                            majorVariantSourceRef = majorVariantSourceRef.takeIf { it.isNotBlank() },
+                                            minorVariantSourceId = minorVariantSourceId.takeIf { minorVariantSourceRef.isNotBlank() },
+                                            minorVariantSourceRef = minorVariantSourceRef.takeIf { it.isNotBlank() },
+                                            overprintSourceId = overprintSourceId.takeIf { overprintSourceRef.isNotBlank() },
+                                            overprintSourceRef = overprintSourceRef.takeIf { it.isNotBlank() },
+                                            primaryImageId = selectedPrimaryImageId,
+                                            sectionId = sectionId,
+                                        ),
                                     )
                                 },
                                 enabled = isFormValid && !isSchemaEditMode,

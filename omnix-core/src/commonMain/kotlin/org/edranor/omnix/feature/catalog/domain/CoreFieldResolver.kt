@@ -41,7 +41,8 @@ object CoreFieldResolver {
             "catalog_code_suffix", "catalog suffix", "cat_ref_suffix", "cat ref suffix", "suffix" -> item.catalogCodeSuffix
             "issued", "issue_date", "issue date", "date" -> item.issueDate
             "issue_year", "issue year", "year" -> item.issueYear?.toString()
-            "title" -> item.title
+            "title", "title_override", "title override" -> item.title
+            "subject", "depiction" -> item.subject
             "derived_title", "derived title" -> item.derivedTitle.takeIf { it.isNotBlank() }
             "variant" -> null
             "face_value", "face value" -> item.displayFaceValue

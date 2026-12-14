@@ -1073,6 +1073,7 @@ class DynamicQueryBuilder(
         val TEXT_SEARCH_COLUMNS =
             listOf(
                 "title",
+                "subject",
                 "issue_year",
                 "country_name",
                 "catalog_code",

@@ -63,6 +63,10 @@ fun isCoreCatalogProperty(
         listOf(
             "country",
             "title",
+            "title_override",
+            "title override",
+            "subject",
+            "depiction",
             "section",
             "section_name",
             "section_id",
@@ -154,7 +158,25 @@ fun FixedFieldEditor(
             }
 
         when (normalizedKey) {
-            "title" -> {
+            "title", "title_override", "title override" -> {
+                val hasDerived =
+                    state.issueDate.isNotBlank() ||
+                        state.faceValue.isNotBlank() ||
+                        state.faceValueInscription.isNotBlank()
+                val faceValuePreview =
+                    state.faceValueInscription.trim().takeIf { it.isNotBlank() }
+                        ?: state.faceValue.trim().takeIf { it.isNotBlank() }
+                val derivedPreview =
+                    listOfNotNull(
+                        state.issueDate.trim().takeIf { it.isNotBlank() },
+                        faceValuePreview,
+                    ).joinToString(" ").takeIf { it.isNotBlank() }
+                val effectiveLabel =
+                    if (hasDerived && (rule?.label == null || rule.label.equals("Title", ignoreCase = true))) {
+                        "Title (Override)"
+                    } else {
+                        rule?.label ?: "Title"
+                    }
                 DesktopFormField(
                     value = state.title,
                     onValueChange =
@@ -163,10 +185,31 @@ fun FixedFieldEditor(
                         } else {
                             state.onTitleChange
                         },
-                    label = rule?.label ?: "Title",
+                    label = effectiveLabel,
+                    placeholder =
+                        if (hasDerived) {
+                            derivedPreview?.let { "Auto: $it" } ?: "Leave blank to use derived title"
+                        } else {
+                            null
+                        },
                     readOnly = isFieldReadOnly,
-                    isError = state.title.isBlank(),
-                    errorMessage = if (state.title.isBlank()) "Title cannot be empty." else null,
+                    isError = !hasDerived && state.title.isBlank(),
+                    errorMessage = if (!hasDerived && state.title.isBlank()) "Title cannot be empty." else null,
+                    trailingIcon = lockTrailingIcon,
+                )
+            }
+            "subject", "depiction" -> {
+                DesktopFormField(
+                    value = state.subject,
+                    onValueChange =
+                        if (isFieldReadOnly) {
+                            {}
+                        } else {
+                            state.onSubjectChange
+                        },
+                    label = rule?.label ?: "Subject",
+                    placeholder = "Depiction or commemorative subject",
+                    readOnly = isFieldReadOnly,
                     trailingIcon = lockTrailingIcon,
                 )
             }

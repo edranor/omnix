@@ -146,6 +146,7 @@ data class ListingImageHash(
 @Serializable
 data class ListingItemDetails(
     val title: String,
+    val subject: String? = null,
     val categoryCode: String? = null,
     val countryCode: String? = null,
     val countryName: String? = null,

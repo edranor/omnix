@@ -26,6 +26,7 @@ class UpdateItemDetailsUseCase(
      * @param currentItem The item prior to updates.
      * @param validationRules The active schema rules to evaluate and compute derived fields.
      * @param title Updated title string.
+     * @param subject Optional subject or depiction string.
      * @param issueDate Optional issue date string.
      * @param faceValue Optional face value string.
      * @param faceValueInscription Optional face value inscription string.
@@ -47,6 +48,7 @@ class UpdateItemDetailsUseCase(
         currentItem: ReferenceItemModel,
         validationRules: List<FieldDefinition>,
         title: String? = null,
+        subject: String? = currentItem.subject,
         issueDate: String?,
         faceValue: String?,
         faceValueInscription: String? = null,
@@ -78,6 +80,7 @@ class UpdateItemDetailsUseCase(
         val updatedItemContext =
             currentItem.copy(
                 title = title,
+                subject = subject,
                 issueDate = issueDate,
                 faceValue = faceValue,
                 faceValueInscription = faceValueInscription,
@@ -108,6 +111,7 @@ class UpdateItemDetailsUseCase(
         repository.updateReferenceItem(
             id = currentItem.id,
             title = title,
+            subject = subject,
             issueYear = issueYear,
             issueDate = issueDate,
             issueDateNum = issueDateNum,
@@ -298,6 +302,7 @@ class UpdateItemDetailsUseCase(
         repository.updateReferenceItem(
             id = currentItem.id,
             title = currentItem.title,
+            subject = currentItem.subject,
             issueYear = currentItem.issueYear,
             issueDate = currentItem.issueDate,
             issueDateNum = currentItem.issueDateNum,
