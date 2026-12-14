@@ -359,31 +359,87 @@ class AppOrchestrator(
     }
 
     /**
-     * Prompts the user via a native file dialog to select a database backup file and restores it.
+     * Prompts the user via a filtered file dialog (`.db` / `.sqlite` only) to select a
+     * database backup file, validates its SQLite header, and restores it.
      *
      * @return `true` if the database was restored successfully; `false` otherwise.
      */
     fun handleRestore(): Boolean {
-        val dialog = FileDialog(null as Frame?, "Restore Database Backup", FileDialog.LOAD)
-        dialog.directory = getBackupLocation()
-        dialog.file = "*.db"
-        dialog.isVisible = true
+        val sourceFile = selectBackupFile(getBackupLocation()) ?: return false
+        if (!isValidSqliteDatabaseFile(sourceFile)) {
+            org.edranor.omnix.core.logging.OmnixLogger.w(
+                "AppOrchestrator",
+                "Rejected restore file (invalid SQLite header): ${sourceFile.absolutePath}",
+            )
+            javax.swing.JOptionPane.showMessageDialog(
+                findActiveWindow(),
+                "The selected file is not a valid SQLite database backup:\n${sourceFile.name}",
+                "Invalid Backup File",
+                javax.swing.JOptionPane.ERROR_MESSAGE,
+            )
+            return false
+        }
 
-        val selectedDir = dialog.directory
-        val selectedFile = dialog.file
+        val dbDir = getDatabaseWorkspaceDir()
+        val dbName = prefs.get("active_database_name", defaultDatabaseName)
+        val destFile = File(dbDir, dbName)
+        sourceFile.copyTo(destFile, overwrite = true)
+        org.edranor.omnix.core.logging.OmnixLogger.i("AppOrchestrator", "Database restored from ${sourceFile.absolutePath}")
+        return true
+    }
 
-        if (selectedDir != null && selectedFile != null) {
-            val sourceFile = File(selectedDir, selectedFile)
-            val dbDir = getDatabaseWorkspaceDir()
-            val dbName = prefs.get("active_database_name", defaultDatabaseName)
-            val destFile = File(dbDir, dbName)
-            if (sourceFile.exists()) {
-                sourceFile.copyTo(destFile, overwrite = true)
-                org.edranor.omnix.core.logging.OmnixLogger.i("AppOrchestrator", "Database restored from ${sourceFile.absolutePath}")
-                return true
+    private fun selectBackupFile(initialDir: String): File? {
+        val osName = System.getProperty("os.name").lowercase()
+        val title = "Restore Database Backup"
+        if (osName.contains("linux")) {
+            val initialDirWithSlash = if (initialDir.endsWith(File.separator)) initialDir else "$initialDir${File.separator}"
+            try {
+                val zenityProc =
+                    ProcessBuilder(
+                        "zenity",
+                        "--file-selection",
+                        "--title=$title",
+                        "--filename=$initialDirWithSlash",
+                        "--file-filter=SQLite Database Backups (*.db, *.sqlite) | *.db *.sqlite",
+                    ).start()
+                val output = zenityProc.inputStream.bufferedReader().readText().trim()
+                val exitCode = zenityProc.waitFor()
+                return if (exitCode == 0 && output.isNotBlank()) File(output).takeIf { it.isFile } else null
+            } catch (_: java.io.IOException) {
+                // Zenity not installed; try kdialog
+            }
+
+            try {
+                val kdialogProc =
+                    ProcessBuilder(
+                        "kdialog",
+                        "--getopenfilename",
+                        initialDir,
+                        "*.db *.sqlite|SQLite Database Backups (*.db, *.sqlite)",
+                        "--title",
+                        title,
+                    ).start()
+                val output = kdialogProc.inputStream.bufferedReader().readText().trim()
+                val exitCode = kdialogProc.waitFor()
+                return if (exitCode == 0 && output.isNotBlank()) File(output).takeIf { it.isFile } else null
+            } catch (_: java.io.IOException) {
+                // Kdialog not installed; fall back to Swing chooser
             }
         }
-        return false
+
+        val fileChooser =
+            JFileChooser().apply {
+                dialogTitle = title
+                fileSelectionMode = JFileChooser.FILES_ONLY
+                isAcceptAllFileFilterUsed = false
+                fileFilter = javax.swing.filechooser.FileNameExtensionFilter("SQLite Database Backups (*.db, *.sqlite)", "db", "sqlite")
+                val dir = File(initialDir)
+                if (dir.isDirectory) {
+                    currentDirectory = dir
+                }
+            }
+        val result = fileChooser.showOpenDialog(findActiveWindow())
+        return if (result == JFileChooser.APPROVE_OPTION) fileChooser.selectedFile?.takeIf { it.isFile } else null
     }
 
     /**
@@ -785,4 +841,21 @@ class AppOrchestrator(
                 server
             }
         }
+}
+
+private val SQLITE_HEADER_MAGIC = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+
+/**
+ * Validates that [file] exists, is a regular file, and begins with the 16-byte SQLite 3 format header.
+ */
+internal fun isValidSqliteDatabaseFile(file: File): Boolean {
+    if (!file.isFile || file.length() < SQLITE_HEADER_MAGIC.size) return false
+    val header = ByteArray(SQLITE_HEADER_MAGIC.size)
+    return try {
+        file.inputStream().use { input ->
+            input.read(header) == SQLITE_HEADER_MAGIC.size && header.contentEquals(SQLITE_HEADER_MAGIC)
+        }
+    } catch (_: Exception) {
+        false
+    }
 }

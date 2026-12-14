@@ -19,13 +19,14 @@ Key Features:
 """
 
 import os
+import re
 import sys
 import sqlite3
 import hashlib
 import json
 import argparse
 from pathlib import Path
-from typing import Optional, List, Tuple
+from typing import Dict, Optional, List, Tuple
 
 
 def calculate_sha256(data: bytes) -> str:
@@ -171,9 +172,12 @@ def format_export_filename(
 ) -> str:
     """
     Formats the export filename to match Omnix's Bulk Image Import standard:
-    <source_name>-<source_ref>-<colnect_filename>.<ext>
-    If the filename already contains the source prefix, it is preserved without duplication.
-    If source_name and source_ref are missing, omnix-<item_id>-<original_filename>.<ext> is used.
+    <source_name>-<source_ref>-<descriptive_name>.<ext>
+
+    Always guarantees that when source_name and source_ref are known, the exported
+    filename starts with `<source_name>-<source_ref>` (stripping stale `omnix-<uuid>-`
+    or mismatched `<source_name>-<other_ref>-` prefixes so re-importing into a fresh
+    database always matches the item).
     """
     clean_ref = (source_ref or "").strip().strip("'\"")
     clean_source = (source_name or "").strip()
@@ -181,32 +185,86 @@ def format_export_filename(
 
     ext = detect_extension(image_bytes, name)
     base_name = Path(name).stem if Path(name).suffix.lower() in (".jpg", ".jpeg", ".png", ".webp", ".gif") else name
+    base_name = base_name.strip()
 
-    # Check if already prefixed with a source name or omnix prefix (e.g. colnect-1061974-... or omnix-...)
-    if clean_source and base_name.lower().startswith(clean_source.lower() + "-"):
-        final_stem = base_name
+    if clean_source and clean_ref:
+        expected_prefix = f"{clean_source}-{clean_ref}".lower()
+        base_lower = base_name.lower()
+        if base_lower == expected_prefix or base_lower.startswith(expected_prefix + "-"):
+            final_stem = base_name
+        else:
+            # Strip stale `<source>-<other_ref>-` or `omnix-<id>-` prefix if present
+            stripped = base_name
+            src_prefix_re = re.compile(rf"^{re.escape(clean_source)}-[^-]+-(.+)$", re.IGNORECASE)
+            m = src_prefix_re.match(stripped)
+            if m:
+                stripped = m.group(1)
+            else:
+                omnix_prefix_re = re.compile(r"^omnix-[0-9a-f-]{8,36}-(.+)$", re.IGNORECASE)
+                m2 = omnix_prefix_re.match(stripped)
+                if m2:
+                    stripped = m2.group(1)
+                elif stripped.lower().startswith(clean_source.lower() + "-"):
+                    stripped = stripped[len(clean_source) + 1 :]
+            stripped = stripped.lstrip("-").strip()
+            final_stem = f"{clean_source}-{clean_ref}-{stripped}" if stripped else f"{clean_source}-{clean_ref}"
+    elif clean_ref:
+        clean_base = base_name.lstrip("-").strip()
+        if clean_base.lower() == clean_ref.lower() or clean_base.lower().startswith(clean_ref.lower() + "-"):
+            final_stem = clean_base
+        else:
+            final_stem = f"{clean_ref}-{clean_base}" if clean_base else clean_ref
     elif base_name.lower().startswith("omnix-"):
         final_stem = base_name
-    elif clean_source and clean_ref:
-        if base_name:
-            final_stem = f"{clean_source}-{clean_ref}-{base_name}"
-        else:
-            final_stem = f"{clean_source}-{clean_ref}"
-    elif clean_ref:
-        if base_name:
-            final_stem = f"{clean_ref}-{base_name}"
-        else:
-            final_stem = clean_ref
     elif item_id and item_id.strip():
         clean_item_id = item_id.strip()
-        if base_name:
-            final_stem = f"omnix-{clean_item_id}-{base_name}"
-        else:
-            final_stem = f"omnix-{clean_item_id}"
+        clean_base = base_name.lstrip("-").strip()
+        final_stem = f"omnix-{clean_item_id}-{clean_base}" if clean_base else f"omnix-{clean_item_id}"
     else:
-        final_stem = base_name or "image"
+        final_stem = base_name.lstrip("-").strip() or "image"
 
     return f"{final_stem}{ext}"
+
+
+def _deduplicate_export_entries(rows) -> List[Tuple[str, bytes, str]]:
+    """
+    Formats DB rows into `(filename, blob, hash)` tuples.
+    Skips exact `(filename, hash)` duplicates, and disambiguates filename collisions
+    between distinct image blobs with `-2`, `-3`, etc. so no image is silently dropped.
+    """
+    results: List[Tuple[str, bytes, str]] = []
+    seen_files: Dict[str, str] = {}  # lower(filename) -> lower(hash)
+    for row in rows:
+        raw_fname, blob, img_hash, src_name, src_ref, item_id = row
+        if not blob:
+            continue
+        norm_hash = (img_hash or calculate_sha256(blob)).lower()
+        formatted_fname = format_export_filename(raw_fname, src_name, src_ref, blob, item_id)
+        key = formatted_fname.lower()
+
+        if key in seen_files:
+            if seen_files[key] == norm_hash:
+                continue
+            stem = Path(formatted_fname).stem
+            suffix = Path(formatted_fname).suffix
+            counter = 2
+            while True:
+                candidate = f"{stem}-{counter}{suffix}"
+                cand_key = candidate.lower()
+                if cand_key not in seen_files:
+                    formatted_fname = candidate
+                    key = cand_key
+                    break
+                if seen_files[cand_key] == norm_hash:
+                    formatted_fname = None
+                    break
+                counter += 1
+            if formatted_fname is None:
+                continue
+
+        seen_files[key] = norm_hash
+        results.append((formatted_fname, blob, norm_hash))
+    return results
 
 
 def get_images_table_info(conn: sqlite3.Connection) -> Tuple[str, str]:
@@ -312,16 +370,7 @@ def fetch_all_images(conn: sqlite3.Connection) -> List[Tuple[str, bytes, str]]:
         LEFT JOIN data_source ds ON ds.id = ri.data_source_id
     """
     cursor.execute(query)
-    results = []
-    seen_filenames = set()
-    for row in cursor.fetchall():
-        raw_fname, blob, img_hash, src_name, src_ref, item_id = row
-        if blob:
-            formatted_fname = format_export_filename(raw_fname, src_name, src_ref, blob, item_id)
-            if formatted_fname not in seen_filenames:
-                seen_filenames.add(formatted_fname)
-                results.append((formatted_fname, blob, img_hash))
-    return results
+    return _deduplicate_export_entries(cursor.fetchall())
 
 
 def fetch_images_for_items(conn: sqlite3.Connection, item_ids: List[str]) -> List[Tuple[str, bytes, str]]:
@@ -362,16 +411,7 @@ def fetch_images_for_items(conn: sqlite3.Connection, item_ids: List[str]) -> Lis
         WHERE i.inventory_item_id IN ({placeholders})
     """
     cursor.execute(query, item_ids + item_ids)
-    results = []
-    seen_filenames = set()
-    for row in cursor.fetchall():
-        raw_fname, blob, img_hash, src_name, src_ref, item_id = row
-        if blob:
-            formatted_fname = format_export_filename(raw_fname, src_name, src_ref, blob, item_id)
-            if formatted_fname not in seen_filenames:
-                seen_filenames.add(formatted_fname)
-                results.append((formatted_fname, blob, img_hash))
-    return results
+    return _deduplicate_export_entries(cursor.fetchall())
 
 
 def main():
@@ -392,7 +432,12 @@ def main():
     parser.add_argument(
         "--all",
         action="store_true",
-        help="Export all catalog images from the database (default when run manually)",
+        help="Export all catalog images from the database (default when run manually or from table menu)",
+    )
+    parser.add_argument(
+        "--selected-only",
+        action="store_true",
+        help="Only export images for item IDs piped on stdin (instead of the full database)",
     )
     parser.add_argument(
         "--hash",
@@ -425,6 +470,8 @@ def main():
                 parsed = json.loads(raw_input)
                 if isinstance(parsed, list):
                     stdin_item_ids = [item["id"] for item in parsed if isinstance(item, dict) and "id" in item]
+                elif isinstance(parsed, dict) and isinstance(parsed.get("items"), list):
+                    stdin_item_ids = [item["id"] for item in parsed["items"] if isinstance(item, dict) and "id" in item]
                 elif isinstance(parsed, dict) and "id" in parsed:
                     stdin_item_ids = [parsed["id"]]
         except Exception:
@@ -461,10 +508,12 @@ def main():
         elif args.all:
             # Explicit full catalog export requested
             images = fetch_all_images(conn)
-        elif stdin_item_ids:
+        elif stdin_item_ids and (args.selected_only or len(stdin_item_ids) == 1):
+            # Single-item row/detail export or explicit --selected-only subset
             images = fetch_images_for_items(conn, stdin_item_ids)
         else:
-            # Default action: Export all images across catalog
+            # Table-context / default action: export ALL images across the database
+            # (Omnix's table view is paginated, so stdin only contains the loaded page)
             images = fetch_all_images(conn)
 
         if not images:
