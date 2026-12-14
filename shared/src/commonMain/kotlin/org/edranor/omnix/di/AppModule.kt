@@ -260,6 +260,7 @@ val appModule =
                 processLauncher = getOrNull(),
                 fileSystemManager = getOrNull(),
                 settingsRepository = getOrNull(),
+                categoriesRepository = getOrNull(),
             )
         }
         factory { org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel(get()) }

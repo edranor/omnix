@@ -116,7 +116,7 @@ class StampSanitizer:
     )
     _VARIETY_PAREN_RE = re.compile(r"\(\s*([^()]*" + _VARIETY_KEYWORDS_PAT + r"[^()]*)\s*\)", re.IGNORECASE)
     _VARIETY_TRAILING_DASH_RE = re.compile(
-        r"\s*[-–—]\s*([^-–—]*" + _VARIETY_KEYWORDS_PAT + r"[^-–—]*)\s*$",
+        r"(?:\s+[-–—]\s+|\s*[–—]\s*)([^-–—]*" + _VARIETY_KEYWORDS_PAT + r"[^-–—]*)\s*$",
         re.IGNORECASE,
     )
 

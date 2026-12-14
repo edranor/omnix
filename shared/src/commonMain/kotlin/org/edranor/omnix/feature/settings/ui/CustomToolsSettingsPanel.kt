@@ -197,12 +197,22 @@ fun CustomToolsSettingsPanel(
                                         contexts.isNotEmpty() -> "Contexts: ${contexts.joinToString(", ")}"
                                         else -> "No contexts active"
                                     }
+                                val categorySuffix =
+                                    if (tool.categories.isNotEmpty()) {
+                                        val labels =
+                                            tool.categories.map { code ->
+                                                state.value.availableCategories.find { it.code.equals(code, ignoreCase = true) }?.label ?: code
+                                            }
+                                        " • Categories: ${labels.joinToString(", ")}"
+                                    } else {
+                                        ""
+                                    }
                                 val shortcutSuffix =
                                     tool.shortcut?.takeIf { it.isNotBlank() }?.let { " • Shortcut: $it" } ?: ""
                                 Text(
                                     text = "${tool.type}: ${tool.path} • Hook: ${LifecycleHookRegistry.getDisplayName(
                                         tool.hook,
-                                    )} • $contextText$shortcutSuffix",
+                                    )} • $contextText$categorySuffix$shortcutSuffix",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -256,6 +266,7 @@ fun CustomToolsSettingsPanel(
     if (isEditing && currentEditingTool != null) {
         CustomToolEditorDialog(
             tool = currentEditingTool,
+            availableCategories = state.value.availableCategories,
             onDismiss = { isEditing = false },
             onSave = { updatedTool ->
                 val exists = tools.any { it.id == updatedTool.id }
@@ -312,6 +323,7 @@ fun CustomToolsSettingsPanel(
  * @param onDismiss Callback invoked when dismissing or canceling the dialog.
  * @param onSave Callback invoked with the updated tool configuration upon saving.
  * @param supportsPlugins Whether host platform supports local executable plugins.
+ * @param availableCategories Category options available in the "Applies to Categories" selector.
  */
 @Composable
 fun CustomToolEditorDialog(
@@ -319,6 +331,8 @@ fun CustomToolEditorDialog(
     onDismiss: () -> Unit,
     onSave: (CustomTool) -> Unit,
     supportsPlugins: Boolean = supportsLocalPlugins,
+    availableCategories: List<org.edranor.omnix.feature.settings.presentation.ToolCategoryOption> =
+        org.edranor.omnix.feature.settings.presentation.DEFAULT_TOOL_CATEGORY_OPTIONS,
 ) {
     val isNew = tool.name == "New Tool"
     val allowedTypes =
@@ -342,10 +356,42 @@ fun CustomToolEditorDialog(
     var showInTableContext by remember { mutableStateOf(tool.showInTableContext) }
     var showInRowMenu by remember { mutableStateOf(tool.showInRowMenu) }
     var showInDetailContext by remember { mutableStateOf(tool.showInDetailContext) }
+    var selectedCategories by remember {
+        mutableStateOf(
+            tool.categories.map { it.trim().lowercase().removePrefix("cat_") }.filter { it.isNotEmpty() }.toSet(),
+        )
+    }
     var shortcutText by remember { mutableStateOf(tool.shortcut.orEmpty()) }
 
     var expanded by remember { mutableStateOf(false) }
     var hookExpanded by remember { mutableStateOf(false) }
+    var categoriesExpanded by remember { mutableStateOf(false) }
+
+    val categoryOptions =
+        remember(availableCategories, selectedCategories) {
+            val map = LinkedHashMap<String, org.edranor.omnix.feature.settings.presentation.ToolCategoryOption>()
+            availableCategories.forEach { map[it.code] = it }
+            selectedCategories.forEach { code ->
+                map.putIfAbsent(
+                    code,
+                    org.edranor.omnix.feature.settings.presentation.ToolCategoryOption(
+                        code = code,
+                        label = code.replaceFirstChar { it.uppercase() },
+                    ),
+                )
+            }
+            map.values.toList()
+        }
+    val categoriesSummary =
+        remember(selectedCategories, categoryOptions) {
+            if (selectedCategories.isEmpty()) {
+                "All Categories"
+            } else {
+                categoryOptions
+                    .filter { it.code in selectedCategories }
+                    .joinToString(", ") { it.label }
+            }
+        }
 
     val showItemContexts =
         hook != ToolHook.OMC_EXTRACTOR &&
@@ -636,6 +682,54 @@ fun CustomToolEditorDialog(
                             }
 
                             Spacer(modifier = Modifier.height(8.dp))
+                            DesktopDropdownField(
+                                label = "Applies to Categories",
+                                value = categoriesSummary,
+                                expanded = categoriesExpanded,
+                                onExpandedChange = { categoriesExpanded = it },
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(
+                                                checked = selectedCategories.isEmpty(),
+                                                onCheckedChange = null,
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("All Categories")
+                                        }
+                                    },
+                                    onClick = {
+                                        selectedCategories = emptySet()
+                                    },
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                categoryOptions.forEach { option ->
+                                    val isChecked = option.code in selectedCategories
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(
+                                                    checked = isChecked,
+                                                    onCheckedChange = null,
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(option.label)
+                                            }
+                                        },
+                                        onClick = {
+                                            selectedCategories =
+                                                if (isChecked) {
+                                                    selectedCategories - option.code
+                                                } else {
+                                                    selectedCategories + option.code
+                                                }
+                                        },
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
                             DesktopFormField(
                                 label = "Keyboard Shortcut (Optional)",
                                 value = shortcutText,
@@ -711,6 +805,7 @@ fun CustomToolEditorDialog(
                                     showInTableContext = if (saveItemContexts) showInTableContext else false,
                                     showInDetailContext = if (saveItemContexts) showInDetailContext else false,
                                     hook = hook,
+                                    categories = if (saveItemContexts) selectedCategories.sorted() else emptyList(),
                                     shortcut = if (saveItemContexts) normalizedShortcut else null,
                                 ),
                             )

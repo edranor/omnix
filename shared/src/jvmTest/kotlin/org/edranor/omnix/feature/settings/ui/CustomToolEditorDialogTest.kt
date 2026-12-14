@@ -143,4 +143,37 @@ class CustomToolEditorDialogTest {
         // And path label should be "Base URL" (the label for WEB_URL)
         composeTestRule.onNodeWithText("Base URL").assertIsDisplayed()
     }
+
+    @Test
+    fun testCustomToolEditorDialog_appliesToCategoriesMultiSelectSavesSelection() {
+        val tool = CustomTool.createNew()
+        var savedTool: CustomTool? = null
+
+        composeTestRule.setContent {
+            CustomToolEditorDialog(
+                tool = tool,
+                onDismiss = {},
+                onSave = { savedTool = it },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Applies to Categories").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All Categories").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Stamps").performClick()
+        composeTestRule.onNodeWithText("Coins").performClick()
+        composeTestRule.waitForIdle()
+
+        // Close the open dropdown popup before clicking Save
+        composeTestRule.onNodeWithText("Coins, Stamps").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+        if (savedTool == null) {
+            composeTestRule.onNodeWithText("Save").performClick()
+            composeTestRule.waitForIdle()
+        }
+        val saved = savedTool ?: error("Expected tool to be saved")
+        assertEquals(listOf("coins", "stamps"), saved.categories)
+    }
 }

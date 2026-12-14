@@ -306,6 +306,20 @@ class TestStampSanitizer(unittest.TestCase):
         })
         self.assertEqual(vc338["subject"], "Lobster Claw (Heliconia rostrata)")
 
+        # GB 640p: compound hyphenated word + parenthetical variety must NOT split at "19th-century"
+        gb640p, _ = StampSanitizer.sanitize_item({
+            "id": "gb_640p",
+            "title": "19th-century Lifeboats (phosphor)",
+            "subject": None,
+            "issueYear": 1963,
+            "faceValue": "4d",
+            "additionalText": None,
+            "details": {"Series": "International Lifeboat Conference"},
+        })
+        self.assertIsNone(gb640p["title"])
+        self.assertEqual(gb640p["subject"], "19th-century Lifeboats")
+        self.assertEqual(gb640p["additionalText"], "phosphor")
+
     def test_variety_keywords_avoid_pictorial_false_positives(self):
         pictorial_cases = [
             "Australian Flora - Blue Gum",

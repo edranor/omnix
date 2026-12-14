@@ -209,7 +209,9 @@ var STAMP_FV_LEADING_SPACE_REGEX = /^(?:(?:£|\${'$'}|€)\s*\d+(?:[.,]\d+|\s+\d
 var STAMP_FV_PURE_REGEX = /^(?:(?:£|\${'$'}|€)\s*\d+(?:[.,]\d+|\s+\d+\/\d+|\/\d+|[½¼¾⅓⅔])?|\d+\s+\d+\s*\/\s*\d+\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr)?|\d+\s*\/\s*\d+(?:\s*(?:d|p|s))?|[½¼¾⅓⅔]\s*(?:d|p|c|s)?|\d+(?:[.,]\d+|[½¼¾⅓⅔])?\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr|st|nd))${'$'}/i;
 var STAMP_ERA_PREFIX_REGEX = /^(?:pre-?decimal|decimal)\s+/i;
 var STAMP_MONARCH_PREFIX_REGEX = /^(?:(?:king\s+)?(?:george\s+(?:vi|v|iv|iii|ii|i)|edward\s+(?:viii|vii|vi)|william\s+iv|charles\s+iii)|(?:queen\s+)?(?:elizabeth\s+ii|victoria))\s*[-–—:]\s+/i;
-var STAMP_VARIETY_DASH_REGEX = /\s*[-–—]\s*([^-–—]*\b(?:watermark(?:ed)?|wmk\.?|phosphor(?:ized)?|graphite|perf(?:oration)?\.?(?=\s*\d|\b)|imperf(?:orate|\.)?|overprint(?:ed)?|ovpt\.?|surcharg(?:e|ed)|booklet\s+pane|coil\s+(?:strip|join|leader|stamp)|mini(?:ature)?\s*sheet|se-tenant|gutter\s+(?:pair|block)|plate\s*\d+|die\s+[ivx\d]+|type\s+[ivx\d]+|sideways\s+watermark|inverted\s+(?:watermark|overprint|center|frame)|upright\s+watermark|chalky\s+paper|ordinary\s+paper|glazed\s+paper|(?:original|mint|no|arabic|pva|dextrin|tropical)\s+gum|fluorescent\s+paper|tête-bêche|tete-beche|(?:horizontal|vertical|gutter|se-tenant|coil|imperforate)\s+pair|block\s+of\s+\d+|strip\s+of\s+\d+|fdc|bisect(?:ed)?|half\s+on\s+cover|on\s+cover|on\s+piece)\b[^-–—]*)\s*${'$'}/i;
+var STAMP_VARIETY_KEYWORDS_SRC = "\\b(?:watermark(?:ed)?|wmk\\.?|phosphor(?:ized)?|graphite|perf(?:oration)?\\.?(?=\\s*\\d|\\b)|imperf(?:orate|\\.)?|overprint(?:ed)?|ovpt\\.?|surcharg(?:e|ed)|booklet\\s+pane|coil\\s+(?:strip|join|leader|stamp)|mini(?:ature)?\\s*sheet|se-tenant|gutter\\s+(?:pair|block)|plate\\s*\\d+|die\\s+[ivx\\d]+|type\\s+[ivx\\d]+|sideways\\s+watermark|inverted\\s+(?:watermark|overprint|center|frame)|upright\\s+watermark|chalky\\s+paper|ordinary\\s+paper|glazed\\s+paper|(?:original|mint|no|arabic|pva|dextrin|tropical)\\s+gum|fluorescent\\s+paper|tête-bêche|tete-beche|(?:horizontal|vertical|gutter|se-tenant|coil|imperforate)\\s+pair|block\\s+of\\s+\\d+|strip\\s+of\\s+\\d+|fdc|bisect(?:ed)?|half\\s+on\\s+cover|on\\s+cover|on\\s+piece)\\b";
+var STAMP_VARIETY_PAREN_REGEX = new RegExp("\\(\\s*([^()]*" + STAMP_VARIETY_KEYWORDS_SRC + "[^()]*)\\s*\\)", "gi");
+var STAMP_VARIETY_DASH_REGEX = new RegExp("(?:\\s+[-–—]\\s+|\\s*[–—]\\s*)([^-–—]*" + STAMP_VARIETY_KEYWORDS_SRC + "[^-–—]*)\\s*${'$'}", "i");
 var STAMP_KNOWN_EMISSIONS = {
     "postage due": "Postage Due",
     "to pay": "Postage Due",
@@ -237,6 +239,12 @@ function resolveStampName(rawName, series, emission, faceValue) {
     }
 
     let additionalParts = [];
+    candidate = candidate.replace(STAMP_VARIETY_PAREN_REGEX, function (_full, inner) {
+        const trimmed = (inner || "").trim();
+        if (trimmed) additionalParts.push(trimmed);
+        return "";
+    }).replace(/\s{2,}/g, " ").trim();
+
     const varMatch = candidate.match(STAMP_VARIETY_DASH_REGEX);
     if (varMatch && varMatch.index > 0) {
         const beforeVar = candidate.slice(0, varMatch.index).trim();

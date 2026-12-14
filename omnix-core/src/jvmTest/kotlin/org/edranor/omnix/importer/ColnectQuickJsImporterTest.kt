@@ -365,12 +365,13 @@ Name;Country;Series;Catalog Codes;Issued on;Expiry date;Width;Height;Watermark;F
                 "World Cup - 1966","United Kingdom","Sports","Sg:GB 1004",1966-06-01,Commemorative,"14x14","Red","Sports","d - British penny","4","https://colnect.com/en/stamps/stamp/106"
                 "Overprint black on New Zealand stamp","Cook Islands","Airmail","Sg:CK C9A",1932-01-01,Air Mail,"14x14","Black","Overprints","d - British penny","2","https://colnect.com/en/stamps/stamp/107"
                 "Australian Flora - Blue Gum","Australia","Flora","Sg:AU 500",1975-01-01,Commemorative,"14x14","Green","Flora","c - Australian cent","10","https://colnect.com/en/stamps/stamp/108"
+                "19th-century Lifeboats (phosphor)","United Kingdom","International Lifeboat Conference","Sg:GB 640p",1963-05-31,Commemorative,"15x14","Blue","Ships","d - British penny","4","https://colnect.com/en/stamps/stamp/109"
                 "END of Colnect list"
                 """.trimIndent()
 
             val result = importer.importCsv(csvContent, "colnect_stamps_subject_test.csv")
             assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
-            assertEquals(8, result.importedCount)
+            assertEquals(9, result.importedCount)
 
             val items = ReferenceItemsRepository(database, driver).getAllReferenceItems().first()
             val byRef = items.associateBy { it.dataSourceItemId }
@@ -416,5 +417,10 @@ Name;Country;Series;Catalog Codes;Issued on;Expiry date;Width;Height;Watermark;F
             assertEquals(null, blueGum.title)
             assertEquals("Australian Flora - Blue Gum", blueGum.subject)
             assertEquals(null, blueGum.additionalText)
+
+            val lifeboats = byRef["109"]!!
+            assertEquals(null, lifeboats.title)
+            assertEquals("19th-century Lifeboats", lifeboats.subject)
+            assertEquals("phosphor", lifeboats.additionalText)
         }
 }

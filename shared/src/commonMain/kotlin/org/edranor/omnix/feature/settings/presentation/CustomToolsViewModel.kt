@@ -17,17 +17,43 @@ import org.edranor.omnix.core.utils.FileSystemManager
 import org.edranor.omnix.core.utils.PlatformProcessLauncher
 import org.edranor.omnix.core.utils.tokenizeCommandLine
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+
+/**
+ * Lightweight category choice shown in the "Applies to Categories" multi-select dropdown.
+ *
+ * @property code Normalized lowercase category code stored in [CustomTool.categories].
+ * @property label Human-readable category name shown in the UI.
+ */
+data class ToolCategoryOption(
+    val code: String,
+    val label: String,
+)
+
+val DEFAULT_TOOL_CATEGORY_OPTIONS: List<ToolCategoryOption> =
+    listOf(
+        ToolCategoryOption("coins", "Coins"),
+        ToolCategoryOption("stamps", "Stamps"),
+        ToolCategoryOption("banknotes", "Banknotes"),
+        ToolCategoryOption("comics", "Comics"),
+        ToolCategoryOption("books", "Books"),
+        ToolCategoryOption("trading_cards", "Trading Cards"),
+        ToolCategoryOption("medals", "Medals"),
+        ToolCategoryOption("postcards", "Postcards"),
+    )
 
 /**
  * UI state for the custom tools configuration panel.
  *
  * @property tools Active list of configured external tools.
  * @property availableBuiltInPlugins Available core plugins bundled in Compose resources.
+ * @property availableCategories Categories available for scoping tools/plugins.
  * @property extractionMessage User feedback message after plugin extraction or restore.
  */
 data class CustomToolsViewState(
     val tools: List<CustomTool> = emptyList(),
     val availableBuiltInPlugins: List<BuiltInPluginDefinition> = emptyList(),
+    val availableCategories: List<ToolCategoryOption> = DEFAULT_TOOL_CATEGORY_OPTIONS,
     val extractionMessage: String? = null,
 )
 
@@ -69,6 +95,7 @@ sealed interface CustomToolsAction {
  * @param processLauncher Optional launcher for executing standalone/preprocessor plugins.
  * @param fileSystemManager Optional filesystem manager for resolving default plugin directories.
  * @param settingsRepository Optional settings repository for configured plugin/import paths.
+ * @param categoriesRepository Optional repository for loading category options in the tool editor.
  */
 class CustomToolsViewModel(
     private val manager: CustomToolsManager,
@@ -76,6 +103,7 @@ class CustomToolsViewModel(
     private val processLauncher: PlatformProcessLauncher? = null,
     private val fileSystemManager: FileSystemManager? = null,
     private val settingsRepository: SettingsRepository? = null,
+    private val categoriesRepository: CategoriesRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CustomToolsViewState())
     val state: StateFlow<CustomToolsViewState> = _state.asStateFlow()
@@ -84,6 +112,27 @@ class CustomToolsViewModel(
         viewModelScope.launch {
             manager.tools.collect { tools ->
                 _state.update { reduce(it, CustomToolsAction.ToolsLoaded(tools)) }
+            }
+        }
+
+        categoriesRepository?.let { repo ->
+            viewModelScope.launch {
+                repo.getAllCategories().collect { dbCategories ->
+                    val merged = LinkedHashMap<String, ToolCategoryOption>()
+                    dbCategories.forEach { cat ->
+                        val code =
+                            cat.code?.trim()?.lowercase()?.removePrefix("cat_")
+                                ?.takeIf { it.isNotBlank() }
+                                ?: cat.id.removePrefix("cat_").lowercase()
+                        if (code.isNotBlank()) {
+                            merged[code] = ToolCategoryOption(code = code, label = cat.name.ifBlank { code })
+                        }
+                    }
+                    DEFAULT_TOOL_CATEGORY_OPTIONS.forEach { opt ->
+                        merged.putIfAbsent(opt.code, opt)
+                    }
+                    _state.update { it.copy(availableCategories = merged.values.toList()) }
+                }
             }
         }
 
