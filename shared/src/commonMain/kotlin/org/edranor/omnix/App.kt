@@ -121,8 +121,10 @@ fun App(
         }
 
         val bundledPluginsManager = org.koin.compose.koinInject<org.edranor.omnix.core.domain.tools.BundledPluginsManager>()
-        androidx.compose.runtime.LaunchedEffect(bundledPluginsManager) {
+        val customToolsManager = org.koin.compose.koinInject<org.edranor.omnix.core.domain.tools.CustomToolsManager>()
+        androidx.compose.runtime.LaunchedEffect(bundledPluginsManager, customToolsManager) {
             bundledPluginsManager.extractPlugins(overwrite = false)
+            bundledPluginsManager.syncBuiltInCategories(customToolsManager)
         }
 
         val coreSchemaManager = org.koin.compose.koinInject<org.edranor.omnix.feature.catalog.domain.CoreSchemaManager>()

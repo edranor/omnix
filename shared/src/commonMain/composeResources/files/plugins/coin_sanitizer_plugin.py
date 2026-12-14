@@ -94,6 +94,22 @@ def _resolve_or_create_country_id(conn: sqlite3.Connection, country_name: str) -
     return new_id
 
 
+def _is_numismatic_category(cat_id: str, cat_name: str) -> bool:
+    cid = (cat_id or "").strip().lower()
+    cname = (cat_name or "").strip().lower()
+    if not cid and not cname:
+        return True
+    return (
+        cid in ("cat_coins", "coins", "cat_medals", "medals", "cat_tokens", "tokens")
+        or "coin" in cid
+        or "coin" in cname
+        or "medal" in cid
+        or "medal" in cname
+        or "token" in cid
+        or "token" in cname
+    )
+
+
 def run_event_hook_mode(item_id: str, db_path: str) -> int:
     """
     Executes CoinSanitizer directly against the active SQLite database when triggered
@@ -155,16 +171,9 @@ def run_event_hook_mode(item_id: str, db_path: str) -> int:
             print(json.dumps({"success": True, "displayMessage": f"Item {item_id} not found; skipping."}))
             return 0
 
-        cat_id = (row["category_id"] or os.environ.get("OMNIX_CATEGORY_ID") or "").strip().lower()
-        cat_name = (row["category_name"] or "").strip().lower()
-        is_numismatic = (
-            cat_id in ("cat_coins", "coins", "cat_medals", "medals")
-            or "coin" in cat_id
-            or "coin" in cat_name
-            or "medal" in cat_name
-            or "token" in cat_name
-        )
-        if not is_numismatic:
+        cat_id = row["category_id"] or os.environ.get("OMNIX_CATEGORY_ID") or ""
+        cat_name = row["category_name"] or ""
+        if not _is_numismatic_category(cat_id, cat_name):
             print(json.dumps({"success": True, "displayMessage": f"Skipping non-numismatic item {item_id}."}))
             return 0
 
@@ -327,6 +336,13 @@ def main():
         all_change_messages = []
 
         for item in items:
+            if not isinstance(item, dict):
+                continue
+            cat_id = str(item.get("categoryId") or item.get("categoryCode") or "")
+            cat_name = str(item.get("categoryName") or item.get("category") or "")
+            if (cat_id or cat_name) and not _is_numismatic_category(cat_id, cat_name):
+                continue
+
             item_id = item.get("id") or item.get("drupal_nid") or item.get("sku")
             cleaned, changes = CoinSanitizer.sanitize_item(item)
             if changes:

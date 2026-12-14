@@ -9,9 +9,32 @@
     "showInRowMenu": true,
     "showInTableContext": true,
     "showInDetailContext": true,
+    "categories": [
+      "coins",
+      "medals",
+      "tokens"
+    ],
     "files": [
       "coin_sanitizer_plugin.py",
       "coin_sanitizer.py"
+    ]
+  },
+  {
+    "id": "builtin_stamp_sanitizer",
+    "name": "Stamp Data Sanitizer",
+    "description": "Cleans messy stamp titles into core Subject and Additional Text, strips leaked grades/catalog codes, and normalizes perforations, colors, and pre-decimal face values.",
+    "executable": "python3",
+    "arguments": "stamp_sanitizer_plugin.py",
+    "hook": "MANUAL",
+    "showInRowMenu": true,
+    "showInTableContext": true,
+    "showInDetailContext": true,
+    "categories": [
+      "stamps"
+    ],
+    "files": [
+      "stamp_sanitizer_plugin.py",
+      "stamp_sanitizer.py"
     ]
   },
   {
@@ -24,6 +47,11 @@
     "showInRowMenu": true,
     "showInTableContext": true,
     "showInDetailContext": true,
+    "categories": [
+      "coins",
+      "medals",
+      "tokens"
+    ],
     "files": [
       "enrich_catalog.py"
     ]

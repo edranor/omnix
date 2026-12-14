@@ -74,12 +74,14 @@ fun OverflowPluginsMenuSection(
     tools: List<CustomTool>,
     onDismissMenu: () -> Unit,
     onExecuteTool: (CustomTool) -> Unit,
+    activeCategoryHints: List<String> = emptyList(),
 ) {
     val localPlugins =
         tools.filter {
             it.type == CustomToolType.LOCAL_PLUGIN &&
                 it.supportsItemContext &&
-                it.showInTableContext
+                it.showInTableContext &&
+                (activeCategoryHints.isEmpty() || it.appliesToCategory(*activeCategoryHints.toTypedArray()))
         }
     if (localPlugins.isEmpty()) return
 

@@ -156,6 +156,7 @@ function sanitizeValue(inputVal) {
     cleaned = cleaned.replace(/<br\s*\/?>/gi, ' ');
     cleaned = cleaned.replace(/<[^>]*>/g, '');
     cleaned = cleaned.replace(/\[\/?(b|i|u|url|img|color|size|font|quote|code|list|\*)(=[^\]]+)?\]/gi, '');
+    cleaned = cleaned.replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
     cleaned = cleaned.trim().replace(/^%+/, '');
     cleaned = cleaned.replace(/\s{2,}/g, ' ').trim();
     return cleaned;
@@ -202,10 +203,16 @@ function normalizeCommaList(rawList) {
 }
 
 // Precompiled stamp normalization constants (avoid per-row allocations)
-var STAMP_FV_TRAILING_REGEX = /\s*[-–—,:]\s*(?:(?:£|\${'$'}|€)\s*\d+(?:[.,]\d+|\/\d+|[½¼¾⅓⅔])?|\d+\s*\/\s*\d+(?:\s*(?:d|p|s))?|[½¼¾⅓⅔]\s*(?:d|p|c|s)?|\d+(?:[.,]\d+|[½¼¾⅓⅔])?\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr|st|nd))\s*${'$'}/i;
-var STAMP_FV_PURE_REGEX = /^(?:(?:£|\${'$'}|€)\s*\d+(?:[.,]\d+|\/\d+|[½¼¾⅓⅔])?|\d+\s*\/\s*\d+(?:\s*(?:d|p|s))?|[½¼¾⅓⅔]\s*(?:d|p|c|s)?|\d+(?:[.,]\d+|[½¼¾⅓⅔])?\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr|st|nd))${'$'}/i;
+var STAMP_FV_TRAILING_REGEX = /\s*[-–—,:]\s*(?:(?:£|\${'$'}|€)\s*\d+(?:[.,]\d+|\s+\d+\/\d+|\/\d+|[½¼¾⅓⅔])?|\d+\s+\d+\s*\/\s*\d+\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr)?|\d+\s*\/\s*\d+(?:\s*(?:d|p|s))?|[½¼¾⅓⅔]\s*(?:d|p|c|s)?|\d+(?:[.,]\d+|[½¼¾⅓⅔])?\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr|st|nd))\s*${'$'}/i;
+var STAMP_FV_LEADING_DASH_REGEX = /^(?:(?:£|\${'$'}|€)\s*\d+(?:[.,]\d+|\s+\d+\/\d+|\/\d+|[½¼¾⅓⅔])?|\d+\s+\d+\s*\/\s*\d+\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr)?|\d+\s*\/\s*\d+(?:\s*(?:d|p|s))?|[½¼¾⅓⅔]\s*(?:d|p|c|s)?|\d+(?:[.,]\d+|[½¼¾⅓⅔])?\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr|st|nd))\s*[-–—,:]\s+/i;
+var STAMP_FV_LEADING_SPACE_REGEX = /^(?:(?:£|\${'$'}|€)\s*\d+(?:[.,]\d+|\s+\d+\/\d+|\/\d+|[½¼¾⅓⅔])?|\d+\s+\d+\s*\/\s*\d+\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr)?|\d+\s*\/\s*\d+(?:\s*(?:d|p|s))?|[½¼¾⅓⅔]\s*(?:d|p|c|s)?|\d+(?:[.,]\d+|[½¼¾⅓⅔])?\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr|st|nd))\s+/i;
+var STAMP_FV_PURE_REGEX = /^(?:(?:£|\${'$'}|€)\s*\d+(?:[.,]\d+|\s+\d+\/\d+|\/\d+|[½¼¾⅓⅔])?|\d+\s+\d+\s*\/\s*\d+\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr)?|\d+\s*\/\s*\d+(?:\s*(?:d|p|s))?|[½¼¾⅓⅔]\s*(?:d|p|c|s)?|\d+(?:[.,]\d+|[½¼¾⅓⅔])?\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr|st|nd))${'$'}/i;
+var STAMP_ERA_PREFIX_REGEX = /^(?:pre-?decimal|decimal)\s+/i;
+var STAMP_MONARCH_PREFIX_REGEX = /^(?:(?:king\s+)?(?:george\s+(?:vi|v|iv|iii|ii|i)|edward\s+(?:viii|vii|vi)|william\s+iv|charles\s+iii)|(?:queen\s+)?(?:elizabeth\s+ii|victoria))\s*[-–—:]\s+/i;
+var STAMP_VARIETY_DASH_REGEX = /\s*[-–—]\s*((?:[^-–—]*)(?:watermark|wmk|phosphor|graphite|perf(?:oration)?|imperf|overprint|ovpt|surcharge|booklet|coil|mini(?:ature)?\s*sheet|se-tenant|gutter|plate\s*\d+|die\s*[ivx\d]+|type\s*[ivx\d]+|sideways|inverted|upright|chalky|ordinary\s*paper|glazed|gum|fluor|tête-bêche|tete-beche|bisect|half\s+on\s+cover|on\s+cover|on\s+piece)(?:[^-–—]*))\s*${'$'}/i;
 var STAMP_KNOWN_EMISSIONS = {
     "postage due": "Postage Due",
+    "to pay": "Postage Due",
     "definitive": "Definitive",
     "commemorative": "Commemorative",
     "air mail": "Air Mail",
@@ -221,10 +228,41 @@ var STAMP_KNOWN_EMISSIONS = {
     "revenue": "Revenue"
 };
 
+var STAMP_TECHNICAL_SUBJECT_REGEX = /^(?:overprint(?:ed)?|ovpt\.?|surcharg(?:e|ed)|provisional|specimen|perfin|precancel(?:led|ed)?|watermark(?:ed)?|wmk\.?|perforat(?:ion|ed)|imperforate|booklet\s+pane|mini(?:ature)?\s*sheet|se-tenant|gutter\s+pair|tête-bêche|tete-beche|bisect(?:ed)?|half\s+on\s+cover|diagonal\s+half\s+on\s+cover|inverted\s+(?:overprint|watermark)|double\s+overprint|sideways\s+watermark|black\s+overprint|red\s+overprint|blue\s+overprint)\b/i;
+
 function resolveStampName(rawName, series, emission, faceValue) {
     let candidate = sanitizeValue(rawName || "");
     if (!candidate || candidate.toLowerCase() === "unknown item") {
-        return { subject: null, inferredEmission: null };
+        return { subject: null, additionalText: null, inferredEmission: null };
+    }
+
+    let additionalParts = [];
+    const varMatch = candidate.match(STAMP_VARIETY_DASH_REGEX);
+    if (varMatch && varMatch.index > 0) {
+        const beforeVar = candidate.slice(0, varMatch.index).trim();
+        const varTail = varMatch[1].trim();
+        if (beforeVar && varTail) {
+            additionalParts.push(varTail);
+            candidate = beforeVar;
+        }
+    }
+
+    const monarchMatch = candidate.match(STAMP_MONARCH_PREFIX_REGEX);
+    if (monarchMatch) {
+        const rem = candidate.slice(monarchMatch[0].length).trim();
+        if (rem) candidate = rem;
+    }
+
+    const leadDashMatch = candidate.match(STAMP_FV_LEADING_DASH_REGEX);
+    if (leadDashMatch) {
+        const rem = candidate.slice(leadDashMatch[0].length).trim();
+        if (rem) candidate = rem;
+    } else {
+        const leadSpMatch = candidate.match(STAMP_FV_LEADING_SPACE_REGEX);
+        if (leadSpMatch) {
+            const rem = candidate.slice(leadSpMatch[0].length).trim();
+            if (rem) candidate = rem.replace(STAMP_ERA_PREFIX_REGEX, "").trim() || rem;
+        }
     }
 
     // Strip trailing face-value clauses like "King George VI - 1/2d", "Fly Agaric - 10p", "Stamp - 2/6"
@@ -233,36 +271,49 @@ function resolveStampName(rawName, series, emission, faceValue) {
         candidate = stripped;
     }
 
+    const additionalJoined = additionalParts.length > 0 ? additionalParts.join("; ") : null;
+
     // If the entire remaining candidate is just a face value or matches the item's faceValue, drop it
     if (STAMP_FV_PURE_REGEX.test(candidate)) {
-        return { subject: null, inferredEmission: null };
+        return { subject: null, additionalText: additionalJoined, inferredEmission: null };
     }
     if (faceValue) {
         const fvClean = String(faceValue).trim().toLowerCase();
         if (fvClean && candidate.toLowerCase() === fvClean) {
-            return { subject: null, inferredEmission: null };
+            return { subject: null, additionalText: additionalJoined, inferredEmission: null };
         }
     }
 
     const candLower = candidate.toLowerCase();
     const emissionLower = sanitizeValue(emission || "").toLowerCase();
     if ((emissionLower && candLower === emissionLower) || STAMP_KNOWN_EMISSIONS[candLower]) {
-        return { subject: null, inferredEmission: STAMP_KNOWN_EMISSIONS[candLower] || null };
+        return { subject: null, additionalText: additionalJoined, inferredEmission: STAMP_KNOWN_EMISSIONS[candLower] || null };
     }
 
     const seriesLower = sanitizeValue(series || "").toLowerCase();
     if (seriesLower) {
+        const seriesNoEra = seriesLower.replace(/\b(?:pre-?decimal|decimal)\s+/g, "");
         if (
             candLower === seriesLower ||
+            candLower === seriesNoEra ||
             seriesLower.indexOf(candLower + " -") === 0 ||
             seriesLower.indexOf(candLower + " –") === 0 ||
-            seriesLower.indexOf(candLower + ":") === 0
+            seriesLower.indexOf(candLower + ":") === 0 ||
+            seriesLower.endsWith("- " + candLower) ||
+            seriesLower.endsWith("– " + candLower) ||
+            seriesNoEra.endsWith("- " + candLower) ||
+            seriesNoEra.endsWith("– " + candLower)
         ) {
-            return { subject: null, inferredEmission: null };
+            return { subject: null, additionalText: additionalJoined, inferredEmission: null };
         }
     }
 
-    return { subject: candidate, inferredEmission: null };
+    if (STAMP_TECHNICAL_SUBJECT_REGEX.test(candidate)) {
+        additionalParts.push(candidate);
+        return { subject: null, additionalText: additionalParts.join("; "), inferredEmission: null };
+    }
+
+    return { subject: candidate, additionalText: additionalJoined, inferredEmission: null };
 }
 
 function parseCSVLine(line, delimiter) {
@@ -467,6 +518,7 @@ function convertColnectCsvToOcf(inputContentsStr) {
 
             let resolvedTitle = name;
             let resolvedSubject = null;
+            let resolvedAdditionalText = null;
             if (categoryId === "stamps") {
                 resolvedTitle = null;
                 const stampNameResult = resolveStampName(
@@ -476,6 +528,7 @@ function convertColnectCsvToOcf(inputContentsStr) {
                     faceValue
                 );
                 resolvedSubject = stampNameResult.subject;
+                resolvedAdditionalText = stampNameResult.additionalText;
                 if (!details["Emission"] && stampNameResult.inferredEmission) {
                     details["Emission"] = stampNameResult.inferredEmission;
                 }
@@ -514,6 +567,7 @@ function convertColnectCsvToOcf(inputContentsStr) {
                 "category": categoryName,
                 "title": resolvedTitle,
                 "subject": resolvedSubject,
+                "additional_text": resolvedAdditionalText,
                 "country": countryName,
                 "issue_date": issuedOn,
                 "issue_date_num": parseDateToNum(issuedOn),

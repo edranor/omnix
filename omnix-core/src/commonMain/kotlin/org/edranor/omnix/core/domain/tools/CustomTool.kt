@@ -102,6 +102,7 @@ data class PluginInputField(
  * @property hook The lifecycle trigger hook associated with this tool.
  * @property outputExtension Optional file extension (e.g. ".tsx") if this tool acts as a report exporter.
  * @property inputFields Optional declarative input schema for standalone/preprocessor plugin execution.
+ * @property categories Optional list of category codes/names this tool applies to (empty = all categories).
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -120,6 +121,7 @@ data class CustomTool(
     val hook: ToolHook = ToolHook.MANUAL,
     val outputExtension: String? = null,
     val inputFields: List<PluginInputField> = emptyList(),
+    val categories: List<String> = emptyList(),
 ) {
     /** Alias for [showInRowMenu] matching row context terminology. */
     val showInRowContext: Boolean get() = showInRowMenu
@@ -140,6 +142,30 @@ data class CustomTool(
     /** True if this tool operates on catalog/inventory items and can appear in item or table context menus. */
     val supportsItemContext: Boolean
         get() = hook != ToolHook.OMC_EXTRACTOR && hook != ToolHook.REPORT_EXPORTER && hook != ToolHook.BASELINE_EXTRACTOR
+
+    /**
+     * Returns true when this tool applies to the given category identifier, code, or name.
+     * Tools with an empty [categories] list apply to all categories.
+     */
+    fun appliesToCategory(vararg categoryHints: String?): Boolean {
+        if (categories.isEmpty()) return true
+        val normalizedHints =
+            categoryHints
+                .filterNotNull()
+                .map { it.trim().lowercase().removePrefix("cat_") }
+                .filter { it.isNotEmpty() }
+        if (normalizedHints.isEmpty()) return true
+        return categories.any { allowed ->
+            val token = allowed.trim().lowercase().removePrefix("cat_")
+            val normToken = token.removeSuffix("s")
+            token.isNotEmpty() &&
+                normalizedHints.any { hint ->
+                    hint == token ||
+                        hint.removeSuffix("s") == normToken ||
+                        (normToken.length >= 3 && hint.contains(normToken))
+                }
+        }
+    }
 
     companion object {
         /**

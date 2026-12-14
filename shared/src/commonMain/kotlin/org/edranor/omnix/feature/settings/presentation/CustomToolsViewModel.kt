@@ -122,6 +122,7 @@ class CustomToolsViewModel(
                             hook = intent.plugin.hook,
                             outputExtension = intent.plugin.outputExtension,
                             inputFields = intent.plugin.inputFields,
+                            categories = intent.plugin.categories,
                         )
                 manager.addTool(tool)
             }

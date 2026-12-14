@@ -147,6 +147,7 @@ class BundledPluginsManager(
             hook = plugin.hook,
             outputExtension = plugin.outputExtension,
             inputFields = plugin.inputFields,
+            categories = plugin.categories,
         )
     }
 
@@ -162,5 +163,20 @@ class BundledPluginsManager(
         configuredTools: List<CustomTool>,
     ): Boolean {
         return configuredTools.any { it.id == plugin.id || (it.name == plugin.name && it.arguments == plugin.arguments) }
+    }
+
+    /**
+     * Backfills default `categories` onto already-installed built-in plugins whose persisted
+     * configuration predates category scoping.
+     */
+    suspend fun syncBuiltInCategories(customToolsManager: CustomToolsManager) {
+        val manifest = getAvailablePlugins().associateBy { it.id }
+        if (manifest.isEmpty()) return
+        for (tool in customToolsManager.tools.value) {
+            val builtIn = manifest[tool.id] ?: continue
+            if (tool.categories.isEmpty() && builtIn.categories.isNotEmpty()) {
+                customToolsManager.updateTool(tool.copy(categories = builtIn.categories))
+            }
+        }
     }
 }

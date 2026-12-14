@@ -363,12 +363,13 @@ Name;Country;Series;Catalog Codes;Issued on;Expiry date;Width;Height;Watermark;F
                 "Mushrooms","United Kingdom","Mushrooms","Sg:GB 1002",1978-09-01,Commemorative,"line 14 x 14 1/4","Brown","Fungi","p - British penny","12","https://colnect.com/en/stamps/stamp/104"
                 "Mushrooms","United Kingdom","","Sg:GB 1003",1978-09-01,Commemorative,"harrow 15 x 14","Blue","Fungi","p - British penny","15","https://colnect.com/en/stamps/stamp/105"
                 "World Cup - 1966","United Kingdom","Sports","Sg:GB 1004",1966-06-01,Commemorative,"14x14","Red","Sports","d - British penny","4","https://colnect.com/en/stamps/stamp/106"
+                "Overprint black on New Zealand stamp","Cook Islands","Airmail","Sg:CK C9A",1932-01-01,Air Mail,"14x14","Black","Overprints","d - British penny","2","https://colnect.com/en/stamps/stamp/107"
                 "END of Colnect list"
                 """.trimIndent()
 
             val result = importer.importCsv(csvContent, "colnect_stamps_subject_test.csv")
             assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
-            assertEquals(6, result.importedCount)
+            assertEquals(7, result.importedCount)
 
             val items = ReferenceItemsRepository(database, driver).getAllReferenceItems().first()
             val byRef = items.associateBy { it.dataSourceItemId }
@@ -404,5 +405,10 @@ Name;Country;Series;Catalog Codes;Issued on;Expiry date;Width;Height;Watermark;F
             val worldCup = byRef["106"]!!
             assertEquals(null, worldCup.title)
             assertEquals("World Cup - 1966", worldCup.subject)
+
+            val overprint = byRef["107"]!!
+            assertEquals(null, overprint.title)
+            assertEquals(null, overprint.subject)
+            assertEquals("Overprint black on New Zealand stamp", overprint.additionalText)
         }
 }

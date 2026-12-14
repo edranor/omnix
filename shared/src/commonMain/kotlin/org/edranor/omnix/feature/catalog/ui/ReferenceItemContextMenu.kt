@@ -337,7 +337,12 @@ fun ReferenceItemContextMenu(
                 )
             }
 
-            val visibleTools = tools.filter { it.supportsItemContext && it.showInRowMenu }
+            val visibleTools =
+                tools.filter {
+                    it.supportsItemContext &&
+                        it.showInRowMenu &&
+                        it.appliesToCategory(item.categoryId?.value, item.categoryCode, item.categoryName)
+                }
             if (visibleTools.isNotEmpty() && onExecuteTool != null) {
                 androidx.compose.material3.HorizontalDivider(
                     modifier = Modifier.padding(vertical = org.edranor.omnix.theme.Dimens.paddingSmall),

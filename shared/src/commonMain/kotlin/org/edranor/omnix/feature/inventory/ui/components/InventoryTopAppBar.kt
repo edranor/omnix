@@ -426,10 +426,12 @@ fun InventoryTopAppBar(
                             onDismissMenu = { showMoreActionsMenu = false },
                         )
 
+                        val activeCat = categories.find { it.id == activeCategoryId }
                         OverflowPluginsMenuSection(
                             tools = customTools,
                             onDismissMenu = { showMoreActionsMenu = false },
                             onExecuteTool = onExecuteBulkTool,
+                            activeCategoryHints = listOfNotNull(activeCategoryId, activeCat?.code, activeCat?.name),
                         )
 
                         HorizontalDivider()

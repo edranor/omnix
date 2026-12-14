@@ -270,7 +270,14 @@ private fun ItemDetailsMoreMenu(
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val externalUrl = item?.getExternalUrl()
-    val visibleTools = remember(tools) { tools.filter { it.supportsItemContext && it.showInDetailContext } }
+    val visibleTools =
+        remember(tools, item?.categoryId, item?.categoryCode, item?.categoryName) {
+            tools.filter {
+                it.supportsItemContext &&
+                    it.showInDetailContext &&
+                    it.appliesToCategory(item?.categoryId?.value, item?.categoryCode, item?.categoryName)
+            }
+        }
     val tracker =
         activeItemTracker ?: org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<ActiveItemTracker>()
 
