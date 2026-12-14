@@ -258,11 +258,12 @@ def main():
             item_id = item.get("id") or item.get("sku")
             cleaned, changes = StampSanitizer.sanitize_item(item)
             if changes:
-                modified_count += 1
                 item_updates = _build_item_updates(item, cleaned)
-                if item_id:
-                    bulk_updates[str(item_id)] = item_updates
-                single_updates = item_updates
+                if item_updates:
+                    modified_count += 1
+                    if item_id:
+                        bulk_updates[str(item_id)] = item_updates
+                    single_updates = item_updates
 
         if modified_count > 0:
             msg = f"Successfully sanitized {modified_count} stamp(s)."

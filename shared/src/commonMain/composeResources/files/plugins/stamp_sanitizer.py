@@ -59,6 +59,10 @@ class StampSanitizer:
         re.IGNORECASE,
     )
     _MULTI_SPACE_RE = re.compile(r"\s{2,}")
+    _PAREN_OPEN_SPACE_RE = re.compile(r"\(\s+")
+    _PAREN_CLOSE_SPACE_RE = re.compile(r"\s+\)")
+    _SPLIT_ADD_RE = re.compile(r"\s*[;|]\s*")
+    _SERIES_ERA_RE = re.compile(r"\b(?:pre-?decimal|decimal)\s+", re.IGNORECASE)
 
     # Face value patterns (require currency symbol, unit, or fraction so years like "- 1966" are preserved)
     _FV_CORE_PAT = (
@@ -99,16 +103,20 @@ class StampSanitizer:
         re.IGNORECASE,
     )
 
-    # Technical/variety keywords shared by parenthetical and dash-suffix extractors
+    # Technical/variety keywords shared by parenthetical and dash-suffix extractors (word-bounded to avoid false positives like Blue Gum / Woodblock / Perfect / Soldier)
     _VARIETY_KEYWORDS_PAT = (
-        r"watermark|wmk|phosphor|graphite|perf(?:oration)?|imperf|overprint|ovpt|"
-        r"surcharge|booklet|coil|mini(?:ature)?\s*sheet|se-tenant|gutter|plate\s*\d+|die\s*[ivx\d]+|"
-        r"type\s*[ivx\d]+|sideways|inverted|upright|chalky|ordinary\s*paper|glazed|gum|fluor|"
-        r"tête-bêche|tete-beche|pair|block|strip|fdc|bisect|half\s+on\s+cover|on\s+cover|on\s+piece"
+        r"\b(?:watermark(?:ed)?|wmk\.?|phosphor(?:ized)?|graphite|perf(?:oration)?\.?(?=\s*\d|\b)|imperf(?:orate|\.)?|"
+        r"overprint(?:ed)?|ovpt\.?|surcharg(?:e|ed)|booklet\s+pane|coil\s+(?:strip|join|leader|stamp)|"
+        r"mini(?:ature)?\s*sheet|se-tenant|gutter\s+(?:pair|block)|plate\s*\d+|die\s+[ivx\d]+|"
+        r"type\s+[ivx\d]+|sideways\s+watermark|inverted\s+(?:watermark|overprint|center|frame)|"
+        r"upright\s+watermark|chalky\s+paper|ordinary\s+paper|glazed\s+paper|"
+        r"(?:original|mint|no|arabic|pva|dextrin|tropical)\s+gum|fluorescent\s+paper|"
+        r"tête-bêche|tete-beche|(?:horizontal|vertical|gutter|se-tenant|coil|imperforate)\s+pair|"
+        r"block\s+of\s+\d+|strip\s+of\s+\d+|fdc|bisect(?:ed)?|half\s+on\s+cover|on\s+cover|on\s+piece)\b"
     )
-    _VARIETY_PAREN_RE = re.compile(r"\(\s*([^()]*(?:" + _VARIETY_KEYWORDS_PAT + r")[^()]*)\s*\)", re.IGNORECASE)
+    _VARIETY_PAREN_RE = re.compile(r"\(\s*([^()]*" + _VARIETY_KEYWORDS_PAT + r"[^()]*)\s*\)", re.IGNORECASE)
     _VARIETY_TRAILING_DASH_RE = re.compile(
-        r"\s*[-–—]\s*((?:[^-–—]*)(?:" + _VARIETY_KEYWORDS_PAT + r")(?:[^-–—]*))\s*$",
+        r"\s*[-–—]\s*([^-–—]*" + _VARIETY_KEYWORDS_PAT + r"[^-–—]*)\s*$",
         re.IGNORECASE,
     )
 
@@ -155,8 +163,8 @@ class StampSanitizer:
         s = cls._BBCODE_RE.sub("", s)
         s = s.replace("\u00a0", " ")
         s = s.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
-        s = re.sub(r"\(\s+", "(", s)
-        s = re.sub(r"\s+\)", ")", s)
+        s = cls._PAREN_OPEN_SPACE_RE.sub("(", s)
+        s = cls._PAREN_CLOSE_SPACE_RE.sub(")", s)
         s = s.strip().lstrip("%")
         s = cls._MULTI_SPACE_RE.sub(" ", s).strip()
         return s
@@ -268,7 +276,7 @@ class StampSanitizer:
         parts: List[str] = []
         seen = set()
         if existing:
-            for chunk in re.split(r"\s*[;|]\s*", cls.clean_text_hygiene(existing)):
+            for chunk in cls._SPLIT_ADD_RE.split(cls.clean_text_hygiene(existing)):
                 c = chunk.strip()
                 if c and c.lower() not in seen:
                     seen.add(c.lower())
@@ -294,7 +302,7 @@ class StampSanitizer:
         ser_l = cls.clean_text_hygiene(series).lower()
         if not ser_l:
             return False
-        ser_no_era = re.sub(r"\b(?:pre-?decimal|decimal)\s+", "", ser_l)
+        ser_no_era = cls._SERIES_ERA_RE.sub("", ser_l)
         return any(
             s == cand_l
             or s.startswith(cand_l + " -")
@@ -325,6 +333,47 @@ class StampSanitizer:
             if fv_clean:
                 s = re.sub(r"(?i)^" + re.escape(fv_clean) + r"(?:\s*[-–—,:]\s*|\s+)", "", s).strip()
         return s.strip(" -–—,:")
+
+    @classmethod
+    def _classify_stamp_text(
+        cls,
+        raw_text: str,
+        country_name: Optional[str],
+        issue_year: Optional[int],
+        eff_fv: Optional[str],
+        series: Optional[str],
+        section_name: Optional[str],
+        emission: Optional[str],
+    ) -> Tuple[str, Optional[str], List[str], Optional[str]]:
+        """
+        Cleans and classifies a stamp title/subject candidate into:
+        (kind, cleaned_text, extracted_varieties, inferred_emission)
+        where kind is one of: 'empty', 'emission', 'redundant', 'technical', 'subject'.
+        """
+        work, varieties = cls._strip_noise_and_extract_varieties(raw_text)
+        work = cls._strip_redundant_prefixes(work, country_name, issue_year, eff_fv)
+        work = cls._MULTI_SPACE_RE.sub(" ", work).strip(" -–—,:/|")
+
+        cand_lower = work.lower()
+        if (
+            not work
+            or cand_lower == "unknown item"
+            or bool(cls._FV_PURE_RE.match(work))
+            or (eff_fv is not None and cand_lower == eff_fv.lower())
+        ):
+            return "empty", None, varieties, None
+
+        emission_lower = cls.clean_text_hygiene(emission).lower() if emission else ""
+        if (emission_lower and cand_lower == emission_lower) or (cand_lower in cls.KNOWN_EMISSIONS):
+            return "emission", None, varieties, cls.KNOWN_EMISSIONS.get(cand_lower)
+
+        if cls._is_redundant_with_series(work, series, section_name):
+            return "redundant", None, varieties, None
+
+        if cls._TECHNICAL_SUBJECT_RE.match(work):
+            return "technical", work, varieties, None
+
+        return "subject", work, varieties, None
 
     @classmethod
     def sanitize_item(cls, item: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
@@ -404,6 +453,9 @@ class StampSanitizer:
         series = details.get("Series")
         emission = details.get("Emission")
 
+        subject_set_from_title = False
+        has_derived_components = bool(issue_year or eff_fv)
+
         if isinstance(orig_title, str) and orig_title.strip():
             work = cls.clean_text_hygiene(orig_title)
             if work.lower() in cls.PRESERVED_ICONIC_TITLES:
@@ -411,84 +463,69 @@ class StampSanitizer:
                     cleaned["title"] = work
                     changes.append(f"Cleaned iconic title hygiene: '{orig_title}' -> '{work}'")
             else:
-                work, title_varieties = cls._strip_noise_and_extract_varieties(work)
+                kind, classified_text, title_varieties, inferred_emission = cls._classify_stamp_text(
+                    work, country_name, issue_year, eff_fv, series, section_name, emission
+                )
                 extracted_varieties.extend(title_varieties)
 
-                # Strip leading redundant country / year / face value
-                work = cls._strip_redundant_prefixes(work, country_name, issue_year, eff_fv)
-                work = cls._MULTI_SPACE_RE.sub(" ", work).strip(" -–—,:/|")
-
-                cand_lower = work.lower()
-                is_empty_or_fv = (
-                    not work
-                    or cand_lower == "unknown item"
-                    or bool(cls._FV_PURE_RE.match(work))
-                    or (eff_fv is not None and cand_lower == eff_fv.lower())
-                )
-
-                emission_lower = cls.clean_text_hygiene(emission).lower() if emission else ""
-                is_emission = (emission_lower and cand_lower == emission_lower) or (cand_lower in cls.KNOWN_EMISSIONS)
-
-                has_derived_components = bool(issue_year or eff_fv)
-
-                if is_empty_or_fv:
+                if kind == "empty":
                     if has_derived_components:
                         cleaned["title"] = None
                         changes.append(f"Cleared redundant title: '{orig_title}'")
-                elif is_emission:
-                    if not details.get("Emission") and cand_lower in cls.KNOWN_EMISSIONS:
-                        details["Emission"] = cls.KNOWN_EMISSIONS[cand_lower]
+                elif kind == "emission":
+                    if not details.get("Emission") and inferred_emission:
+                        details["Emission"] = inferred_emission
                         details_changed = True
-                        changes.append(f"Inferred details['Emission'] = '{details['Emission']}' from title")
+                        changes.append(f"Inferred details['Emission'] = '{inferred_emission}' from title")
                     if has_derived_components:
                         cleaned["title"] = None
                         changes.append(f"Cleared emission-only title: '{orig_title}'")
-                elif cls._is_redundant_with_series(work, series, section_name):
+                elif kind == "redundant":
                     if has_derived_components:
                         cleaned["title"] = None
                         changes.append(f"Cleared series/section-redundant title: '{orig_title}'")
-                else:
-                    # Technical/overprint/surcharge descriptions belong in additionalText, not subject
-                    if has_derived_components and cls._TECHNICAL_SUBJECT_RE.match(work):
-                        extracted_varieties.append(work)
-                        cleaned["title"] = None
-                        changes.append(f"Moved technical/overprint title '{work}' to additionalText and cleared title")
-                    elif has_derived_components:
-                        if not curr_subject:
-                            curr_subject = work
-                            cleaned["subject"] = curr_subject
-                            changes.append(f"Moved title subject '{work}' to core subject and cleared title")
-                        else:
-                            changes.append(f"Cleared redundant title '{orig_title}' (subject already set)")
-                        cleaned["title"] = None
-                    elif work != orig_title:
-                        cleaned["title"] = work
-                        changes.append(f"Cleaned title: '{orig_title}' -> '{work}'")
+                elif kind == "technical" and has_derived_components and classified_text:
+                    extracted_varieties.append(classified_text)
+                    cleaned["title"] = None
+                    changes.append(f"Moved technical/overprint title '{classified_text}' to additionalText and cleared title")
+                elif has_derived_components and classified_text:
+                    if not curr_subject:
+                        curr_subject = classified_text
+                        cleaned["subject"] = curr_subject
+                        subject_set_from_title = True
+                        changes.append(f"Moved title subject '{classified_text}' to core subject and cleared title")
+                    else:
+                        changes.append(f"Cleared redundant title '{orig_title}' (subject already set)")
+                    cleaned["title"] = None
+                elif classified_text and classified_text != orig_title:
+                    cleaned["title"] = classified_text
+                    changes.append(f"Cleaned title: '{orig_title}' -> '{classified_text}'")
 
-        # 6. Clean noise/varieties/trailing face value from existing core subject if present
-        if curr_subject:
-            subj_clean, subj_varieties = cls._strip_noise_and_extract_varieties(curr_subject)
+        # 6. Clean & classify pre-existing core subject (skip if Step 5 just set it)
+        if curr_subject and not subject_set_from_title:
+            kind, classified_text, subj_varieties, inferred_emission = cls._classify_stamp_text(
+                curr_subject, country_name, issue_year, eff_fv, series, section_name, emission
+            )
             extracted_varieties.extend(subj_varieties)
-            subj_lower = subj_clean.lower() if subj_clean else ""
-            if subj_lower in cls.KNOWN_EMISSIONS:
-                if not details.get("Emission"):
-                    details["Emission"] = cls.KNOWN_EMISSIONS[subj_lower]
+            if kind in ("empty", "redundant"):
+                changes.append(f"Cleared redundant subject: '{curr_subject}'")
+                curr_subject = None
+                cleaned["subject"] = None
+            elif kind == "emission":
+                if not details.get("Emission") and inferred_emission:
+                    details["Emission"] = inferred_emission
                     details_changed = True
-                changes.append(f"Cleared emission-only subject '{curr_subject}' (Emission='{cls.KNOWN_EMISSIONS[subj_lower]}')")
+                changes.append(f"Cleared emission-only subject '{curr_subject}'")
                 curr_subject = None
                 cleaned["subject"] = None
-            elif subj_clean and cls._TECHNICAL_SUBJECT_RE.match(subj_clean):
-                extracted_varieties.append(subj_clean)
-                changes.append(f"Moved technical/overprint subject '{subj_clean}' to additionalText and cleared subject")
+            elif kind == "technical" and classified_text:
+                extracted_varieties.append(classified_text)
+                changes.append(f"Moved technical/overprint subject '{classified_text}' to additionalText and cleared subject")
                 curr_subject = None
                 cleaned["subject"] = None
-            elif subj_clean and cls._is_redundant_with_series(subj_clean, series, section_name):
-                changes.append(f"Cleared series/section-redundant subject: '{curr_subject}'")
-                curr_subject = None
-                cleaned["subject"] = None
-            elif subj_clean != curr_subject:
-                changes.append(f"Cleaned core subject: '{curr_subject}' -> '{subj_clean or None}'")
-                curr_subject = subj_clean or None
+            elif classified_text != curr_subject:
+                changes.append(f"Cleaned core subject: '{curr_subject}' -> '{classified_text}'")
+                curr_subject = classified_text
                 cleaned["subject"] = curr_subject
 
         # 7. Merge extracted varieties into additionalText

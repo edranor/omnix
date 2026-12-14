@@ -306,6 +306,78 @@ class TestStampSanitizer(unittest.TestCase):
         })
         self.assertEqual(vc338["subject"], "Lobster Claw (Heliconia rostrata)")
 
+    def test_variety_keywords_avoid_pictorial_false_positives(self):
+        pictorial_cases = [
+            "Australian Flora - Blue Gum",
+            "Art - Woodblock Print",
+            "Sports - Perfect 10",
+            "WWII - Soldier 1945",
+        ]
+        for idx, text in enumerate(pictorial_cases):
+            cleaned, _ = StampSanitizer.sanitize_item({
+                "id": f"fp_{idx}",
+                "title": text,
+                "subject": None,
+                "issueYear": 1975,
+                "faceValue": "10p",
+                "additionalText": None,
+                "details": {},
+            })
+            self.assertIsNone(cleaned["title"], msg=text)
+            self.assertEqual(cleaned["subject"], text, msg=text)
+            self.assertIsNone(cleaned.get("additionalText"), msg=text)
+
+        # Positive cases still route real varieties to additionalText
+        orig_gum, _ = StampSanitizer.sanitize_item({
+            "id": "pos_gum",
+            "title": None,
+            "subject": "Queen Elizabeth II (Original Gum)",
+            "sectionName": "Elizabeth II",
+            "issueYear": 1953,
+            "faceValue": "2d",
+            "additionalText": None,
+            "details": {},
+        })
+        self.assertIsNone(orig_gum["subject"])
+        self.assertEqual(orig_gum["additionalText"], "Original Gum")
+
+        blk4, _ = StampSanitizer.sanitize_item({
+            "id": "pos_blk",
+            "title": None,
+            "subject": "Penny Red - Block of 4",
+            "issueYear": 1841,
+            "faceValue": "1d",
+            "additionalText": None,
+            "details": {},
+        })
+        self.assertEqual(blk4["subject"], "Penny Red")
+        self.assertEqual(blk4["additionalText"], "Block of 4")
+
+    def test_existing_subject_strips_redundant_prefix_and_clears_pure_face_value(self):
+        pure_fv, changes_fv = StampSanitizer.sanitize_item({
+            "id": "subj_fv",
+            "title": None,
+            "subject": "1/2d",
+            "countryName": "Great Britain",
+            "issueYear": 1937,
+            "faceValue": "½d",
+            "details": {},
+        })
+        self.assertIsNone(pure_fv["subject"])
+        self.assertTrue(changes_fv)
+
+        prefixed, changes_pref = StampSanitizer.sanitize_item({
+            "id": "subj_pref",
+            "title": None,
+            "subject": "Great Britain 1953 2½d Coronation",
+            "countryName": "Great Britain",
+            "issueYear": 1953,
+            "faceValue": "2½d",
+            "details": {"Series": "Coronation 1953"},
+        })
+        self.assertEqual(prefixed["subject"], "Coronation")
+        self.assertTrue(changes_pref)
+
     def test_plugin_ipc_batch_mode_and_skips_coins(self):
         plugin_script = PLUGINS_DIR / "stamp_sanitizer_plugin.py"
         payload = {
