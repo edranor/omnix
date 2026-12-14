@@ -156,6 +156,110 @@ function sanitizeValue(inputVal) {
     return cleaned;
 }
 
+function normalizeStampPerforation(rawPerf) {
+    if (!rawPerf) return "";
+    let perf = sanitizeValue(rawPerf);
+    if (!perf) return "";
+    perf = perf.replace(/(\d+)\s+1\/2\b/g, "$1½")
+        .replace(/(\d+)\s+1\/4\b/g, "$1¼")
+        .replace(/(\d+)\s+3\/4\b/g, "$1¾")
+        .replace(/(\d+)\s+1\/3\b/g, "$1⅓")
+        .replace(/(\d+)\s+2\/3\b/g, "$1⅔");
+    perf = perf.replace(/(\d+(?:[.,]\d+|[½¼¾⅓⅔])?)\s*[xX]\s*(\d+(?:[.,]\d+|[½¼¾⅓⅔])?)/g, "$1 × $2");
+    perf = perf.replace(/^imperforate\b/i, "Imperforate")
+        .replace(/^imperf(?:\.|\b)/i, "Imperforate")
+        .replace(/^comb\b/i, "Comb")
+        .replace(/^line\b/i, "Line")
+        .replace(/^harrow\b/i, "Harrow")
+        .replace(/^roulette\b/i, "Roulette")
+        .replace(/^serpentine\b/i, "Serpentine")
+        .replace(/^die\s*cut\b/i, "Die Cut")
+        .replace(/^syncopated\b/i, "Syncopated")
+        .replace(/^pin\b/i, "Pin");
+    return perf.replace(/\s{2,}/g, " ").trim();
+}
+
+function normalizeCommaList(rawList) {
+    if (!rawList) return "";
+    const parts = sanitizeValue(rawList).split(",");
+    const seen = {};
+    const out = [];
+    for (let i = 0; i < parts.length; i++) {
+        const token = parts[i].trim();
+        if (!token) continue;
+        const key = token.toLowerCase();
+        if (!seen[key]) {
+            seen[key] = true;
+            out.push(token);
+        }
+    }
+    return out.join(", ");
+}
+
+// Precompiled stamp normalization constants (avoid per-row allocations)
+var STAMP_FV_TRAILING_REGEX = /\s*[-–—,:]\s*(?:(?:£|\$|€)\s*\d+(?:[.,]\d+|\/\d+|[½¼¾⅓⅔])?|\d+\s*\/\s*\d+(?:\s*(?:d|p|s))?|[½¼¾⅓⅔]\s*(?:d|p|c|s)?|\d+(?:[.,]\d+|[½¼¾⅓⅔])?\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr|st|nd))\s*$/i;
+var STAMP_FV_PURE_REGEX = /^(?:(?:£|\$|€)\s*\d+(?:[.,]\d+|\/\d+|[½¼¾⅓⅔])?|\d+\s*\/\s*\d+(?:\s*(?:d|p|s))?|[½¼¾⅓⅔]\s*(?:d|p|c|s)?|\d+(?:[.,]\d+|[½¼¾⅓⅔])?\s*(?:d|p|c|ct|cts|s|f|fr|pf|kr|st|nd))$/i;
+var STAMP_KNOWN_EMISSIONS = {
+    "postage due": "Postage Due",
+    "definitive": "Definitive",
+    "commemorative": "Commemorative",
+    "air mail": "Air Mail",
+    "airmail": "Air Mail",
+    "official": "Official",
+    "semi-postal": "Semi-Postal",
+    "parcel post": "Parcel Post",
+    "newspaper": "Newspaper",
+    "express": "Express",
+    "special delivery": "Special Delivery",
+    "registration": "Registration",
+    "war tax": "War Tax",
+    "revenue": "Revenue"
+};
+
+function resolveStampName(rawName, series, emission, faceValue) {
+    let candidate = sanitizeValue(rawName || "");
+    if (!candidate || candidate.toLowerCase() === "unknown item") {
+        return { subject: null, inferredEmission: null };
+    }
+
+    // Strip trailing face-value clauses like "King George VI - 1/2d", "Fly Agaric - 10p", "Stamp - 2/6"
+    const stripped = candidate.replace(STAMP_FV_TRAILING_REGEX, "").trim();
+    if (stripped.length > 0) {
+        candidate = stripped;
+    }
+
+    // If the entire remaining candidate is just a face value or matches the item's faceValue, drop it
+    if (STAMP_FV_PURE_REGEX.test(candidate)) {
+        return { subject: null, inferredEmission: null };
+    }
+    if (faceValue) {
+        const fvClean = String(faceValue).trim().toLowerCase();
+        if (fvClean && candidate.toLowerCase() === fvClean) {
+            return { subject: null, inferredEmission: null };
+        }
+    }
+
+    const candLower = candidate.toLowerCase();
+    const emissionLower = sanitizeValue(emission || "").toLowerCase();
+    if ((emissionLower && candLower === emissionLower) || STAMP_KNOWN_EMISSIONS[candLower]) {
+        return { subject: null, inferredEmission: STAMP_KNOWN_EMISSIONS[candLower] || null };
+    }
+
+    const seriesLower = sanitizeValue(series || "").toLowerCase();
+    if (seriesLower) {
+        if (
+            candLower === seriesLower ||
+            seriesLower.indexOf(candLower + " -") === 0 ||
+            seriesLower.indexOf(candLower + " –") === 0 ||
+            seriesLower.indexOf(candLower + ":") === 0
+        ) {
+            return { subject: null, inferredEmission: null };
+        }
+    }
+
+    return { subject: candidate, inferredEmission: null };
+}
+
 function parseCSVLine(line, delimiter) {
     if (!delimiter) delimiter = ',';
     const result = [];
@@ -342,10 +446,33 @@ function convertColnectCsvToOcf(inputContentsStr) {
             const excludedKeys = ["Name", "Country", "Issued on", "FaceValue", "Currency", "List", "Quantity", "Condition", "Public Note", "Private Note", "Catalog Codes"];
             for (const k in row) {
                 if (!excludedKeys.includes(k) && row[k]) {
-                    const sanitized = sanitizeValue(row[k]);
+                    let sanitized = sanitizeValue(row[k]);
+                    if (categoryId === "stamps" && sanitized) {
+                        if (k === "Perforation") {
+                            sanitized = normalizeStampPerforation(sanitized);
+                        } else if (k === "Colors" || k === "Themes") {
+                            sanitized = normalizeCommaList(sanitized);
+                        }
+                    }
                     if (sanitized) {
                         details[k] = sanitized;
                     }
+                }
+            }
+
+            let resolvedTitle = name;
+            let resolvedSubject = null;
+            if (categoryId === "stamps") {
+                resolvedTitle = null;
+                const stampNameResult = resolveStampName(
+                    row["Name"],
+                    details["Series"] || row["Series"],
+                    details["Emission"] || row["Emission"],
+                    faceValue
+                );
+                resolvedSubject = stampNameResult.subject;
+                if (!details["Emission"] && stampNameResult.inferredEmission) {
+                    details["Emission"] = stampNameResult.inferredEmission;
                 }
             }
 
@@ -380,7 +507,8 @@ function convertColnectCsvToOcf(inputContentsStr) {
 
             const ocfItem = {
                 "category": categoryName,
-                "title": name,
+                "title": resolvedTitle,
+                "subject": resolvedSubject,
                 "country": countryName,
                 "issue_date": issuedOn,
                 "issue_date_num": parseDateToNum(issuedOn),

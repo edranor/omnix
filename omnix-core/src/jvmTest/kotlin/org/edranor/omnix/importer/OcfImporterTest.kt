@@ -2706,4 +2706,54 @@ class OcfImporterTest {
             assertTrue(resAll.errors.isEmpty(), "Unexpected errors: ${resAll.errors}")
             assertEquals(5, resAll.importedCount)
         }
+
+    @Test
+    fun testOcfSubjectFieldImportAndValidation() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val database = OmnixDatabase(driver)
+            val importer = OcfQuickJsImporter(createJsonImporter(database, driver))
+
+            val payload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "source": "Colnect",
+                  "source_id": "src_colnect",
+                  "category": "Stamps",
+                  "items": [
+                    {
+                      "source_ref": "st_1",
+                      "title": null,
+                      "subject": "Fly Agaric",
+                      "country": "Great Britain",
+                      "year": 1978,
+                      "face_value": "10p"
+                    },
+                    {
+                      "source_ref": "st_2",
+                      "title": null,
+                      "country": "Great Britain",
+                      "year": 1982,
+                      "face_value": "15p",
+                      "details": { "Subject": "HMS Victory" }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importOcf(payload, "stamps_subject.json")
+            assertTrue(result.errors.isEmpty(), "Unexpected errors: ${result.errors}")
+            assertEquals(2, result.importedCount)
+
+            val items = ReferenceItemsRepository(database, driver).getAllReferenceItems().first()
+            val byRef = items.associateBy { it.dataSourceItemId }
+            assertEquals("Fly Agaric", byRef["st_1"]?.subject)
+            assertEquals(null, byRef["st_1"]?.title)
+            assertEquals("HMS Victory", byRef["st_2"]?.subject)
+            assertEquals(null, byRef["st_2"]?.title)
+            assertTrue("Subject" !in (byRef["st_2"]?.details ?: emptyMap()))
+        }
 }

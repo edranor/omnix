@@ -1308,11 +1308,12 @@ function processOcfContents(inputStr, options) {
         }
 
         var hasTitleId = Boolean(vItem.title !== undefined && vItem.title !== null && String(vItem.title).trim() !== "");
+        var hasSubjectId = Boolean(vItem.subject !== undefined && vItem.subject !== null && String(vItem.subject).trim() !== "");
         var hasDenomId = Boolean((vItem.denomination && String(vItem.denomination).trim() !== "") || (vItem.denominationName && String(vItem.denominationName).trim() !== ""));
         var hasFvId = Boolean((vItem.face_value && String(vItem.face_value).trim() !== "") || (vItem.faceValue && String(vItem.faceValue).trim() !== ""));
         var hasCountryYearId = Boolean(vCountryStr && !isPseudoCountry(vCountryStr) && hasValidYr);
-        if (!hasTitleId && !hasDenomId && !hasFvId && !hasCountryYearId) {
-            validationErrors.push(itemLabel + ": unidentifiable item (requires 'title', 'denomination', 'face_value', or 'country' with a valid year)");
+        if (!hasTitleId && !hasSubjectId && !hasDenomId && !hasFvId && !hasCountryYearId) {
+            validationErrors.push(itemLabel + ": unidentifiable item (requires 'title', 'subject', 'denomination', 'face_value', or 'country' with a valid year)");
         }
 
         if (vItem.inventory !== undefined && vItem.inventory !== null && (typeof vItem.inventory !== 'object' || Array.isArray(vItem.inventory))) {
@@ -1694,6 +1695,11 @@ function processOcfContents(inputStr, options) {
 
         var rawTitle = (raw.title !== undefined && raw.title !== null) ? String(raw.title).trim() : "";
         var title = rawTitle.length > 0 ? sanitizeValue(rawTitle) : null;
+        var rawSubjectVal = (raw.subject !== undefined && raw.subject !== null) ? raw.subject :
+                            ((raw.Subject !== undefined && raw.Subject !== null) ? raw.Subject :
+                            (raw.details && typeof raw.details === "object" ? (raw.details.Subject || raw.details.subject || "") : ""));
+        var rawSubject = sanitizeValue(rawSubjectVal);
+        var itemSubject = rawSubject.length > 0 ? rawSubject : null;
 
         var rawAdditionalText = sanitizeValue(raw.additional_text || raw.additionalText || "");
         var notes = sanitizeValue(raw.description_clean || raw.description || "");
@@ -1832,6 +1838,8 @@ function processOcfContents(inputStr, options) {
             }
         }
         delete details["Notes"];
+        delete details["Subject"];
+        delete details["subject"];
 
         if (raw.condition_grade) details["Grade"] = sanitizeValue(raw.condition_grade);
         if (raw.status) details["Status"] = String(raw.status).trim();
@@ -2126,6 +2134,7 @@ function processOcfContents(inputStr, options) {
                 "sectionName": resolvedSectionName,
                 "sectionDisplayName": resolvedSectionName,
                 "title": finalTitle,
+                "subject": itemSubject,
                 "issueYear": year,
                 "issueDate": itemIssueDate,
                 "issueDateNum": itemIssueDateNum,

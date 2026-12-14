@@ -77,7 +77,8 @@ class CustomQuickJsImporterTest {
             val itemsRepo = ReferenceItemsRepository(database, driver)
             val items = itemsRepo.getAllReferenceItems().first()
             assertEquals(1, items.size)
-            assertEquals("King George VI", items[0].title)
+            assertEquals(null, items[0].title)
+            assertEquals(null, items[0].subject)
         }
 
     @Test
@@ -257,7 +258,7 @@ class CustomQuickJsImporterTest {
             val customJs =
                 """
                 function cleanItem(item) {
-                    if (item.item && item.item.title === "King George VI") {
+                    if (item.item && item.item.details && item.item.details.Series === "King George VI - Definitives") {
                         item.item.title = "King George VI (Cleaned)";
                         item.item.faceValue = "5s Pre-Decimal";
                     }
@@ -294,7 +295,7 @@ class CustomQuickJsImporterTest {
             val customJs =
                 """
                 function cleanItem(item) {
-                    if (item.item && item.item.title === "King George VI") {
+                    if (item.item && item.item.details && item.item.details.Series === "King George VI - Definitives") {
                         return null;
                     }
                     return item;
@@ -360,23 +361,23 @@ class CustomQuickJsImporterTest {
             val items = itemsRepo.getAllReferenceItems().first()
             assertEquals(5, items.size)
 
-            val item26 = items.first { it.title == "Stamp 2/6" }
+            val item26 = items.first { it.dataSourceItemId == "1" }
             assertEquals("2/6", item26.faceValue)
             assertEquals(30.0, item26.faceValueNum)
 
-            val item10s = items.first { it.title == "Stamp 10/-" }
+            val item10s = items.first { it.dataSourceItemId == "2" }
             assertEquals("10/-", item10s.faceValue)
             assertEquals(120.0, item10s.faceValueNum)
 
-            val itemHalfD = items.first { it.title == "Stamp 1/2d" }
+            val itemHalfD = items.first { it.dataSourceItemId == "3" }
             assertEquals("½d", itemHalfD.faceValue)
             assertEquals(0.5, itemHalfD.faceValueNum)
 
-            val itemPound = items.first { it.title == "Stamp £1" }
+            val itemPound = items.first { it.dataSourceItemId == "4" }
             assertEquals("£1", itemPound.faceValue)
             assertEquals(240.0, itemPound.faceValueNum)
 
-            val itemDecimal = items.first { it.title == "Stamp 5p Decimal" }
+            val itemDecimal = items.first { it.dataSourceItemId == "5" }
             assertEquals("5p", itemDecimal.faceValue)
             assertEquals(5.0, itemDecimal.faceValueNum)
         }

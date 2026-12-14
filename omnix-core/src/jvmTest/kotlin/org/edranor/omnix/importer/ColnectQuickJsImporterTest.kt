@@ -170,7 +170,9 @@ Name;Country;Series;Catalog Codes;Issued on;Expiry date;Width;Height;Watermark;F
             val itemsRepo = ReferenceItemsRepository(database, driver)
             val items = itemsRepo.getAllReferenceItems().first()
             assertEquals(1, items.size)
-            assertEquals("King George VI", items[0].title)
+            assertEquals(null, items[0].title)
+            assertEquals(null, items[0].subject)
+            assertEquals("Comb 15 × 14", items[0].details["Perforation"])
 
             // Verify locations were seeded and their foreign keys to category_schema are valid
             val locations = database.collectiblesQueries.getAllLocations().executeAsList()
@@ -340,5 +342,67 @@ Name;Country;Series;Catalog Codes;Issued on;Expiry date;Width;Height;Watermark;F
                 )
             assertTrue(resWithVariants.errors.isEmpty(), "Import errors: ${resWithVariants.errors}")
             assertEquals(5, resWithVariants.importedCount)
+        }
+
+    @Test
+    fun testColnectStampNameRoutingAndFieldNormalization() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val database = OmnixDatabase(driver)
+            val importer = ColnectQuickJsImporter(createJsonImporter(database, driver))
+
+            val csvContent =
+                """
+                "Stamps on Colnect","List exported on 2026-01-01"
+                Name,Country,Series,"Catalog Codes","Issued on",Emission,Perforation,Colors,Themes,Currency,FaceValue,Link
+                "King George VI - 1/2d","United Kingdom","King George VI - Definitives","Sg:GB 462",1937-05-10,Definitive,"comb 14 1/2 x 14","Green,Yellow , green","Royalty,Kings,royalty","d - British penny","1/2","https://colnect.com/en/stamps/stamp/101"
+                "Postage Due","United Kingdom","Postage Dues","Sg:GB D27",1938-01-01,,"imperf.","Carmine","Postage Due","d - British penny","1","https://colnect.com/en/stamps/stamp/102"
+                "Fly Agaric - 10p","United Kingdom","Mushrooms","Sg:GB 1001",1978-09-01,Commemorative,"14x14","Red,White","Fungi,Mushrooms","p - British penny","10","https://colnect.com/en/stamps/stamp/103"
+                "Mushrooms","United Kingdom","Mushrooms","Sg:GB 1002",1978-09-01,Commemorative,"line 14 x 14 1/4","Brown","Fungi","p - British penny","12","https://colnect.com/en/stamps/stamp/104"
+                "Mushrooms","United Kingdom","","Sg:GB 1003",1978-09-01,Commemorative,"harrow 15 x 14","Blue","Fungi","p - British penny","15","https://colnect.com/en/stamps/stamp/105"
+                "World Cup - 1966","United Kingdom","Sports","Sg:GB 1004",1966-06-01,Commemorative,"14x14","Red","Sports","d - British penny","4","https://colnect.com/en/stamps/stamp/106"
+                "END of Colnect list"
+                """.trimIndent()
+
+            val result = importer.importCsv(csvContent, "colnect_stamps_subject_test.csv")
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+            assertEquals(6, result.importedCount)
+
+            val items = ReferenceItemsRepository(database, driver).getAllReferenceItems().first()
+            val byRef = items.associateBy { it.dataSourceItemId }
+
+            val kg6 = byRef["101"]!!
+            assertEquals(null, kg6.title)
+            assertEquals(null, kg6.subject)
+            assertEquals("Comb 14½ × 14", kg6.details["Perforation"])
+            assertEquals("Green, Yellow", kg6.details["Colors"])
+            assertEquals("Royalty, Kings", kg6.details["Tags"])
+
+            val pd = byRef["102"]!!
+            assertEquals(null, pd.title)
+            assertEquals(null, pd.subject)
+            assertEquals("Postage Due", pd.details["Emission"])
+            assertEquals("Imperforate", pd.details["Perforation"])
+
+            val flyAgaric = byRef["103"]!!
+            assertEquals(null, flyAgaric.title)
+            assertEquals("Fly Agaric", flyAgaric.subject)
+            assertEquals("14 × 14", flyAgaric.details["Perforation"])
+
+            val dupSeries = byRef["104"]!!
+            assertEquals(null, dupSeries.title)
+            assertEquals(null, dupSeries.subject)
+            assertEquals("Line 14 × 14¼", dupSeries.details["Perforation"])
+
+            val noSeries = byRef["105"]!!
+            assertEquals(null, noSeries.title)
+            assertEquals("Mushrooms", noSeries.subject)
+            assertEquals("Harrow 15 × 14", noSeries.details["Perforation"])
+
+            val worldCup = byRef["106"]!!
+            assertEquals(null, worldCup.title)
+            assertEquals("World Cup - 1966", worldCup.subject)
         }
 }

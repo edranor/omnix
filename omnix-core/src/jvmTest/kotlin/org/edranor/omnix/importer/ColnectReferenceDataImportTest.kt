@@ -138,7 +138,8 @@ class ColnectReferenceDataImportTest {
             val items = itemsRepo.getAllReferenceItems().first()
             assertEquals(1, items.size)
             val item = items[0]
-            assertEquals("King George VI", item.title)
+            assertEquals(null, item.title)
+            assertEquals(null, item.subject)
             val denominationId = assertNotNull(item.denominationId)
             val den = countriesRepo.getDenominationById(denominationId.value)
             assertNotNull(den)
