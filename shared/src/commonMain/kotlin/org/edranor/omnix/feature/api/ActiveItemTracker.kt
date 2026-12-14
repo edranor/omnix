@@ -20,7 +20,9 @@ package org.edranor.omnix.feature.api
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 
 /**
  * Metadata snapshot of the reference item currently open on the user's screen.
@@ -29,6 +31,8 @@ import kotlinx.serialization.Serializable
  * @property title The title or headline of the item.
  * @property catalogCode Primary catalog identification code if available.
  * @property categoryId Category ID the item belongs to.
+ * @property externalUrl External catalog URL (e.g. Colnect link) if available.
+ * @property hasImage Whether the item currently has a primary image attached.
  */
 @Serializable
 data class ActiveItemInfo(
@@ -36,7 +40,46 @@ data class ActiveItemInfo(
     val title: String,
     val catalogCode: String? = null,
     val categoryId: String? = null,
-)
+    val externalUrl: String? = null,
+    val hasImage: Boolean? = null,
+) {
+    companion object {
+        /** Builds an [ActiveItemInfo] snapshot from a [ReferenceItemModel]. */
+        fun from(item: ReferenceItemModel): ActiveItemInfo =
+            ActiveItemInfo(
+                id = item.id,
+                title = item.displayTitle,
+                catalogCode = item.catalogCode,
+                categoryId = item.categoryId?.value,
+                externalUrl = item.getExternalUrl(),
+                hasImage = !item.primaryImage.isNullOrBlank(),
+            )
+    }
+}
+
+/**
+ * Snapshot of the ordered browser-clipping queue seeded from the current catalog/list view.
+ *
+ * @property itemIds Ordered list of reference item IDs in the queue.
+ * @property currentIndex Zero-based index of the currently active item in [itemIds], or `-1`.
+ */
+@Serializable
+data class ClipQueueState(
+    val itemIds: List<String> = emptyList(),
+    val currentIndex: Int = -1,
+) {
+    /** Total number of items in the queue. */
+    val total: Int get() = itemIds.size
+
+    /** One-based position of the active item in the queue, or null when unset. */
+    val position: Int? get() = if (currentIndex in itemIds.indices) currentIndex + 1 else null
+
+    /** True when there is at least one item after [currentIndex]. */
+    val hasNext: Boolean get() = currentIndex in 0 until itemIds.lastIndex
+
+    /** True when there is at least one item before [currentIndex]. */
+    val hasPrev: Boolean get() = currentIndex > 0 && itemIds.isNotEmpty()
+}
 
 /**
  * Tracks the reference item currently active in the user interface.
@@ -52,6 +95,31 @@ interface ActiveItemTracker {
 
     /** Clears the active item when navigating away from an item details screen. */
     fun clearActiveItem()
+
+    /** Observable state of the current browser-clipping item queue. */
+    val clipQueue: StateFlow<ClipQueueState>
+        get() = MutableStateFlow(ClipQueueState())
+
+    /**
+     * Seeds or replaces the ordered clip queue and positions it at [currentItemId].
+     */
+    fun setClipQueue(
+        itemIds: List<String>,
+        currentItemId: String,
+    ) {}
+
+    /**
+     * Updates both the queue cursor to [newIndex] and the active item metadata to [activeInfo].
+     */
+    fun updateQueuePosition(
+        newIndex: Int,
+        activeInfo: ActiveItemInfo,
+    ) {
+        setActiveItem(activeInfo)
+    }
+
+    /** Clears the browser-clipping queue. */
+    fun clearClipQueue() {}
 
     /**
      * Registers or clears a transient specimen-photo receiver (used by Omnix EZEntry) so
@@ -82,14 +150,59 @@ class DefaultActiveItemTracker : ActiveItemTracker {
     private val _activeItem = MutableStateFlow<ActiveItemInfo?>(null)
     override val activeItem: StateFlow<ActiveItemInfo?> = _activeItem.asStateFlow()
 
+    private val _clipQueue = MutableStateFlow(ClipQueueState())
+    override val clipQueue: StateFlow<ClipQueueState> = _clipQueue.asStateFlow()
+
     private val specimenPhotoReceiver = MutableStateFlow<((bytes: ByteArray, filename: String) -> Unit)?>(null)
 
     override fun setActiveItem(info: ActiveItemInfo?) {
         _activeItem.value = info
+        if (info != null) {
+            _clipQueue.update { current ->
+                val idx = current.itemIds.indexOf(info.id)
+                if (idx >= 0 && idx != current.currentIndex) {
+                    current.copy(currentIndex = idx)
+                } else {
+                    current
+                }
+            }
+        }
     }
 
     override fun clearActiveItem() {
         _activeItem.value = null
+    }
+
+    override fun setClipQueue(
+        itemIds: List<String>,
+        currentItemId: String,
+    ) {
+        val deduped = itemIds.distinct()
+        val index = deduped.indexOf(currentItemId)
+        _clipQueue.value =
+            if (deduped.isEmpty()) {
+                ClipQueueState()
+            } else {
+                ClipQueueState(itemIds = deduped, currentIndex = index)
+            }
+    }
+
+    override fun updateQueuePosition(
+        newIndex: Int,
+        activeInfo: ActiveItemInfo,
+    ) {
+        _clipQueue.update { current ->
+            if (newIndex in current.itemIds.indices) {
+                current.copy(currentIndex = newIndex)
+            } else {
+                current
+            }
+        }
+        _activeItem.value = activeInfo
+    }
+
+    override fun clearClipQueue() {
+        _clipQueue.value = ClipQueueState()
     }
 
     override fun setSpecimenPhotoReceiver(handler: ((bytes: ByteArray, filename: String) -> Unit)?) {

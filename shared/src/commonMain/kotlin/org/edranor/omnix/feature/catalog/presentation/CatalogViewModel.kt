@@ -1215,6 +1215,16 @@ class CatalogViewModel(
     /** Returns effective scoped search query combining ad-hoc query with active cascading filters. */
     fun getEffectiveSearchQuery(): String = _state.value.toEffectiveScope().toEffectiveQuery()
 
+    /** Returns all matching reference item IDs in the current catalog view order (unpaginated). */
+    suspend fun getAllFilteredItemIds(): List<String> {
+        val s = _state.value
+        return repository.searchReferenceItemIds(
+            query = getEffectiveSearchQuery(),
+            categoryId = s.activeCategoryId,
+            sortQuery = s.sortQuery,
+        ).firstOrNull().orEmpty()
+    }
+
     /** Returns total matching items count for the query within the active category and cascading scopes. */
     suspend fun getMatchCount(query: String): Long {
         val s = _state.value

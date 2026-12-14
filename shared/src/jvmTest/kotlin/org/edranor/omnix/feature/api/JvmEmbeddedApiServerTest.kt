@@ -1478,4 +1478,133 @@ class JvmEmbeddedApiServerTest {
                 assertEquals("clipped.jpg", imgs[0].originalFilename)
             }
         }
+
+    @Test
+    fun testActiveItemQueueStepNextPrevAndSkipWithImages() =
+        runBlocking {
+            database.collectiblesQueries.insertCategory("CAT-STAMPS-Q", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "q-1",
+                category_id = "CAT-STAMPS-Q",
+                country_id = null,
+                title = "Stamp 1",
+                issue_year = 1950,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "1d",
+                face_value_num = null,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = """{"Link":"https://colnect.com/en/stamps/stamp/1001"}""",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "q-2",
+                category_id = "CAT-STAMPS-Q",
+                country_id = null,
+                title = "Stamp 2 With Image",
+                issue_year = 1951,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "2d",
+                face_value_num = null,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = """{"Link":"https://colnect.com/en/stamps/stamp/1002"}""",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "q-3",
+                category_id = "CAT-STAMPS-Q",
+                country_id = null,
+                title = "Stamp 3 No Link",
+                issue_year = 1952,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "3d",
+                face_value_num = null,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "q-4",
+                category_id = "CAT-STAMPS-Q",
+                country_id = null,
+                title = "Stamp 4 Missing Image",
+                issue_year = 1953,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "4d",
+                face_value_num = null,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = """{"Link":"https://colnect.com/en/stamps/stamp/1004"}""",
+            )
+
+            // Attach an image to q-2 via /api/clip-image so skipWithImages=true skips it
+            val b64 = Base64.getEncoder().encodeToString(byteArrayOf(1, 2, 3))
+            val clipQ2Req =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(
+                        HttpRequest.BodyPublishers.ofString(
+                            """{"imageBase64":"$b64","filename":"q2.jpg","targetItemId":"q-2"}""",
+                        ),
+                    )
+                    .build()
+            assertEquals(200, client.send(clipQ2Req, HttpResponse.BodyHandlers.ofString()).statusCode())
+
+            activeItemTracker.setClipQueue(listOf("q-1", "q-2", "q-3", "q-4"), "q-1")
+            activeItemTracker.setActiveItem(
+                ActiveItemInfo(
+                    id = "q-1",
+                    title = "Stamp 1",
+                    externalUrl = "https://colnect.com/en/stamps/stamp/1001",
+                    hasImage = false,
+                ),
+            )
+
+            // 1. /api/status reports queue metadata
+            val statusReq = HttpRequest.newBuilder().uri(URI.create("http://127.0.0.1:$port/api/status")).GET().build()
+            val statusResp = client.send(statusReq, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, statusResp.statusCode())
+            assertTrue(statusResp.body().contains("\"queuePosition\":1"))
+            assertTrue(statusResp.body().contains("\"queueTotal\":4"))
+            assertTrue(statusResp.body().contains("\"hasNext\":true"))
+
+            // 2. /api/active-item/next with skipWithImages=true skips q-2 (has image) and q-3 (no link) -> lands on q-4
+            val nextReq =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/active-item/next"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("""{"skipWithImages":true}"""))
+                    .build()
+            val nextResp = client.send(nextReq, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, nextResp.statusCode())
+            assertTrue(nextResp.body().contains("\"id\":\"q-4\""))
+            assertTrue(nextResp.body().contains("https://colnect.com/en/stamps/stamp/1004"))
+            assertTrue(nextResp.body().contains("\"skippedCount\":2"))
+            assertEquals("q-4", activeItemTracker.activeItem.value?.id)
+
+            // 3. Stepping next again reports endOfQueue=true
+            val endResp = client.send(nextReq, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, endResp.statusCode())
+            assertTrue(endResp.body().contains("\"endOfQueue\":true"))
+
+            // 4. Stepping prev with skipWithImages=false skips q-3 (no link) -> lands on q-2
+            val prevReq =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/active-item/prev"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("""{"skipWithImages":false}"""))
+                    .build()
+            val prevResp = client.send(prevReq, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, prevResp.statusCode())
+            assertTrue(prevResp.body().contains("\"id\":\"q-2\""))
+            assertEquals("q-2", activeItemTracker.activeItem.value?.id)
+        }
 }

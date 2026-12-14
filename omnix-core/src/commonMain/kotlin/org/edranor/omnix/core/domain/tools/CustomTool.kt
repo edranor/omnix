@@ -103,6 +103,7 @@ data class PluginInputField(
  * @property outputExtension Optional file extension (e.g. ".tsx") if this tool acts as a report exporter.
  * @property inputFields Optional declarative input schema for standalone/preprocessor plugin execution.
  * @property categories Optional list of category codes/names this tool applies to (empty = all categories).
+ * @property shortcut Optional keyboard shortcut string (e.g. "Alt+B", "Ctrl+Shift+G", "F8") to trigger this tool.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -122,6 +123,7 @@ data class CustomTool(
     val outputExtension: String? = null,
     val inputFields: List<PluginInputField> = emptyList(),
     val categories: List<String> = emptyList(),
+    val shortcut: String? = null,
 ) {
     /** Alias for [showInRowMenu] matching row context terminology. */
     val showInRowContext: Boolean get() = showInRowMenu

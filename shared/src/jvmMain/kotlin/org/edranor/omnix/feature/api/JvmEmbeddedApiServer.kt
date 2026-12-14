@@ -53,6 +53,29 @@ internal data class StatusResponse(
     val lanIp: String? = null,
     val port: Int? = null,
     val activeItem: ActiveItemInfo? = null,
+    val queuePosition: Int? = null,
+    val queueTotal: Int = 0,
+    val hasNext: Boolean = false,
+    val hasPrev: Boolean = false,
+)
+
+@Serializable
+internal data class StepQueueRequest(
+    val skipWithImages: Boolean = false,
+    val requireExternalUrl: Boolean = true,
+)
+
+@Serializable
+internal data class StepQueueResponse(
+    val success: Boolean,
+    val item: ActiveItemInfo? = null,
+    val queuePosition: Int? = null,
+    val queueTotal: Int = 0,
+    val hasNext: Boolean = false,
+    val hasPrev: Boolean = false,
+    val endOfQueue: Boolean = false,
+    val skippedCount: Int = 0,
+    val error: String? = null,
 )
 
 @Serializable
@@ -73,6 +96,10 @@ internal data class ClipImageResponse(
     val imageId: String? = null,
     val message: String? = null,
     val error: String? = null,
+    val queuePosition: Int? = null,
+    val queueTotal: Int = 0,
+    val hasNext: Boolean = false,
+    val hasPrev: Boolean = false,
 )
 
 @Serializable
@@ -279,6 +306,14 @@ class JvmEmbeddedApiServer(
                     handleCorsAndRoute(exchange) { handleOpenItem(exchange) }
                 }
 
+                newServer.createContext("/api/active-item/next") { exchange ->
+                    handleCorsAndRoute(exchange) { handleStepQueue(exchange, direction = 1) }
+                }
+
+                newServer.createContext("/api/active-item/prev") { exchange ->
+                    handleCorsAndRoute(exchange) { handleStepQueue(exchange, direction = -1) }
+                }
+
                 val executor =
                     Executors.newFixedThreadPool(4) { runnable ->
                         Thread(runnable, "Omnix-ApiServer-Worker").apply { isDaemon = true }
@@ -358,6 +393,7 @@ class JvmEmbeddedApiServer(
             } else {
                 activeItemTracker.activeItem.value
             }
+        val queue = activeItemTracker.clipQueue.value
         val response =
             StatusResponse(
                 status = "ok",
@@ -365,8 +401,113 @@ class JvmEmbeddedApiServer(
                 lanIp = localIpAddress,
                 port = _boundPort.value,
                 activeItem = active,
+                queuePosition = queue.position,
+                queueTotal = queue.total,
+                hasNext = queue.hasNext,
+                hasPrev = queue.hasPrev,
             )
         sendJsonResponse(exchange, 200, json.encodeToString(StatusResponse.serializer(), response))
+    }
+
+    private fun handleStepQueue(
+        exchange: HttpExchange,
+        direction: Int,
+    ) {
+        if (!exchange.requestMethod.equals("POST", ignoreCase = true)) {
+            sendErrorResponse(exchange, 405, "Method Not Allowed")
+            return
+        }
+
+        val bodyText = exchange.requestBody.bufferedReader(Charsets.UTF_8).use { it.readText() }.trim()
+        val request =
+            if (bodyText.isEmpty()) {
+                StepQueueRequest()
+            } else {
+                try {
+                    json.decodeFromString(StepQueueRequest.serializer(), bodyText)
+                } catch (e: Exception) {
+                    val resp = StepQueueResponse(success = false, error = "Invalid JSON: ${e.message}")
+                    sendJsonResponse(exchange, 400, json.encodeToString(StepQueueResponse.serializer(), resp))
+                    return
+                }
+            }
+
+        val queue = activeItemTracker.clipQueue.value
+        if (queue.itemIds.isEmpty()) {
+            val resp =
+                StepQueueResponse(
+                    success = false,
+                    error = "No active item queue. Open an item in browser from Omnix first.",
+                )
+            sendJsonResponse(exchange, 404, json.encodeToString(StepQueueResponse.serializer(), resp))
+            return
+        }
+
+        val repo = referenceItemsRepository
+        if (repo == null) {
+            val resp = StepQueueResponse(success = false, error = "Catalog repository unavailable")
+            sendJsonResponse(exchange, 503, json.encodeToString(StepQueueResponse.serializer(), resp))
+            return
+        }
+
+        var idx =
+            when {
+                queue.currentIndex in queue.itemIds.indices -> queue.currentIndex + direction
+                direction > 0 -> 0
+                else -> queue.itemIds.lastIndex
+            }
+        var skipped = 0
+
+        while (idx in queue.itemIds.indices) {
+            val candidate = repo.getReferenceItemByIdSync(queue.itemIds[idx])
+            if (candidate == null) {
+                skipped++
+                idx += direction
+                continue
+            }
+            val externalUrl = candidate.getExternalUrl()
+            val hasImage = !candidate.primaryImage.isNullOrBlank()
+            if (request.requireExternalUrl && externalUrl.isNullOrBlank()) {
+                skipped++
+                idx += direction
+                continue
+            }
+            if (request.skipWithImages && hasImage) {
+                skipped++
+                idx += direction
+                continue
+            }
+
+            val info = ActiveItemInfo.from(candidate)
+            activeItemTracker.updateQueuePosition(idx, info)
+
+            val resp =
+                StepQueueResponse(
+                    success = true,
+                    item = info,
+                    queuePosition = idx + 1,
+                    queueTotal = queue.total,
+                    hasNext = idx < queue.itemIds.lastIndex,
+                    hasPrev = idx > 0,
+                    endOfQueue = false,
+                    skippedCount = skipped,
+                )
+            sendJsonResponse(exchange, 200, json.encodeToString(StepQueueResponse.serializer(), resp))
+            return
+        }
+
+        val resp =
+            StepQueueResponse(
+                success = true,
+                item = null,
+                queuePosition = queue.position,
+                queueTotal = queue.total,
+                hasNext = direction < 0 && queue.currentIndex in 0 until queue.itemIds.lastIndex,
+                hasPrev = direction > 0 && queue.currentIndex > 0,
+                endOfQueue = true,
+                skippedCount = skipped,
+            )
+        sendJsonResponse(exchange, 200, json.encodeToString(StepQueueResponse.serializer(), resp))
     }
 
     private fun isAllowedLocalBridgeRequest(exchange: HttpExchange): Boolean {
@@ -805,18 +946,29 @@ class JvmEmbeddedApiServer(
             onImageClipped?.invoke(itemId)
         }
 
-        val activeTitle = activeItemTracker.activeItem.value?.takeIf { it.id == primaryItemId }?.title
-        val itemTitle = activeTitle ?: referenceItemsRepository?.getReferenceItemByIdSync(primaryItemId)?.title
-
-        val response =
-            ClipImageResponse(
-                success = true,
-                itemId = primaryItemId,
-                itemTitle = itemTitle,
-                imageId = primaryImageId,
-                message = primaryMessage,
-            )
+        val response = buildClipSuccessResponse(primaryItemId, primaryImageId, primaryMessage)
         sendJsonResponse(exchange, 200, json.encodeToString(ClipImageResponse.serializer(), response))
+    }
+
+    private fun buildClipSuccessResponse(
+        itemId: String,
+        imageId: String,
+        message: String,
+    ): ClipImageResponse {
+        val activeTitle = activeItemTracker.activeItem.value?.takeIf { it.id == itemId }?.title
+        val itemTitle = activeTitle ?: referenceItemsRepository?.getReferenceItemByIdSync(itemId)?.title
+        val queue = activeItemTracker.clipQueue.value
+        return ClipImageResponse(
+            success = true,
+            itemId = itemId,
+            itemTitle = itemTitle,
+            imageId = imageId,
+            message = message,
+            queuePosition = queue.position,
+            queueTotal = queue.total,
+            hasNext = queue.hasNext,
+            hasPrev = queue.hasPrev,
+        )
     }
 
     private fun tryHandleSpecimenReceiverUpload(

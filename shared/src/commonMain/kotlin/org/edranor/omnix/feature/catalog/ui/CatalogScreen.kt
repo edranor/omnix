@@ -303,6 +303,47 @@ fun CatalogScreen(
 
     val isSidebarVisible = state.isSidebarVisible
     var isDrawerOpen by remember { mutableStateOf(false) }
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    val activeItemTracker =
+        remember {
+            org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.feature.api.ActiveItemTracker>()
+        }
+
+    val catalogItems = state.items.orEmpty()
+    LaunchedEffect(
+        state.searchQuery,
+        state.sortQuery,
+        state.activeCategoryId,
+        state.selectedCountryId,
+        state.selectedCountryGroupId,
+        state.selectedSectionId,
+        state.selectedSetId,
+        state.selectedThemeId,
+        state.totalItems,
+    ) {
+        if (state.totalItems <= 0L && catalogItems.isEmpty()) return@LaunchedEffect
+        val allIds = viewModel.getAllFilteredItemIds().ifEmpty { catalogItems.map { it.id } }
+        if (allIds.isNotEmpty()) {
+            val activeId = activeItemTracker?.activeItem?.value?.id
+            val anchorId = if (activeId != null && activeId in allIds) activeId else allIds.first()
+            activeItemTracker?.setClipQueue(allIds, anchorId)
+        }
+    }
+
+    val activeCategoryHints =
+        remember(activeCategoryId, categories) {
+            val cat = categories.find { it.id == activeCategoryId }
+            listOfNotNull(activeCategoryId, cat?.name)
+        }
+    val visibleTableTools =
+        remember(tools, activeCategoryHints) {
+            tools.filter {
+                it.type == org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN &&
+                    it.supportsItemContext &&
+                    it.showInTableContext &&
+                    (activeCategoryHints.isEmpty() || it.appliesToCategory(*activeCategoryHints.toTypedArray()))
+            }
+        }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWideScreen = maxWidth >= 720.dp
@@ -316,8 +357,43 @@ fun CatalogScreen(
                             showSearchBar = true
                             showSettingsPanel = false
                             true
+                        } else if (org.edranor.omnix.ui.navigation.ToolShortcutParser.openInBrowserShortcut.matches(event)) {
+                            val activeId = activeItemTracker?.activeItem?.value?.id
+                            val target =
+                                catalogItems.firstOrNull { it.id == activeId && it.getExternalUrl() != null }
+                                    ?: catalogItems.firstOrNull { it.getExternalUrl() != null }
+                            val externalUrl = target?.getExternalUrl()
+                            if (target != null && externalUrl != null) {
+                                val existingQueue = activeItemTracker?.clipQueue?.value?.itemIds.orEmpty()
+                                val queueIds =
+                                    if (target.id in existingQueue && existingQueue.size >= catalogItems.size) {
+                                        existingQueue
+                                    } else {
+                                        catalogItems.map { it.id }
+                                    }
+                                activeItemTracker?.setClipQueue(queueIds, target.id)
+                                activeItemTracker?.setActiveItem(org.edranor.omnix.feature.api.ActiveItemInfo.from(target))
+                                uriHandler.openUri(externalUrl)
+                            } else {
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("No item with an external link in the current view")
+                                }
+                            }
+                            true
                         } else {
-                            false
+                            val matchedTool =
+                                org.edranor.omnix.ui.navigation.ToolShortcutParser.findMatchingTool(event, visibleTableTools)
+                            if (matchedTool != null && catalogItems.isNotEmpty()) {
+                                viewModel.processIntent(
+                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ExecuteToolOnMultiple(
+                                        matchedTool,
+                                        catalogItems,
+                                    ),
+                                )
+                                true
+                            } else {
+                                false
+                            }
                         }
                     },
             snackbarHost = {

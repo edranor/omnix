@@ -68,6 +68,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -178,17 +179,18 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    if (onOpenDrawer != null) {
-                        TooltipIconButton(
-                            text = "Main Menu",
-                            onClick = onOpenDrawer,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Menu,
-                                contentDescription = "Main Menu",
-                            )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onOpenDrawer != null) {
+                            TooltipIconButton(
+                                text = "Main Menu",
+                                onClick = onOpenDrawer,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Menu,
+                                    contentDescription = "Main Menu",
+                                )
+                            }
                         }
-                    } else {
                         TooltipIconButton(
                             text = backLabel,
                             onClick = onBack,

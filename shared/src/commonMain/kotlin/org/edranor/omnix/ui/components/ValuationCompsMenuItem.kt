@@ -102,6 +102,16 @@ fun OverflowPluginsMenuSection(
                     contentDescription = tool.name,
                 )
             },
+            trailingIcon =
+                tool.shortcut?.takeIf { it.isNotBlank() }?.let { shortcut ->
+                    {
+                        Text(
+                            text = shortcut,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
             onClick = {
                 onDismissMenu()
                 onExecuteTool(tool)

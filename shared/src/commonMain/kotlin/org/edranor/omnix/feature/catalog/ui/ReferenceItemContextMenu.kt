@@ -213,16 +213,16 @@ fun ReferenceItemContextMenu(
                             contentDescription = null,
                         )
                     },
+                    trailingIcon = {
+                        Text(
+                            text = org.edranor.omnix.ui.navigation.ToolShortcutParser.OPEN_IN_BROWSER_SHORTCUT,
+                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
                     onClick = {
                         expanded = false
-                        tracker?.setActiveItem(
-                            ActiveItemInfo(
-                                id = item.id,
-                                title = item.displayTitle,
-                                catalogCode = item.catalogCode,
-                                categoryId = item.categoryId?.value,
-                            ),
-                        )
+                        tracker?.setActiveItem(ActiveItemInfo.from(item))
                         uriHandler.openUri(externalUrl)
                     },
                 )
@@ -375,6 +375,16 @@ fun ReferenceItemContextMenu(
                                 )
                             }
                         },
+                        trailingIcon =
+                            tool.shortcut?.takeIf { it.isNotBlank() }?.let { shortcut ->
+                                {
+                                    Text(
+                                        text = shortcut,
+                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            },
                         onClick = {
                             expanded = false
                             onExecuteTool(tool)

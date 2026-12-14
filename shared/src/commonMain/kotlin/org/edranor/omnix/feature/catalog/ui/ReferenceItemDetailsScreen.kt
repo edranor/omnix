@@ -19,6 +19,7 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -307,8 +311,58 @@ fun ReferenceItemDetailsScreen(
     }
 
     val navState = state.navigationState
+    val activeItemTracker =
+        remember {
+            org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.feature.api.ActiveItemTracker>()
+        }
+    val visibleDetailTools =
+        remember(customTools, item?.categoryId, item?.categoryCode, item?.categoryName) {
+            customTools.filter {
+                it.supportsItemContext &&
+                    it.showInDetailContext &&
+                    it.appliesToCategory(item?.categoryId?.value, item?.categoryCode, item?.categoryName)
+            }
+        }
+    val shortcutFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(itemId) {
+        runCatching { shortcutFocusRequester.requestFocus() }
+    }
 
     Scaffold(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .focusRequester(shortcutFocusRequester)
+                .focusable()
+                .onPreviewKeyEvent { event ->
+                    val currentItem = item
+                    if (currentItem != null && org.edranor.omnix.ui.navigation.ToolShortcutParser.openInBrowserShortcut.matches(event)) {
+                        val externalUrl = currentItem.getExternalUrl()
+                        if (externalUrl != null) {
+                            activeItemTracker?.setActiveItem(org.edranor.omnix.feature.api.ActiveItemInfo.from(currentItem))
+                            if (navState.itemIds.isNotEmpty()) {
+                                activeItemTracker?.setClipQueue(navState.itemIds, currentItem.id)
+                            }
+                            uriHandler.openUri(externalUrl)
+                        } else {
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("No external link available for this item")
+                            }
+                        }
+                        true
+                    } else if (currentItem != null) {
+                        val matchedTool =
+                            org.edranor.omnix.ui.navigation.ToolShortcutParser.findMatchingTool(event, visibleDetailTools)
+                        if (matchedTool != null) {
+                            onIntent(ItemDetailsViewModel.Intent.ExecuteTool(matchedTool))
+                            true
+                        } else {
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                },
         bottomBar = {
             val nonCascadingQuery = org.edranor.omnix.ui.components.removeCascadingFilters(searchQuery)
             val currentDataset =

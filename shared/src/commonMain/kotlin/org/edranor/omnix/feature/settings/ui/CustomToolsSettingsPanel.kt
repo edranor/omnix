@@ -197,10 +197,12 @@ fun CustomToolsSettingsPanel(
                                         contexts.isNotEmpty() -> "Contexts: ${contexts.joinToString(", ")}"
                                         else -> "No contexts active"
                                     }
+                                val shortcutSuffix =
+                                    tool.shortcut?.takeIf { it.isNotBlank() }?.let { " • Shortcut: $it" } ?: ""
                                 Text(
                                     text = "${tool.type}: ${tool.path} • Hook: ${LifecycleHookRegistry.getDisplayName(
                                         tool.hook,
-                                    )} • $contextText",
+                                    )} • $contextText$shortcutSuffix",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -340,11 +342,25 @@ fun CustomToolEditorDialog(
     var showInTableContext by remember { mutableStateOf(tool.showInTableContext) }
     var showInRowMenu by remember { mutableStateOf(tool.showInRowMenu) }
     var showInDetailContext by remember { mutableStateOf(tool.showInDetailContext) }
+    var shortcutText by remember { mutableStateOf(tool.shortcut.orEmpty()) }
 
     var expanded by remember { mutableStateOf(false) }
     var hookExpanded by remember { mutableStateOf(false) }
 
-    val isSaveEnabled = name.isNotBlank() && path.isNotBlank()
+    val showItemContexts =
+        hook != ToolHook.OMC_EXTRACTOR &&
+            hook != ToolHook.REPORT_EXPORTER &&
+            hook != ToolHook.BASELINE_EXTRACTOR
+    val normalizedShortcut =
+        remember(shortcutText) {
+            org.edranor.omnix.ui.navigation.ToolShortcutParser.normalize(shortcutText)
+        }
+    val shortcutConflictWarning =
+        remember(normalizedShortcut) {
+            org.edranor.omnix.ui.navigation.ToolShortcutParser.conflictWarning(normalizedShortcut)
+        }
+    val isShortcutInvalid = showItemContexts && shortcutText.isNotBlank() && normalizedShortcut == null
+    val isSaveEnabled = name.isNotBlank() && path.isNotBlank() && !isShortcutInvalid
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -618,6 +634,33 @@ fun CustomToolEditorDialog(
                                     Text("Detail Context", style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+                            DesktopFormField(
+                                label = "Keyboard Shortcut (Optional)",
+                                value = shortcutText,
+                                onValueChange = { shortcutText = it },
+                                placeholder = "e.g. Alt+B, Ctrl+Shift+G, F8 (Alt+O is Open in Browser)",
+                            )
+                            if (isShortcutInvalid) {
+                                Text(
+                                    text = "Use a modifier + key (e.g. Alt+B, Ctrl+Shift+G) or a function key (F1–F12).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            } else if (shortcutConflictWarning != null) {
+                                Text(
+                                    text = shortcutConflictWarning,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            } else if (normalizedShortcut != null) {
+                                Text(
+                                    text = "Triggers with: $normalizedShortcut",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                         }
                     } else {
                         Text(
@@ -668,6 +711,7 @@ fun CustomToolEditorDialog(
                                     showInTableContext = if (saveItemContexts) showInTableContext else false,
                                     showInDetailContext = if (saveItemContexts) showInDetailContext else false,
                                     hook = hook,
+                                    shortcut = if (saveItemContexts) normalizedShortcut else null,
                                 ),
                             )
                         },

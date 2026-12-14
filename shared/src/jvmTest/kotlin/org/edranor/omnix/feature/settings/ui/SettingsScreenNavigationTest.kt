@@ -143,12 +143,13 @@ class SettingsScreenNavigationTest {
     }
 
     @Test
-    fun testSettingsScreen_drawerMode_hasMainMenuInTopBar_noRailBack() {
+    fun testSettingsScreen_drawerMode_hasMainMenuAndBackInTopBar_noRailBack() {
         var drawerClicked = false
+        var backClicked = false
         composeTestRule.setContent {
             MaterialTheme {
                 SettingsScreen(
-                    onBack = {},
+                    onBack = { backClicked = true },
                     onOpenDrawer = { drawerClicked = true },
                     backLabel = "Back",
                     viewModel = settingsViewModel,
@@ -157,14 +158,46 @@ class SettingsScreenNavigationTest {
         }
         composeTestRule.waitForIdle()
 
-        // TopAppBar renders hamburger menu
+        // TopAppBar renders both hamburger menu and back button
         val menuIcon = composeTestRule.onNodeWithContentDescription("Main Menu")
         menuIcon.assertIsDisplayed()
         menuIcon.performClick()
         assertTrue(drawerClicked)
 
-        // No "Back" button rendered in the rail
+        val backIcon = composeTestRule.onNodeWithContentDescription("Back")
+        backIcon.assertIsDisplayed()
+        backIcon.performClick()
+        assertTrue(backClicked)
+
+        // No "Back" text button rendered in the rail
         composeTestRule.onAllNodesWithText("Back").assertCountEquals(0)
+    }
+
+    @Test
+    fun testDefaultGradingScreen_drawerMode_hasMainMenuAndBackInTopBar() {
+        var drawerClicked = false
+        var backClicked = false
+        composeTestRule.setContent {
+            MaterialTheme {
+                DefaultGradingScreen(
+                    onNavigateBack = { backClicked = true },
+                    onOpenDrawer = { drawerClicked = true },
+                    backLabel = "Back",
+                    viewModel = gradingViewModel,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val menuIcon = composeTestRule.onNodeWithContentDescription("Main Menu")
+        menuIcon.assertIsDisplayed()
+        menuIcon.performClick()
+        assertTrue(drawerClicked)
+
+        val backIcon = composeTestRule.onNodeWithContentDescription("Back")
+        backIcon.assertIsDisplayed()
+        backIcon.performClick()
+        assertTrue(backClicked)
     }
 
     @Test

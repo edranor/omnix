@@ -515,6 +515,10 @@ class ItemDetailsViewModel(
                     knownItemIds = initialItemIds,
                     knownTotal = totalCount,
                 )
+            if (navState.itemIds.isNotEmpty()) {
+                val anchorId = _state.value.item?.id ?: activeItemId ?: navState.itemIds.first()
+                activeItemTracker?.setClipQueue(navState.itemIds, anchorId)
+            }
             dispatch(Action.NavigationStateUpdated(navState))
         }
     }
@@ -565,14 +569,10 @@ class ItemDetailsViewModel(
                         val invSchema = categorySchemaUseCases.getInventorySchema(item?.categoryId?.value)
                         if (activeItemId == id) {
                             if (item != null) {
-                                activeItemTracker?.setActiveItem(
-                                    ActiveItemInfo(
-                                        id = item.id,
-                                        title = item.displayTitle,
-                                        catalogCode = item.catalogCode,
-                                        categoryId = item.categoryId?.value,
-                                    ),
-                                )
+                                activeItemTracker?.setActiveItem(ActiveItemInfo.from(item))
+                                if (newNavState.itemIds.isNotEmpty()) {
+                                    activeItemTracker?.setClipQueue(newNavState.itemIds, item.id)
+                                }
                             } else {
                                 activeItemTracker?.clearActiveItem()
                             }

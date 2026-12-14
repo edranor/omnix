@@ -328,16 +328,16 @@ private fun ItemDetailsMoreMenu(
                             contentDescription = null,
                         )
                     },
+                    trailingIcon = {
+                        Text(
+                            text = org.edranor.omnix.ui.navigation.ToolShortcutParser.OPEN_IN_BROWSER_SHORTCUT,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
                     onClick = {
                         menuExpanded = false
-                        tracker?.setActiveItem(
-                            ActiveItemInfo(
-                                id = item.id,
-                                title = item.displayTitle,
-                                catalogCode = item.catalogCode,
-                                categoryId = item.categoryId?.value,
-                            ),
-                        )
+                        tracker?.setActiveItem(ActiveItemInfo.from(item))
                         uriHandler.openUri(externalUrl)
                     },
                 )
@@ -457,6 +457,16 @@ private fun ItemDetailsMoreMenu(
                                 )
                             }
                         },
+                        trailingIcon =
+                            tool.shortcut?.takeIf { it.isNotBlank() }?.let { shortcut ->
+                                {
+                                    Text(
+                                        text = shortcut,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            },
                         onClick = {
                             menuExpanded = false
                             onExecuteTool(tool)

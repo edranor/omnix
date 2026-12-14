@@ -140,17 +140,18 @@ fun DefaultGradingScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    if (onOpenDrawer != null) {
-                        TooltipIconButton(
-                            text = "Main Menu",
-                            onClick = onOpenDrawer,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Menu,
-                                contentDescription = "Main Menu",
-                            )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onOpenDrawer != null) {
+                            TooltipIconButton(
+                                text = "Main Menu",
+                                onClick = onOpenDrawer,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Menu,
+                                    contentDescription = "Main Menu",
+                                )
+                            }
                         }
-                    } else {
                         TooltipIconButton(
                             text = backLabel,
                             onClick = onNavigateBack,
