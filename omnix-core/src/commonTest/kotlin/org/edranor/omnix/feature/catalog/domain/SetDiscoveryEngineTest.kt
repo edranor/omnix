@@ -256,4 +256,52 @@ class SetDiscoveryEngineTest {
 
         assertTrue(filtered.isEmpty(), "Candidate should be completely discarded when all items are in existing sets")
     }
+
+    @Test
+    fun testNormalizeDiscoveredSetNameStripsColnectMonarchOrdinals() {
+        assertEquals(
+            "1936-1952 - King George VI",
+            SetDiscoveryEngine.normalizeDiscoveredSetName("1936-1952 - 11th King George VI"),
+        )
+        assertEquals(
+            "1936-1952 - King George VI",
+            SetDiscoveryEngine.normalizeDiscoveredSetName("1936~1952 - 11th King George VI"),
+        )
+        assertEquals(
+            "1936–1952 - King George VI",
+            SetDiscoveryEngine.normalizeDiscoveredSetName("1936–1952 - 11th King George VI"),
+        )
+        assertEquals(
+            "1952-2022 - Queen Elizabeth II (Pre-decimal)",
+            SetDiscoveryEngine.normalizeDiscoveredSetName("1952~2022 - 12th Queen Elizabeth II (Pre-decimal)"),
+        )
+        assertEquals(
+            "2022-Today - King Charles III",
+            SetDiscoveryEngine.normalizeDiscoveredSetName("2022~Today - 13th King Charles III"),
+        )
+        assertEquals(
+            "1936 - King Edward VIII",
+            SetDiscoveryEngine.normalizeDiscoveredSetName("1936 - 10th King Edward VIII"),
+        )
+    }
+
+    @Test
+    fun testNormalizeDiscoveredSetNamePreservesLegitimateOrdinals() {
+        assertEquals(
+            "1995 - 50th Anniversary of VE Day",
+            SetDiscoveryEngine.normalizeDiscoveredSetName("1995 - 50th Anniversary of VE Day"),
+        )
+        assertEquals(
+            "1950-1955 - 2nd Issue",
+            SetDiscoveryEngine.normalizeDiscoveredSetName("1950-1955 - 2nd Issue"),
+        )
+        assertEquals(
+            "50th Anniversary of the United Nations",
+            SetDiscoveryEngine.normalizeDiscoveredSetName("50th Anniversary of the United Nations"),
+        )
+        assertEquals(
+            "King George VI - Definitives",
+            SetDiscoveryEngine.normalizeDiscoveredSetName("King George VI - Definitives"),
+        )
+    }
 }

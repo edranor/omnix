@@ -102,13 +102,14 @@ class SetDiscoveryEngine(
             if (items.size < 2) continue
 
             val years = items.mapNotNull { it.issue_year }
+            val candidateName = normalizeDiscoveredSetName(key.seriesName)
             candidates.add(
                 SuggestedSetCandidate(
-                    name = key.seriesName,
+                    name = candidateName,
                     categoryId = key.categoryId,
                     countryId = key.countryId,
                     setType = "SERIES",
-                    description = "Discovered from catalog series '${key.seriesName}' (${items.size} items)",
+                    description = "Discovered from catalog series '$candidateName' (${items.size} items)",
                     startYear = years.minOrNull(),
                     endYear = years.maxOrNull(),
                     items =
@@ -152,10 +153,11 @@ class SetDiscoveryEngine(
             if (items.size < 2) continue
 
             val years = items.mapNotNull { it.issue_year }
-            val candidateName = key.seriesName ?: "Commemorative Issue - ${key.issueDate}"
+            val normalizedSeriesName = key.seriesName?.let { normalizeDiscoveredSetName(it) }
+            val candidateName = normalizedSeriesName ?: "Commemorative Issue - ${key.issueDate}"
             val description =
-                if (key.seriesName != null) {
-                    "Discovered commemorative series '${key.seriesName}' (${items.size} items)"
+                if (normalizedSeriesName != null) {
+                    "Discovered commemorative series '$normalizedSeriesName' (${items.size} items)"
                 } else {
                     "Discovered commemorative release on ${key.issueDate} (${items.size} items)"
                 }
@@ -254,6 +256,48 @@ class SetDiscoveryEngine(
     }
 
     companion object {
+        private val COLNECT_TILDE_YEAR_RANGE_REGEX =
+            Regex("""(\d{4})\s*~\s*(\d{4}|Today|present)\b""", RegexOption.IGNORE_CASE)
+
+        private val COLNECT_YEAR_RANGE_ORDINAL_REGEX =
+            Regex(
+                """^(\d{4}\s*[–-]\s*(?:\d{4}|Today|present)\s*[–-]\s*)\d+(?:st|nd|rd|th)\s+""" +
+                    """(?!(?:Anniversary|Birthday|Centenary|Century|Congress|Conference|Edition|Exhibition|Festival|Issue|Jubilee|Olympiad|Olympic|Series)\b)""",
+                RegexOption.IGNORE_CASE,
+            )
+
+        private val COLNECT_SINGLE_YEAR_RULER_ORDINAL_REGEX =
+            Regex(
+                """^(\d{4}\s*[–-]\s*)\d+(?:st|nd|rd|th)\s+""" +
+                    """(?=(?:King|Queen|Emperor|Empress|Prince|Princess|Duke|Grand\s+Duke|Tsar|Czar|Kaiser|Shah|Sultan|Pope|President|Republic|Commonwealth|Protectorate|Regency)\b)""",
+                RegexOption.IGNORE_CASE,
+            )
+
+        /**
+         * Normalizes raw catalog series names into cleaner set names for auto-discovery.
+         *
+         * Specifically:
+         * - Converts Colnect tilde date ranges (`1936~1952`) to hyphenated ranges (`1936-1952`).
+         * - Strips Colnect's chronological catalog-sort ordinals after a reign/period year prefix
+         *   (e.g., `1936-1952 - 11th King George VI` -> `1936-1952 - King George VI`), while
+         *   preserving legitimate ordinals such as `50th Anniversary` or `2nd Issue`.
+         *
+         * @param rawName Raw series name from catalog metadata.
+         * @return Cleaned set name.
+         */
+        fun normalizeDiscoveredSetName(rawName: String): String {
+            var cleaned = rawName.trim()
+            if (cleaned.isEmpty()) return cleaned
+
+            cleaned =
+                COLNECT_TILDE_YEAR_RANGE_REGEX.replace(cleaned) { match ->
+                    "${match.groupValues[1]}-${match.groupValues[2]}"
+                }
+            cleaned = COLNECT_YEAR_RANGE_ORDINAL_REGEX.replaceFirst(cleaned, "$1")
+            cleaned = COLNECT_SINGLE_YEAR_RULER_ORDINAL_REGEX.replaceFirst(cleaned, "$1")
+            return cleaned.replace(Regex("""\s{2,}"""), " ").trim()
+        }
+
         /**
          * Pure function filtering duplicate candidates against existing confirmed sets.
          *
