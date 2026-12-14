@@ -955,6 +955,8 @@ fun ReferenceItemDetailsScreen(
             AddToSetDialog(
                 referenceItemIds = listOf(item?.id ?: itemId),
                 categoryId = activeCategoryId,
+                countryId = item?.countryId?.value?.takeIf { it.isNotBlank() },
+                sectionId = item?.sectionId?.takeIf { it.isNotBlank() },
                 onDismiss = { showAddToSetDialog = false },
                 onSuccess = { setName ->
                     showAddToSetDialog = false

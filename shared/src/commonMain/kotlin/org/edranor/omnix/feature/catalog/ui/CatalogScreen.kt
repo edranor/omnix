@@ -1164,10 +1164,20 @@ fun CatalogScreen(
                 val currentAddToSetItemIds = addToSetItemIds
                 if (!currentAddToSetItemIds.isNullOrEmpty()) {
                     val currentActiveSet = findActiveSet(collectibleSets, searchQuery)
+                    val selectedItems = items?.filter { it.id in currentAddToSetItemIds }.orEmpty()
+                    val effectiveCountryId =
+                        state.selectedCountryId?.takeIf { it.isNotBlank() }
+                            ?: selectedItems
+                                .mapNotNull { it.countryId?.value?.takeIf { id -> id.isNotBlank() } }
+                                .distinct()
+                                .singleOrNull()
+                    val effectiveSectionId = state.selectedSectionId?.takeIf { it.isNotBlank() }
                     AddToSetDialog(
                         referenceItemIds = currentAddToSetItemIds,
                         categoryId = activeCategoryId,
-                        initialSetId = currentActiveSet?.id,
+                        countryId = effectiveCountryId,
+                        sectionId = effectiveSectionId,
+                        initialSetId = state.selectedSetId ?: currentActiveSet?.id,
                         onDismiss = { addToSetItemIds = null },
                         onSuccess = { setName ->
                             val count = currentAddToSetItemIds.size

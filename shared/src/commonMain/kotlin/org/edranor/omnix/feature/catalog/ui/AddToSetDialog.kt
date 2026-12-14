@@ -71,6 +71,8 @@ import org.koin.compose.viewmodel.koinViewModel
  *
  * @param referenceItemIds The identifiers of the reference items to add.
  * @param categoryId Identifier of the active category scope.
+ * @param countryId Optional identifier of the active country scope for newly created sets.
+ * @param sectionId Optional identifier of the active catalog section scope for newly created sets.
  * @param initialSetId Optional identifier of the set to pre-select.
  * @param onDismiss Callback invoked when the user cancels or dismisses the dialog.
  * @param onSuccess Callback invoked when items are successfully added or saved, passing the set name.
@@ -81,6 +83,8 @@ import org.koin.compose.viewmodel.koinViewModel
 fun AddToSetDialog(
     referenceItemIds: List<String>,
     categoryId: String?,
+    countryId: String? = null,
+    sectionId: String? = null,
     initialSetId: String? = null,
     onDismiss: () -> Unit,
     onSuccess: (setName: String) -> Unit,
@@ -346,6 +350,8 @@ fun AddToSetDialog(
                                 viewModel.addItemsToSet(
                                     itemIds = referenceItemIds,
                                     categoryId = categoryId,
+                                    countryId = countryId,
+                                    sectionId = sectionId,
                                     onSuccess = { setName ->
                                         onSuccess(setName)
                                         onDismiss()

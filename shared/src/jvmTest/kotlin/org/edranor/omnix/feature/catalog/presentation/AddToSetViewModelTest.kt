@@ -281,4 +281,92 @@ class AddToSetViewModelTest {
             viewModel.loadSets("cat-stamps", "s-2")
             assertEquals("s-2", viewModel.state.value.selectedSetId)
         }
+
+    @Test
+    fun testCreateNewSetPreservesCountryAndSectionAndUpdatesAvailableSets() =
+        runTest {
+            database.collectiblesQueries.insertCountry("country-gb", "Great Britain", "GB", "Great Britain")
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec-qe2",
+                category_id = "cat-stamps",
+                country_id = "country-gb",
+                parent_section_id = null,
+                name = "Queen Elizabeth II",
+                display_name = "QEII",
+                code = "QE2",
+                start_year = 1952,
+                end_year = 2022,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1L,
+                section_type = "TEMPORAL",
+                description = null,
+            )
+            insertTestItem("item-qe2-1")
+            insertTestItem("item-qe2-2")
+
+            viewModel.loadSets("cat-stamps")
+            viewModel.setCreatingNewSet(true)
+            viewModel.setNewSetName("Wilding Castles")
+            viewModel.setNewSetSeries("High Values")
+            viewModel.setNewSetExpectedCount("4")
+
+            var successSetName: String? = null
+            viewModel.addItemsToSet(
+                itemIds = listOf("item-qe2-1", "item-qe2-2"),
+                categoryId = "cat-stamps",
+                countryId = "country-gb",
+                sectionId = "sec-qe2",
+                onSuccess = { successSetName = it },
+                onError = {},
+            )
+
+            assertEquals("Wilding Castles", successSetName)
+
+            val sets = setRepository.getSetsByCategory("cat-stamps").first()
+            val created = sets.find { it.name == "Wilding Castles" }
+            assertNotNull(created)
+            assertEquals("country-gb", created.countryId)
+            assertEquals("sec-qe2", created.sectionId)
+            assertEquals(2L, created.memberItemsCount)
+
+            // Reactive state should immediately include the new set and reset creation form fields
+            val state = viewModel.state.value
+            val inAvailableSets = state.availableSets.find { it.id == created.id }
+            assertNotNull(inAvailableSets)
+            assertEquals("country-gb", inAvailableSets.countryId)
+            assertEquals("sec-qe2", inAvailableSets.sectionId)
+            assertFalse(state.isCreatingNewSet)
+            assertEquals("", state.newSetName)
+            assertEquals(created.id, state.selectedSetId)
+        }
+
+    @Test
+    fun testCreateNewSetNormalizesBlankCountryAndSectionToNull() =
+        runTest {
+            insertTestItem("item-blank-scope")
+            viewModel.loadSets("cat-stamps")
+            viewModel.setCreatingNewSet(true)
+            viewModel.setNewSetName("Global Omnibus")
+
+            viewModel.addItemsToSet(
+                itemIds = listOf("item-blank-scope"),
+                categoryId = "cat-stamps",
+                countryId = "",
+                sectionId = "   ",
+                onSuccess = {},
+                onError = {},
+            )
+
+            val created = setRepository.getSetsByCategory("cat-stamps").first().find { it.name == "Global Omnibus" }
+            assertNotNull(created)
+            assertEquals(null, created.countryId)
+            assertEquals(null, created.sectionId)
+        }
 }

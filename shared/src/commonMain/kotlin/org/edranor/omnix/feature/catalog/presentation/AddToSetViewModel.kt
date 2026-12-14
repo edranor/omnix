@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.catalog.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +61,7 @@ class AddToSetViewModel(
     private val setRepository: CollectibleSetRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AddToSetViewState())
+    private var loadSetsJob: Job? = null
 
     /**
      * Observes the current UI state.
@@ -76,29 +78,31 @@ class AddToSetViewModel(
         categoryId: String?,
         initialSetId: String? = null,
     ) {
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, errorMessage = null) }
-            val flow =
-                if (!categoryId.isNullOrBlank()) {
-                    setRepository.getSetsByCategory(categoryId)
-                } else {
-                    setRepository.getAllSets()
-                }
-            flow.collect { sets ->
-                _state.update { current ->
-                    val selected =
-                        initialSetId?.takeIf { id -> sets.any { it.id == id } }
-                            ?: current.selectedSetId?.takeIf { id -> sets.any { it.id == id } }
-                            ?: sets.firstOrNull()?.id
-                    current.copy(
-                        availableSets = sets,
-                        selectedSetId = selected,
-                        isCreatingNewSet = sets.isEmpty() || current.isCreatingNewSet,
-                        isLoading = false,
-                    )
+        loadSetsJob?.cancel()
+        loadSetsJob =
+            viewModelScope.launch {
+                _state.update { it.copy(isLoading = true, errorMessage = null) }
+                val flow =
+                    if (!categoryId.isNullOrBlank()) {
+                        setRepository.getSetsByCategory(categoryId)
+                    } else {
+                        setRepository.getAllSets()
+                    }
+                flow.collect { sets ->
+                    _state.update { current ->
+                        val selected =
+                            initialSetId?.takeIf { id -> sets.any { it.id == id } }
+                                ?: current.selectedSetId?.takeIf { id -> sets.any { it.id == id } }
+                                ?: sets.firstOrNull()?.id
+                        current.copy(
+                            availableSets = sets,
+                            selectedSetId = selected,
+                            isCreatingNewSet = sets.isEmpty() || current.isCreatingNewSet,
+                            isLoading = false,
+                        )
+                    }
                 }
             }
-        }
     }
 
     /**
@@ -160,12 +164,16 @@ class AddToSetViewModel(
      *
      * @param itemIds List of reference item IDs to associate with the set.
      * @param categoryId Category ID for newly created sets.
+     * @param countryId Optional country ID for newly created sets.
+     * @param sectionId Optional catalog section ID for newly created sets.
      * @param onSuccess Callback receiving the name of the set the items were added to.
      * @param onError Callback receiving error descriptions upon failure.
      */
     fun addItemsToSet(
         itemIds: List<String>,
         categoryId: String?,
+        countryId: String? = null,
+        sectionId: String? = null,
         onSuccess: (setName: String) -> Unit,
         onError: (String) -> Unit,
     ) {
@@ -188,10 +196,14 @@ class AddToSetViewModel(
                         return@launch
                     }
 
+                    val effectiveCountryId = countryId?.takeIf { it.isNotBlank() }
+                    val effectiveSectionId = sectionId?.takeIf { it.isNotBlank() }
                     val newSet =
                         CollectibleSetModel(
                             id = generateUuidString(),
                             categoryId = categoryId ?: "",
+                            countryId = effectiveCountryId,
+                            sectionId = effectiveSectionId,
                             name = trimmedName,
                             description = currentState.newSetSeries.trim().ifBlank { null },
                             expectedItemsCount = currentState.newSetExpectedCount.trim().toLongOrNull(),
@@ -200,6 +212,9 @@ class AddToSetViewModel(
                     targetSetId = setRepository.saveSet(newSet)
                     targetSetName = newSet.name
                     setRepository.setItems(targetSetId, itemIds)
+                    if (effectiveSectionId != null) {
+                        setRepository.assignSectionToSetItems(targetSetId, effectiveSectionId)
+                    }
                 } else {
                     val existing = currentState.availableSets.find { it.id == currentState.selectedSetId }
                     if (existing == null) {
@@ -219,6 +234,17 @@ class AddToSetViewModel(
                     }
                 }
 
+                _state.update {
+                    it.copy(
+                        selectedSetId = targetSetId,
+                        isCreatingNewSet = false,
+                        replaceExistingItems = false,
+                        newSetName = "",
+                        newSetSeries = "",
+                        newSetExpectedCount = "",
+                        errorMessage = null,
+                    )
+                }
                 onSuccess(targetSetName)
             } catch (e: Exception) {
                 val msg = e.message ?: "Failed to add items to set"
