@@ -69,10 +69,61 @@ private fun saveWindowState(
     }
 }
 
+private const val SIZE_ARG_PREFIX = "--size="
+private const val SIZE_ARG_FLAG = "--size"
+
+/**
+ * Parses an optional `--size=WIDTHxHEIGHT` or `--size WIDTHxHEIGHT` launch argument.
+ *
+ * Returns `null` if no size flag is provided or if the supplied value is invalid.
+ */
+internal fun parseWindowSizeArg(
+    args: Array<String>,
+    onWarning: (String) -> Unit = { System.err.println(it) },
+): DpSize? {
+    var rawValue: String? = null
+    var index = 0
+    while (index < args.size) {
+        val arg = args[index]
+        when {
+            arg.startsWith(SIZE_ARG_PREFIX) -> {
+                rawValue = arg.removePrefix(SIZE_ARG_PREFIX)
+            }
+            arg == SIZE_ARG_FLAG -> {
+                if (index + 1 < args.size) {
+                    rawValue = args[++index]
+                } else {
+                    onWarning("Missing value for --size. Expected WIDTHxHEIGHT (e.g., --size=1920x1080).")
+                    return null
+                }
+            }
+        }
+        index++
+    }
+
+    if (rawValue == null) return null
+
+    val parts = rawValue.trim().split('x', 'X')
+    if (parts.size != 2) {
+        onWarning("Invalid --size value '$rawValue'. Expected WIDTHxHEIGHT (e.g., --size=1920x1080).")
+        return null
+    }
+
+    val width = parts[0].trim().toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }
+    val height = parts[1].trim().toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }
+    if (width == null || height == null) {
+        onWarning("Invalid --size value '$rawValue'. Width and height must be positive numbers.")
+        return null
+    }
+
+    return DpSize(width.dp, height.dp)
+}
+
 /**
  * Main application entry point for the desktop Compose UI.
  */
-fun main() {
+fun main(args: Array<String>) {
+    val cliWindowSize = parseWindowSizeArg(args)
     System.setProperty("apple.awt.application.name", AppInfo.APP_NAME)
     try {
         javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName())
@@ -116,7 +167,7 @@ fun main() {
         val savedX = prefs.getFloat("x", Float.NaN)
         val savedY = prefs.getFloat("y", Float.NaN)
 
-        val initialSize = DpSize(savedWidth.dp, savedHeight.dp)
+        val initialSize = cliWindowSize ?: DpSize(savedWidth.dp, savedHeight.dp)
         val initialPosition =
             if (savedX.isNaN() || savedY.isNaN()) {
                 WindowPosition.PlatformDefault
@@ -132,7 +183,9 @@ fun main() {
 
         Window(
             onCloseRequest = {
-                saveWindowState(prefs, windowState)
+                if (cliWindowSize == null) {
+                    saveWindowState(prefs, windowState)
+                }
                 handleShutdown()
                 exitApplication()
             },
@@ -144,7 +197,9 @@ fun main() {
                 appOrchestrator = appOrchestrator,
                 appSettingsPrefs = appSettingsPrefs,
                 onExitRequested = {
-                    saveWindowState(prefs, windowState)
+                    if (cliWindowSize == null) {
+                        saveWindowState(prefs, windowState)
+                    }
                     handleShutdown()
                     exitApplication()
                 },
