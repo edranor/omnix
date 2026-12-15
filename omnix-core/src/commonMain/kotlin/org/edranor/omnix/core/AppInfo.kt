@@ -24,6 +24,6 @@ import org.edranor.omnix.database.OmnixDatabase
  */
 object AppInfo {
     const val APP_NAME = "Omnix"
-    const val APP_VERSION = BuildVersion.VERSION
+    val APP_VERSION: String get() = BuildVersion.VERSION
     val SCHEMA_VERSION: Long get() = OmnixDatabase.Schema.version
 }

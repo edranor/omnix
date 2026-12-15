@@ -22,7 +22,7 @@ val generateBuildVersion by tasks.registering {
         file.writeText(
             "package org.edranor.omnix.core\n\n" +
                 "object BuildVersion {\n" +
-                "    const val VERSION = \"$version\"\n" +
+                "    val VERSION: String = \"$version\"\n" +
                 "}\n",
         )
     }
