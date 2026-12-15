@@ -37,18 +37,32 @@ fun FrameWindowScope.DesktopApp(
     var databaseRestartTrigger by remember { mutableStateOf(0) }
 
     androidx.compose.runtime.LaunchedEffect(databaseRestartTrigger) {
-        // Workaround for Compose Desktop Linux clipping bug on initial launch and post-import reloads
-        val currentWidth = window.width
-        val currentHeight = window.height
+        // Workaround for Compose Desktop Linux clipping bug on initial launch and post-import reloads.
+        // Defer AWT layout mutations via SwingUtilities.invokeLater so they never execute reentrantly
+        // inside ComposeSceneMediator.onRender() (which throws on Windows Direct3DRedrawer).
+        if (!isLinuxOrUnix()) return@LaunchedEffect
         val isMaximized = (window.extendedState and java.awt.Frame.MAXIMIZED_BOTH) == java.awt.Frame.MAXIMIZED_BOTH
         if (!isMaximized) {
-            window.setSize(currentWidth, currentHeight + 1)
-            @Suppress("MagicNumber")
-            kotlinx.coroutines.delay(50)
-            window.setSize(currentWidth, currentHeight)
+            val currentWidth = window.width
+            val currentHeight = window.height
+            if (currentWidth > 0 && currentHeight > 0) {
+                javax.swing.SwingUtilities.invokeLater {
+                    window.setSize(currentWidth, currentHeight + 1)
+                }
+                @Suppress("MagicNumber")
+                kotlinx.coroutines.delay(50)
+                javax.swing.SwingUtilities.invokeLater {
+                    window.setSize(currentWidth, currentHeight)
+                    window.revalidate()
+                    window.repaint()
+                }
+                return@LaunchedEffect
+            }
         }
-        window.revalidate()
-        window.repaint()
+        javax.swing.SwingUtilities.invokeLater {
+            window.revalidate()
+            window.repaint()
+        }
     }
 
     DisposableEffect(window) {
@@ -63,18 +77,24 @@ fun FrameWindowScope.DesktopApp(
                 val currentWidth = window.width
                 val currentHeight = window.height
                 if (currentWidth > 0 && currentHeight > 0) {
-                    window.setSize(currentWidth, currentHeight + 1)
+                    javax.swing.SwingUtilities.invokeLater {
+                        window.setSize(currentWidth, currentHeight + 1)
+                    }
                     scope.launch {
                         @Suppress("MagicNumber")
                         kotlinx.coroutines.delay(50)
-                        window.setSize(currentWidth, currentHeight)
-                        window.revalidate()
-                        window.repaint()
+                        javax.swing.SwingUtilities.invokeLater {
+                            window.setSize(currentWidth, currentHeight)
+                            window.revalidate()
+                            window.repaint()
+                        }
                     }
                 }
             } else {
-                window.revalidate()
-                window.repaint()
+                javax.swing.SwingUtilities.invokeLater {
+                    window.revalidate()
+                    window.repaint()
+                }
             }
         }
 
@@ -466,6 +486,11 @@ fun FrameWindowScope.DesktopApp(
  */
 private const val LINUX_RESIZE_BORDER_THRESHOLD_PX = 12
 
+private fun isLinuxOrUnix(): Boolean =
+    System.getProperty("os.name")?.lowercase()?.let {
+        !it.contains("win") && !it.contains("mac")
+    } ?: true
+
 /**
  * Attaches an AWT event listener on Linux/Unix systems that detects when the mouse cursor transitions
  * from the window resize border back into the client area.
@@ -483,11 +508,7 @@ private const val LINUX_RESIZE_BORDER_THRESHOLD_PX = 12
  * @return A lambda to remove the listener upon window disposal.
  */
 private fun attachLinuxCursorResetListener(window: java.awt.Window): () -> Unit {
-    val isLinuxOrUnix =
-        System.getProperty("os.name")?.lowercase()?.let {
-            !it.contains("win") && !it.contains("mac")
-        } ?: true
-    if (!isLinuxOrUnix) return {}
+    if (!isLinuxOrUnix()) return {}
 
     var wasNearEdgeOrOutside = true
 
