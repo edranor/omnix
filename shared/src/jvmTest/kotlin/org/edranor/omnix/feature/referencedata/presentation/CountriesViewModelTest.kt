@@ -22,9 +22,9 @@ package org.edranor.omnix.feature.referencedata.presentation
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -170,24 +170,23 @@ class CountriesViewModelTest {
         runTest {
             val eventBus = org.edranor.omnix.core.eventbus.DefaultAppEventBus()
             val vm = CountriesViewModel(countriesRepository, publishersRepository, categoriesRepository, appEventBus = eventBus)
-            val notified = mutableListOf<String>()
-            val job =
-                backgroundScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-                    eventBus.referenceItemEvents.collect { notified.add(it) }
+            val notificationDeferred =
+                backgroundScope.async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                    eventBus.referenceItemEvents.first()
                 }
-            try {
-                val ausId = countriesRepository.addCountry("Australia", null, "Australia")
-                val existing = countriesRepository.getCountryByName("Australia")!!
-                vm.processIntent(CountriesViewModel.Intent.SetEditingCountry(existing))
-                vm.processIntent(CountriesViewModel.Intent.SaveCountry("Australia", "AU", "Australia", emptyMap()))
-                vm.state.map { it.editingCountry }.first { it == null }
+            val ausId = countriesRepository.addCountry("Australia", null, "Australia")
+            val existing = countriesRepository.getCountryByName("Australia")!!
+            vm.processIntent(CountriesViewModel.Intent.SetEditingCountry(existing))
+            vm.processIntent(CountriesViewModel.Intent.SaveCountry("Australia", "AU", "Australia", emptyMap()))
+            vm.state.map { it.editingCountry }.first { it == null }
 
-                val updated = countriesRepository.getCountryByName("Australia")!!
-                assertEquals(ausId, updated.id)
-                assertEquals("AU", updated.code)
-                assertTrue(notified.isNotEmpty(), "Updating a country should notify AppEventBus so catalog tables refresh")
-            } finally {
-                job.cancel()
-            }
+            val updated = countriesRepository.getCountryByName("Australia")!!
+            assertEquals(ausId, updated.id)
+            assertEquals("AU", updated.code)
+            assertEquals(
+                "",
+                notificationDeferred.await(),
+                "Updating a country should notify AppEventBus so catalog tables refresh",
+            )
         }
 }
