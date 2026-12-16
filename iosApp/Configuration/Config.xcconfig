@@ -9,3 +9,6 @@ MARKETING_VERSION=1.0.0
 // Link the system SQLite library required by SQLDelight's NativeSqliteDriver.
 // Without this, the static Kotlin framework causes: Undefined symbol: _sqlite3_bind_blob
 OTHER_LDFLAGS = $(inherited) -lsqlite3
+
+// Optional local overrides (gitignored), e.g. TEAM_ID for personal Apple Development signing.
+#include? "Local.xcconfig"
