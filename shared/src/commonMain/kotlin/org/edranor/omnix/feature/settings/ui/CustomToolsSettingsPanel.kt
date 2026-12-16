@@ -372,13 +372,13 @@ fun CustomToolEditorDialog(
             val map = LinkedHashMap<String, org.edranor.omnix.feature.settings.presentation.ToolCategoryOption>()
             availableCategories.forEach { map[it.code] = it }
             selectedCategories.forEach { code ->
-                map.putIfAbsent(
-                    code,
-                    org.edranor.omnix.feature.settings.presentation.ToolCategoryOption(
-                        code = code,
-                        label = code.replaceFirstChar { it.uppercase() },
-                    ),
-                )
+                if (code !in map) {
+                    map[code] =
+                        org.edranor.omnix.feature.settings.presentation.ToolCategoryOption(
+                            code = code,
+                            label = code.replaceFirstChar { it.uppercase() },
+                        )
+                }
             }
             map.values.toList()
         }

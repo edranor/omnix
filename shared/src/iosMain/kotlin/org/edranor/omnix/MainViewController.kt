@@ -51,6 +51,9 @@ private val databaseReloadTrigger = MutableStateFlow(0)
 
 private fun getOrCreateIosDatabase(): Pair<NativeSqliteDriver, OmnixDatabase> {
     org.edranor.omnix.core.resources.registerComposeBundledResources()
+    org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer.closeDatabaseAction = {
+        closeDatabase()
+    }
     val existingDriver = iosDriverInstance
     val existingDb = iosDatabaseInstance
     if (existingDriver != null && existingDb != null) {
@@ -268,14 +271,7 @@ fun CompanionViewController(): UIViewController {
 fun getDatabasePath(): String {
     // NativeSqliteDriver creates the db in NSDocumentDirectory or ApplicationSupport depending on version.
     // It's safer to just return the path directly from the platform.
-    val fileManager = platform.Foundation.NSFileManager.defaultManager
-    val appSupport =
-        fileManager.URLsForDirectory(
-            platform.Foundation.NSApplicationSupportDirectory,
-            platform.Foundation.NSUserDomainMask,
-        ).first() as platform.Foundation.NSURL
-    val basePath = appSupport.path ?: error("Application Support directory path not found")
-    return "$basePath/databases/omnix.db"
+    return org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer.defaultDatabasePath()
 }
 
 fun checkpointDatabase() {

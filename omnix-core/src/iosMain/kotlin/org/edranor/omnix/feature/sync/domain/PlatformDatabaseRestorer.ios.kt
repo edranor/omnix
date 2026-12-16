@@ -20,11 +20,12 @@ package org.edranor.omnix.feature.sync.domain
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
-import org.edranor.omnix.closeDatabase
 import org.edranor.omnix.core.logging.OmnixLogger
-import org.edranor.omnix.getDatabasePath
+import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSURL
+import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 
 /**
@@ -35,6 +36,27 @@ actual object PlatformDatabaseRestorer {
      * Optional path override for testing or staging environments to prevent overwriting user data.
      */
     actual var targetPathOverride: String? = null
+
+    /**
+     * Callback to close active SQLite driver before overwriting database files.
+     */
+    var closeDatabaseAction: (() -> Unit)? = null
+
+    /**
+     * Resolves the default iOS SQLite database path inside the Application Support directory.
+     *
+     * @return The absolute file path for `omnix.db`.
+     */
+    fun defaultDatabasePath(): String {
+        val fileManager = NSFileManager.defaultManager
+        val appSupport =
+            fileManager.URLsForDirectory(
+                NSApplicationSupportDirectory,
+                NSUserDomainMask,
+            ).first() as NSURL
+        val basePath = appSupport.path ?: error("Application Support directory path not found")
+        return "$basePath/databases/omnix.db"
+    }
 
     /**
      * Replaces the local database with the downloaded snapshot payload.
@@ -50,8 +72,8 @@ actual object PlatformDatabaseRestorer {
         }
 
         return try {
-            closeDatabase()
-            val dbPath = targetPathOverride ?: getDatabasePath()
+            closeDatabaseAction?.invoke()
+            val dbPath = targetPathOverride ?: defaultDatabasePath()
             val fileManager = NSFileManager.defaultManager
 
             val parentDir = dbPath.substringBeforeLast('/')

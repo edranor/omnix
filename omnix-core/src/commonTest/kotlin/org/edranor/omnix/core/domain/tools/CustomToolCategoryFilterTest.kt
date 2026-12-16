@@ -40,7 +40,7 @@ class CustomToolCategoryFilterTest {
     }
 
     @Test
-    fun `coin sanitizer tool applies only to coins, medals, and tokens`() {
+    fun `coin sanitizer tool applies only to coins medals and tokens`() {
         val coinTool =
             CustomTool(
                 id = "builtin_coin_sanitizer",

@@ -129,7 +129,9 @@ class CustomToolsViewModel(
                         }
                     }
                     DEFAULT_TOOL_CATEGORY_OPTIONS.forEach { opt ->
-                        merged.putIfAbsent(opt.code, opt)
+                        if (opt.code !in merged) {
+                            merged[opt.code] = opt
+                        }
                     }
                     _state.update { it.copy(availableCategories = merged.values.toList()) }
                 }

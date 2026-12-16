@@ -230,9 +230,10 @@ actual class DirectPdfGenerator actual constructor(
         renderItemHeading(item)
 
         // Embedded image
-        if (!item.path.isNullOrBlank()) {
+        val itemPath = item.path
+        if (!itemPath.isNullOrBlank()) {
             drawImage(
-                path = item.path,
+                path = itemPath,
                 x = mmToPt(item.innerXMm),
                 y = mmToPt(item.innerYMm),
                 w = mmToPt(item.innerWidthMm),

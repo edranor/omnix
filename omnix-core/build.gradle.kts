@@ -91,6 +91,11 @@ kotlin {
                 implementation(libs.sqldelight.jvm)
             }
         }
+        val iosTest by creating {
+            dependsOn(commonTest.get())
+        }
+        val iosArm64Test by getting { dependsOn(iosTest) }
+        val iosSimulatorArm64Test by getting { dependsOn(iosTest) }
     }
 }
 
