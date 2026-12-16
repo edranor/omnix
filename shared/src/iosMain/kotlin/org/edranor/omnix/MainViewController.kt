@@ -17,6 +17,7 @@
 
 package org.edranor.omnix
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -59,7 +63,8 @@ private fun getOrCreateIosDatabase(): Pair<NativeSqliteDriver, OmnixDatabase> {
     if (existingDriver != null && existingDb != null) {
         return existingDriver to existingDb
     }
-    val d = NativeSqliteDriver(OmnixDatabase.Schema, "omnix.db")
+    val activeDbName = org.edranor.omnix.database.IosDatabaseManager.getActiveDatabaseName()
+    val d = NativeSqliteDriver(OmnixDatabase.Schema, activeDbName)
     org.edranor.omnix.database.DatabaseMigrationManager().migrateIfNeeded(d)
     val db = OmnixDatabase(d)
     iosDriverInstance = d
@@ -100,6 +105,7 @@ private val koinApp: org.koin.core.KoinApplication
  */
 fun reloadIosDatabase() {
     closeDatabase()
+    org.edranor.omnix.core.utils.ImageMemoryCache.clear()
     try {
         koinAppInstance?.koin?.close()
     } catch (e: Exception) {
@@ -158,45 +164,21 @@ fun MainViewController(
     }
 
     if (startupError != null) {
-        val err = startupError
-        return ComposeUIViewController {
-            androidx.compose.material3.Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = androidx.compose.material3.MaterialTheme.colorScheme.errorContainer,
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    androidx.compose.foundation.lazy.LazyColumn {
-                        item {
-                            androidx.compose.material3.Text(
-                                text = "Startup Error",
-                                style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            androidx.compose.material3.Text(
-                                text = err,
-                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        return StartupErrorViewController(startupError)
     }
 
     return ComposeUIViewController {
         val reloadTrigger by databaseReloadTrigger.collectAsState()
+        var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
+        var showDeleteDatabaseDialog by remember { mutableStateOf(false) }
+        var dbFilesRefreshTrigger by remember { mutableStateOf(0) }
         val currentKoin =
-            androidx.compose.runtime.remember(reloadTrigger) {
+            remember(reloadTrigger) {
                 getOrCreateKoinApp().koin
             }
-        val viewModelStore = androidx.compose.runtime.remember(reloadTrigger) { androidx.lifecycle.ViewModelStore() }
+        val viewModelStore = remember(reloadTrigger) { androidx.lifecycle.ViewModelStore() }
         val viewModelStoreOwner =
-            androidx.compose.runtime.remember(reloadTrigger) {
+            remember(reloadTrigger) {
                 object : androidx.lifecycle.ViewModelStoreOwner {
                     override val viewModelStore = viewModelStore
                 }
@@ -222,11 +204,108 @@ fun MainViewController(
                     onExportRequested = onExportRequested,
                     onBackupRequested = onBackupRequested,
                     onRestoreRequested = onRestoreRequested,
+                    onSwitchDatabaseRequested = { showSwitchDatabaseDialog = true },
+                    onDeleteDatabaseRequested = { showDeleteDatabaseDialog = true },
                     onDatabaseReloaded = {
                         reloadIosDatabase()
                     },
                 )
             }
+
+            IosDatabaseManagementDialogs(
+                showSwitchDatabaseDialog = showSwitchDatabaseDialog,
+                showDeleteDatabaseDialog = showDeleteDatabaseDialog,
+                dbFilesRefreshTrigger = dbFilesRefreshTrigger,
+                reloadTrigger = reloadTrigger,
+                onDismissSwitch = { showSwitchDatabaseDialog = false },
+                onDismissDelete = { showDeleteDatabaseDialog = false },
+                onDatabaseChanged = { dbFilesRefreshTrigger++ },
+            )
+        }
+    }
+}
+
+@Suppress("FunctionName", "FunctionNaming")
+private fun StartupErrorViewController(err: String): UIViewController =
+    ComposeUIViewController {
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = androidx.compose.material3.MaterialTheme.colorScheme.errorContainer,
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.foundation.lazy.LazyColumn {
+                    item {
+                        androidx.compose.material3.Text(
+                            text = "Startup Error",
+                            style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        androidx.compose.material3.Text(
+                            text = err,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+@androidx.compose.runtime.Composable
+@Suppress("FunctionName", "FunctionNaming", "LongParameterList")
+private fun IosDatabaseManagementDialogs(
+    showSwitchDatabaseDialog: Boolean,
+    showDeleteDatabaseDialog: Boolean,
+    dbFilesRefreshTrigger: Int,
+    reloadTrigger: Int,
+    onDismissSwitch: () -> Unit,
+    onDismissDelete: () -> Unit,
+    onDatabaseChanged: () -> Unit,
+) {
+    if (!showSwitchDatabaseDialog && !showDeleteDatabaseDialog) return
+    val isDark = isSystemInDarkTheme()
+    val colors = if (isDark) org.edranor.omnix.theme.DarkColors else org.edranor.omnix.theme.LightColors
+    androidx.compose.material3.MaterialTheme(colorScheme = colors) {
+        if (showSwitchDatabaseDialog) {
+            val currentDb = org.edranor.omnix.database.IosDatabaseManager.getActiveDatabaseName()
+            val files =
+                remember(dbFilesRefreshTrigger, reloadTrigger) {
+                    org.edranor.omnix.database.IosDatabaseManager.listAvailableDatabases()
+                }
+            org.edranor.omnix.ui.components.SwitchDatabaseDialog(
+                availableDatabases = files,
+                currentDatabase = currentDb,
+                onDismiss = onDismissSwitch,
+                onDatabaseSelected = { selectedDb ->
+                    org.edranor.omnix.database.IosDatabaseManager.setActiveDatabaseName(selectedDb)
+                    onDismissSwitch()
+                    reloadIosDatabase()
+                    onDatabaseChanged()
+                },
+            )
+        }
+
+        if (showDeleteDatabaseDialog) {
+            val currentDb = org.edranor.omnix.database.IosDatabaseManager.getActiveDatabaseName()
+            val files =
+                remember(dbFilesRefreshTrigger, reloadTrigger, showDeleteDatabaseDialog) {
+                    org.edranor.omnix.database.IosDatabaseManager.listAvailableDatabases()
+                }
+            org.edranor.omnix.ui.components.DeleteDatabaseDialog(
+                availableDatabases = files,
+                currentDatabase = currentDb,
+                onDismiss = onDismissDelete,
+                onDatabaseDeleted = { db ->
+                    if (org.edranor.omnix.database.IosDatabaseManager.deleteDatabase(db)) {
+                        onDatabaseChanged()
+                    }
+                    onDismissDelete()
+                },
+            )
         }
     }
 }

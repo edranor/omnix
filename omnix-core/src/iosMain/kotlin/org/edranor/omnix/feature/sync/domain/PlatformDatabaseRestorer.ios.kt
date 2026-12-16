@@ -21,11 +21,9 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import org.edranor.omnix.core.logging.OmnixLogger
-import platform.Foundation.NSApplicationSupportDirectory
+import org.edranor.omnix.database.IosDatabaseManager
 import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
-import platform.Foundation.NSURL
-import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 
 /**
@@ -43,20 +41,11 @@ actual object PlatformDatabaseRestorer {
     var closeDatabaseAction: (() -> Unit)? = null
 
     /**
-     * Resolves the default iOS SQLite database path inside the Application Support directory.
+     * Resolves the active iOS SQLite database path inside the Application Support directory.
      *
-     * @return The absolute file path for `omnix.db`.
+     * @return The absolute file path for the active SQLite database.
      */
-    fun defaultDatabasePath(): String {
-        val fileManager = NSFileManager.defaultManager
-        val appSupport =
-            fileManager.URLsForDirectory(
-                NSApplicationSupportDirectory,
-                NSUserDomainMask,
-            ).first() as NSURL
-        val basePath = appSupport.path ?: error("Application Support directory path not found")
-        return "$basePath/databases/omnix.db"
-    }
+    fun defaultDatabasePath(): String = IosDatabaseManager.getDatabasePath()
 
     /**
      * Replaces the local database with the downloaded snapshot payload.
