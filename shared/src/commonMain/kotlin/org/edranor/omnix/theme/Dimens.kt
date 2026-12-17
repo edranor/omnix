@@ -17,7 +17,10 @@
 
 package org.edranor.omnix.theme
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+private const val DEFAULT_LABEL_LARGE_SP = 14f
 
 /**
  * Defines the standard dimensions used throughout the application's UI.
@@ -35,7 +38,7 @@ object Dimens {
     val borderThicknessThick = 2.dp
 
     val menuWidth = 300.dp
-    val sidePanelWidth = 200.dp
+    val sidePanelWidth = 216.dp
     val settingsPanelWidth = 320.dp
     val settingsPanelElevation = 8.dp
     val sliderHeight = 24.dp
@@ -50,4 +53,18 @@ object Dimens {
     val badgePaddingVertical = 2.dp
 
     val tooltipOffset = 10.dp
+
+    /**
+     * Computes a font-scale-aware width for navigation sidebars so labels with badges
+     * (such as "Inventory") stay on a single line when the display font scale increases.
+     */
+    fun scaledSidePanelWidth(labelFontSizeSp: Float): Dp {
+        val scale =
+            if (labelFontSizeSp.isFinite() && labelFontSizeSp > 0f) {
+                (labelFontSizeSp / DEFAULT_LABEL_LARGE_SP).coerceAtLeast(1f)
+            } else {
+                1f
+            }
+        return (sidePanelWidth.value * scale).dp
+    }
 }

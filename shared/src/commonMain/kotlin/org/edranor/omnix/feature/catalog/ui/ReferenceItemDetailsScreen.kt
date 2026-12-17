@@ -468,8 +468,10 @@ fun ReferenceItemDetailsScreen(
 
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     Row(modifier = Modifier.fillMaxSize()) {
+                        val sidebarWidth =
+                            Dimens.scaledSidePanelWidth(MaterialTheme.typography.labelLarge.fontSize.value)
                         Surface(
-                            modifier = Modifier.width(Dimens.sidePanelWidth).fillMaxHeight(),
+                            modifier = Modifier.width(sidebarWidth).fillMaxHeight(),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                         ) {
                             Column(
@@ -535,6 +537,9 @@ fun ReferenceItemDetailsScreen(
                                             Text(
                                                 text = title,
                                                 style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                             )
                                         },
                                         badge =
