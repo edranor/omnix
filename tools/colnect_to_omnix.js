@@ -378,6 +378,316 @@ function uuidv4() {
     });
 }
 
+function convertColnectRowToOcfItem(row, categoryId, categoryName) {
+    const name = sanitizeValue(row["Name"] || "Unknown Item");
+    let countryName = sanitizeValue(row["Country"] || "Unknown Country");
+    if (!countryName) countryName = "Unknown Country";
+
+    const issuedOn = sanitizeValue(row["Issued on"] || "");
+    let rawFaceValue = (row["FaceValue"] || "").replace(/\*/g, " x ").replace(/\+/g, " + ").trim();
+    if (/['’‘´]/.test(rawFaceValue)) {
+        rawFaceValue = rawFaceValue.replace(/['’‘´]/g, "/");
+        rawFaceValue = rawFaceValue.replace(/^£?(\d+)\/(\d+(?:[½¼¾]|\.\d+|\/\d+)?)[sSdD]?$/, "$1/$2");
+    } else {
+        rawFaceValue = rawFaceValue.replace(/^£?(\d+)\/(\d+(?:[½¼¾]|\.\d+|\/\d+)?)[sS]$/, "$1/$2");
+    }
+    const faceValue = rawFaceValue.trim() ? rawFaceValue : null;
+
+    const currency = (row["Currency"] || "").trim() || null;
+    const link = row["Link"] || "";
+
+    const issueYearMatch = issuedOn.match(/\d{4}/);
+    const issueYear = issueYearMatch ? parseInt(issueYearMatch[0], 10) : null;
+
+    let colnectId = extractColnectId(link);
+
+    if (colnectId && ["coins", "banknotes", "medals", "tokens"].includes(categoryId)) {
+        const combined = `${row['Name']||''}_${row['FaceValue']||''}_${row['Variant']||''}_${row['Issued on']||''}_${row['Description']||''}_${row['Composition']||''}_${row['Catalog Codes']||''}_${row['Variant Year']||''}_${row['Variant Mint Mark']||''}_${row['Variant Note']||''}`;
+        const h = md5(combined).substring(0, 8);
+        colnectId = `${colnectId}_${h}`;
+    }
+
+    const majorRoot = extractColnectId(row["Variant"] || "");
+    const minorRoot = extractColnectId(row["Parent Item"] || "");
+    const overprintRoot = extractColnectId(row["Overprint Variant"] || "");
+
+    const details = { "Source": "Colnect" };
+    const rawUrlId = extractColnectId(link);
+    if (rawUrlId) details["ColnectGroupId"] = rawUrlId;
+    if (minorRoot) details["ColnectVariantGroupId"] = minorRoot;
+    if (majorRoot) details["ColnectMajorVariantGroupId"] = majorRoot;
+
+    const excludedKeys = ["Name", "Country", "Issued on", "FaceValue", "Currency", "List", "Quantity", "Condition", "Public Note", "Private Note", "Catalog Codes"];
+    for (const k in row) {
+        if (!excludedKeys.includes(k) && row[k]) {
+            let sanitized = sanitizeValue(row[k]);
+            if (categoryId === "stamps" && sanitized) {
+                if (k === "Perforation") {
+                    sanitized = normalizeStampPerforation(sanitized);
+                } else if (k === "Colors" || k === "Themes") {
+                    sanitized = normalizeCommaList(sanitized);
+                }
+            }
+            if (sanitized) {
+                details[k] = sanitized;
+            }
+        }
+    }
+
+    let resolvedTitle = name;
+    let resolvedSubject = null;
+    let resolvedAdditionalText = null;
+    if (categoryId === "stamps") {
+        resolvedTitle = null;
+        const stampNameResult = resolveStampName(
+            row["Name"],
+            details["Series"] || row["Series"],
+            details["Emission"] || row["Emission"],
+            faceValue
+        );
+        resolvedSubject = stampNameResult.subject;
+        resolvedAdditionalText = stampNameResult.additionalText;
+        if (!details["Emission"] && stampNameResult.inferredEmission) {
+            details["Emission"] = stampNameResult.inferredEmission;
+        }
+    }
+
+    const rawCatCodes = (row["Catalog Codes"] || "").trim();
+
+    // Optional personal collection / inventory fields from Colnect CSV
+    const rawList = sanitizeValue(row["List"] || "");
+    const rawQty = sanitizeValue(row["Quantity"] || "");
+    const rawCond = sanitizeValue(row["Condition"] || "");
+    const rawPubNote = sanitizeValue(row["Public Note"] || "");
+    const rawPrivNote = sanitizeValue(row["Private Note"] || "");
+    const parsedQty = rawQty ? parseInt(rawQty, 10) : 0;
+
+    let inventoryPayload = null;
+    if (rawList || rawCond || (!isNaN(parsedQty) && parsedQty > 0)) {
+        let invStatus = "OWNED";
+        if (/^(wish|wishlist|wanted)$/i.test(rawList)) {
+            invStatus = "WANTED";
+        } else if (/^(swap|trade|for[\s_]*sale|sell)$/i.test(rawList)) {
+            invStatus = "FOR_SALE";
+        }
+        const noteParts = [];
+        if (rawPrivNote) noteParts.push(rawPrivNote);
+        if (rawPubNote) noteParts.push(rawPubNote);
+        inventoryPayload = {
+            "status": invStatus,
+            "quantity": (!isNaN(parsedQty) && parsedQty > 0) ? parsedQty : 1,
+            "condition_grade": rawCond || null,
+            "disposition_notes": noteParts.length > 0 ? noteParts.join(" | ") : null
+        };
+    }
+
+    return {
+        "category": categoryName,
+        "title": resolvedTitle,
+        "subject": resolvedSubject,
+        "additional_text": resolvedAdditionalText,
+        "country": countryName,
+        "issue_date": issuedOn,
+        "issue_date_num": parseDateToNum(issuedOn),
+        "year": issueYear,
+        "face_value": faceValue,
+        "denomination": currency,
+        "source_id": "src_colnect",
+        "source": "Colnect",
+        "preserve_title": true,
+        "source_ref": colnectId,
+        "major_variant_ref": majorRoot,
+        "minor_variant_ref": minorRoot,
+        "overprint_variant_ref": overprintRoot,
+        "catalog_codes": rawCatCodes || null,
+        "details": details,
+        "inventory": inventoryPayload
+    };
+}
+
+function inferColnectCategoryFromPage(categoryInput, pageUrl) {
+    const knownCategories = {
+        "stamps": "Stamps",
+        "stamp": "Stamps",
+        "coins": "Coins",
+        "coin": "Coins",
+        "banknotes": "Banknotes",
+        "banknote": "Banknotes",
+        "postcards": "Postcards",
+        "postcard": "Postcards",
+        "comics": "Comics",
+        "comic": "Comics",
+        "medals": "Medals",
+        "medal": "Medals",
+        "tokens": "Tokens",
+        "token": "Tokens",
+        "phonecards": "Phonecards",
+        "phonecard": "Phonecards"
+    };
+
+    const rawCat = sanitizeValue(categoryInput || "");
+    if (rawCat) {
+        const lower = rawCat.toLowerCase();
+        if (knownCategories[lower]) {
+            const name = knownCategories[lower];
+            return { categoryId: name.toLowerCase().replace(/[^a-z0-9]/g, '_'), categoryName: name };
+        }
+        const name = rawCat.split(/\s+/).filter(w => w.length > 0)
+            .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+        return { categoryId: name.toLowerCase().replace(/[^a-z0-9]/g, '_'), categoryName: name };
+    }
+
+    if (pageUrl) {
+        const urlMatch = String(pageUrl).match(/colnect\.com\/[^/]+\/([^/?#]+)/i);
+        if (urlMatch && urlMatch[1]) {
+            const seg = urlMatch[1].toLowerCase();
+            if (knownCategories[seg]) {
+                const name = knownCategories[seg];
+                return { categoryId: name.toLowerCase().replace(/[^a-z0-9]/g, '_'), categoryName: name };
+            }
+            const name = seg.replace(/[_-]+/g, ' ').split(/\s+/).filter(w => w.length > 0)
+                .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+            if (name) {
+                return { categoryId: name.toLowerCase().replace(/[^a-z0-9]/g, '_'), categoryName: name };
+            }
+        }
+    }
+
+    return { categoryId: "collectibles", categoryName: "Collectibles" };
+}
+
+function parseColnectHtmlFaceValue(rawValue) {
+    const trimmed = sanitizeValue(rawValue || "");
+    if (!trimmed) return { faceValue: "", currency: "" };
+    if (/^no\s+face\s+value$/i.test(trimmed)) {
+        return { faceValue: trimmed, currency: "" };
+    }
+    const match = trimmed.match(/^([0-9.,/½¼¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]+(?:\s*[xX*+]\s*[0-9.,/½¼¾]+)?)\s+(.+)$/);
+    if (match) {
+        const fv = match[1].trim();
+        const curr = match[2].replace(/^[-–—]\s*/, "").trim();
+        return { faceValue: fv, currency: curr };
+    }
+    return { faceValue: trimmed, currency: "" };
+}
+
+function normalizeColnectPageFields(pageItem) {
+    const labelMap = {
+        "name": "Name",
+        "country": "Country",
+        "country / territory": "Country",
+        "series": "Series",
+        "catalog codes": "Catalog Codes",
+        "catalog code": "Catalog Codes",
+        "issued on": "Issued on",
+        "release date": "Issued on",
+        "expiry date": "Expiry date",
+        "face value": "FaceValue",
+        "facevalue": "FaceValue",
+        "currency": "Currency",
+        "print run": "Print run",
+        "perforation": "Perforation",
+        "watermark": "Watermark",
+        "colors": "Colors",
+        "colours": "Colors",
+        "themes": "Themes",
+        "format": "Format",
+        "emission": "Emission",
+        "printing": "Printing",
+        "paper": "Paper",
+        "gum": "Gum",
+        "width": "Width",
+        "height": "Height",
+        "size": "Size",
+        "description": "Description",
+        "composition": "Composition",
+        "weight": "Weight",
+        "diameter": "Diameter",
+        "shape": "Shape",
+        "orientation": "Orientation",
+        "rim": "Rim",
+        "link": "Link",
+        "parent item": "Parent Item",
+        "overprint variant": "Overprint Variant"
+    };
+
+    const row = {};
+    const rawFields = (pageItem && pageItem.fields && typeof pageItem.fields === 'object') ? pageItem.fields : {};
+
+    for (const rawKey in rawFields) {
+        if (!Object.prototype.hasOwnProperty.call(rawFields, rawKey)) continue;
+        const val = sanitizeValue(rawFields[rawKey] || "");
+        if (!val) continue;
+        const cleanKey = String(rawKey).replace(/:$/, "").trim();
+        const lowerKey = cleanKey.toLowerCase();
+
+        if (lowerKey === "variant" || lowerKey === "variants") {
+            if (extractColnectId(val)) {
+                row["Variant"] = val;
+            }
+            continue;
+        }
+
+        const mappedKey = labelMap[lowerKey] || cleanKey;
+        if (mappedKey === "FaceValue") {
+            const parsed = parseColnectHtmlFaceValue(val);
+            row["FaceValue"] = parsed.faceValue;
+            if (parsed.currency && !row["Currency"]) {
+                row["Currency"] = parsed.currency;
+            }
+        } else if (mappedKey === "Size") {
+            row["Size"] = val;
+            const sizeMatch = val.match(/^([\d.]+)\s*[xX×]\s*([\d.]+)/);
+            if (sizeMatch) {
+                if (!row["Width"]) row["Width"] = sizeMatch[1];
+                if (!row["Height"]) row["Height"] = sizeMatch[2];
+            }
+        } else if (mappedKey === "Colors" || mappedKey === "Themes") {
+            row[mappedKey] = val.replace(/\s*\|\s*/g, ", ");
+        } else {
+            row[mappedKey] = val;
+        }
+    }
+
+    if (!row["Name"] && pageItem && pageItem.title) {
+        row["Name"] = sanitizeValue(pageItem.title);
+    }
+    if (!row["Link"] && pageItem && pageItem.pageUrl) {
+        row["Link"] = String(pageItem.pageUrl).trim();
+    }
+
+    return row;
+}
+
+function convertColnectPageItemToOcf(pageItemJsonStr) {
+    let pageItem;
+    try {
+        pageItem = JSON.parse(pageItemJsonStr);
+    } catch (e) {
+        return { error: "Invalid Colnect page item JSON" };
+    }
+    if (!pageItem || typeof pageItem !== 'object') {
+        return { error: "Invalid Colnect page item payload" };
+    }
+
+    const row = normalizeColnectPageFields(pageItem);
+    if (!row["Name"] && !row["Link"] && Object.keys(row).length === 0) {
+        return { error: "Colnect page item has no usable fields" };
+    }
+
+    const cat = inferColnectCategoryFromPage(pageItem.category, pageItem.pageUrl || row["Link"]);
+    const ocfItem = convertColnectRowToOcfItem(row, cat.categoryId, cat.categoryName);
+
+    return {
+        "format": "omnix_common_v1",
+        "source": "Colnect",
+        "source_id": "src_colnect",
+        "preserve_titles": true,
+        "category": cat.categoryName,
+        "items": [ocfItem]
+    };
+}
+
 function convertColnectCsvToOcf(inputContentsStr) {
     let inputContents;
     try {
@@ -464,132 +774,7 @@ function convertColnectCsvToOcf(inputContentsStr) {
                 row[headers[j]] = values[j] || "";
             }
 
-            const name = sanitizeValue(row["Name"] || "Unknown Item");
-            let countryName = sanitizeValue(row["Country"] || "Unknown Country");
-            if (!countryName) countryName = "Unknown Country";
-
-            const issuedOn = sanitizeValue(row["Issued on"] || "");
-            let rawFaceValue = (row["FaceValue"] || "").replace(/\*/g, " x ").replace(/\+/g, " + ").trim();
-            if (/['’‘´]/.test(rawFaceValue)) {
-                rawFaceValue = rawFaceValue.replace(/['’‘´]/g, "/");
-                rawFaceValue = rawFaceValue.replace(/^£?(\d+)\/(\d+(?:[½¼¾]|\.\d+|\/\d+)?)[sSdD]?$/, "$1/$2");
-            } else {
-                rawFaceValue = rawFaceValue.replace(/^£?(\d+)\/(\d+(?:[½¼¾]|\.\d+|\/\d+)?)[sS]$/, "$1/$2");
-            }
-            const faceValue = rawFaceValue.trim() ? rawFaceValue : null;
-            
-            const currency = (row["Currency"] || "").trim() || null;
-            const link = row["Link"] || "";
-            
-            const issueYearMatch = issuedOn.match(/\d{4}/);
-            const issueYear = issueYearMatch ? parseInt(issueYearMatch[0], 10) : null;
-            
-            let colnectId = extractColnectId(link);
-            
-            if (colnectId && ["coins", "banknotes", "medals", "tokens"].includes(categoryId)) {
-                const combined = `${row['Name']||''}_${row['FaceValue']||''}_${row['Variant']||''}_${row['Issued on']||''}_${row['Description']||''}_${row['Composition']||''}_${row['Catalog Codes']||''}_${row['Variant Year']||''}_${row['Variant Mint Mark']||''}_${row['Variant Note']||''}`;
-                const h = md5(combined).substring(0, 8);
-                colnectId = `${colnectId}_${h}`;
-            }
-                
-            const majorRoot = extractColnectId(row["Variant"] || "");
-            const minorRoot = extractColnectId(row["Parent Item"] || "");
-            const overprintRoot = extractColnectId(row["Overprint Variant"] || "");
-
-            const details = { "Source": "Colnect" };
-            const rawUrlId = extractColnectId(link);
-            if (rawUrlId) details["ColnectGroupId"] = rawUrlId;
-            if (minorRoot) details["ColnectVariantGroupId"] = minorRoot;
-            if (majorRoot) details["ColnectMajorVariantGroupId"] = majorRoot;
-                
-            const excludedKeys = ["Name", "Country", "Issued on", "FaceValue", "Currency", "List", "Quantity", "Condition", "Public Note", "Private Note", "Catalog Codes"];
-            for (const k in row) {
-                if (!excludedKeys.includes(k) && row[k]) {
-                    let sanitized = sanitizeValue(row[k]);
-                    if (categoryId === "stamps" && sanitized) {
-                        if (k === "Perforation") {
-                            sanitized = normalizeStampPerforation(sanitized);
-                        } else if (k === "Colors" || k === "Themes") {
-                            sanitized = normalizeCommaList(sanitized);
-                        }
-                    }
-                    if (sanitized) {
-                        details[k] = sanitized;
-                    }
-                }
-            }
-
-            let resolvedTitle = name;
-            let resolvedSubject = null;
-            let resolvedAdditionalText = null;
-            if (categoryId === "stamps") {
-                resolvedTitle = null;
-                const stampNameResult = resolveStampName(
-                    row["Name"],
-                    details["Series"] || row["Series"],
-                    details["Emission"] || row["Emission"],
-                    faceValue
-                );
-                resolvedSubject = stampNameResult.subject;
-                resolvedAdditionalText = stampNameResult.additionalText;
-                if (!details["Emission"] && stampNameResult.inferredEmission) {
-                    details["Emission"] = stampNameResult.inferredEmission;
-                }
-            }
-
-            const rawCatCodes = (row["Catalog Codes"] || "").trim();
-
-            // Optional personal collection / inventory fields from Colnect CSV
-            const rawList = sanitizeValue(row["List"] || "");
-            const rawQty = sanitizeValue(row["Quantity"] || "");
-            const rawCond = sanitizeValue(row["Condition"] || "");
-            const rawPubNote = sanitizeValue(row["Public Note"] || "");
-            const rawPrivNote = sanitizeValue(row["Private Note"] || "");
-            const parsedQty = rawQty ? parseInt(rawQty, 10) : 0;
-
-            let inventoryPayload = null;
-            if (rawList || rawCond || (!isNaN(parsedQty) && parsedQty > 0)) {
-                let invStatus = "OWNED";
-                if (/^(wish|wishlist|wanted)$/i.test(rawList)) {
-                    invStatus = "WANTED";
-                } else if (/^(swap|trade|for[\s_]*sale|sell)$/i.test(rawList)) {
-                    invStatus = "FOR_SALE";
-                }
-                const noteParts = [];
-                if (rawPrivNote) noteParts.push(rawPrivNote);
-                if (rawPubNote) noteParts.push(rawPubNote);
-                inventoryPayload = {
-                    "status": invStatus,
-                    "quantity": (!isNaN(parsedQty) && parsedQty > 0) ? parsedQty : 1,
-                    "condition_grade": rawCond || null,
-                    "disposition_notes": noteParts.length > 0 ? noteParts.join(" | ") : null
-                };
-            }
-
-            const ocfItem = {
-                "category": categoryName,
-                "title": resolvedTitle,
-                "subject": resolvedSubject,
-                "additional_text": resolvedAdditionalText,
-                "country": countryName,
-                "issue_date": issuedOn,
-                "issue_date_num": parseDateToNum(issuedOn),
-                "year": issueYear,
-                "face_value": faceValue,
-                "denomination": currency,
-                "source_id": "src_colnect",
-                "source": "Colnect",
-                "preserve_title": true,
-                "source_ref": colnectId,
-                "major_variant_ref": majorRoot,
-                "minor_variant_ref": minorRoot,
-                "overprint_variant_ref": overprintRoot,
-                "catalog_codes": rawCatCodes || null,
-                "details": details,
-                "inventory": inventoryPayload
-            };
-
-            ocfItems.push(ocfItem);
+            ocfItems.push(convertColnectRowToOcfItem(row, categoryId, categoryName));
         }
     }
 
@@ -603,8 +788,7 @@ function convertColnectCsvToOcf(inputContentsStr) {
     };
 }
 
-function processColnectCsvContents(inputContentsStr, options) {
-    const ocfPayload = convertColnectCsvToOcf(inputContentsStr);
+function runOcfProcessor(ocfPayload, options) {
     if (ocfPayload && ocfPayload.error) {
         return JSON.stringify(ocfPayload);
     }
@@ -622,6 +806,16 @@ function processColnectCsvContents(inputContentsStr, options) {
     return JSON.stringify({ error: "OCF processor (processOcfContents) is not loaded" });
 }
 
+function processColnectCsvContents(inputContentsStr, options) {
+    const ocfPayload = convertColnectCsvToOcf(inputContentsStr);
+    return runOcfProcessor(ocfPayload, options);
+}
+
+function processColnectPageItem(pageItemJsonStr, options) {
+    const ocfPayload = convertColnectPageItemToOcf(pageItemJsonStr);
+    return runOcfProcessor(ocfPayload, options);
+}
+
 if (typeof processCsvContents === 'undefined') {
     var processCsvContents = processColnectCsvContents;
 }
@@ -629,7 +823,9 @@ if (typeof processCsvContents === 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         convertColnectCsvToOcf: convertColnectCsvToOcf,
+        convertColnectPageItemToOcf: convertColnectPageItemToOcf,
         processColnectCsvContents: processColnectCsvContents,
+        processColnectPageItem: processColnectPageItem,
         processCsvContents: processCsvContents
     };
 }

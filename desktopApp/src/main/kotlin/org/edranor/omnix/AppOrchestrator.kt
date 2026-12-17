@@ -814,6 +814,29 @@ class AppOrchestrator(
             }
             single<org.edranor.omnix.feature.api.ApiServer> {
                 currentApiServer?.stop()
+                val colnectImporter =
+                    org.edranor.omnix.importer.ColnectQuickJsImporter(
+                        org.edranor.omnix.importer.OmnixJsonImporter(
+                            categoriesRepository = get(),
+                            countriesRepository = get(),
+                            publishersRepository = get(),
+                            referenceItemsRepository = get(),
+                            dataSourcesRepository = get(),
+                            inventoryRepository = getOrNull(),
+                            variantsRepository = getOrNull(),
+                            imageRepository = getOrNull(),
+                            settingsRepository = getOrNull(),
+                            currenciesRepository = getOrNull(),
+                            certificationServicesRepository = getOrNull(),
+                            savedDatasetsRepository = getOrNull(),
+                            appEventBus = get(),
+                            collectibleSetRepository = getOrNull(),
+                            catalogSectionRepository = getOrNull(),
+                            conditionsRepository = getOrNull(),
+                            storefrontRepository = getOrNull(),
+                            valuationRepository = getOrNull(),
+                        ),
+                    )
                 val server =
                     org.edranor.omnix.feature.api.JvmEmbeddedApiServer(
                         activeItemTracker = get(),
@@ -832,6 +855,8 @@ class AppOrchestrator(
                             database.storefrontQueries.getStorefrontListingBySku(sku).executeAsOneOrNull()?.inventory_item_id
                         },
                         onBringToFront = { onBringWindowToFront?.invoke() },
+                        colnectImporter = colnectImporter,
+                        publishersRepository = getOrNull(),
                     )
                 currentApiServer = server
                 val settings: org.edranor.omnix.domain.repository.SettingsRepository = get()

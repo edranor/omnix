@@ -179,6 +179,8 @@ internal data class ResolvedItemMatch(
  * @param inventoryRepository Optional inventory repository for resolving inventory items on `/api/open-item`.
  * @param storefrontSkuResolver Optional resolver mapping a Storefront SKU to its local inventory item ID.
  * @param onBringToFront Optional desktop callback invoked to restore and focus the Omnix window.
+ * @param colnectImporter Optional Colnect QuickJS importer for single-item clipping from Colnect pages.
+ * @param publishersRepository Optional publishers repository for resolving catalog publishers during Colnect merges.
  */
 @Suppress("LargeClass")
 class JvmEmbeddedApiServer(
@@ -194,8 +196,21 @@ class JvmEmbeddedApiServer(
     private val inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
     private val storefrontSkuResolver: ((String) -> String?)? = null,
     private val onBringToFront: (() -> Unit)? = null,
+    private val colnectImporter: org.edranor.omnix.importer.ColnectQuickJsImporter? = null,
+    private val publishersRepository: org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository? = null,
 ) : ApiServer {
     private val json = AppJson
+
+    private val colnectApiHandler: ColnectApiHandler by lazy {
+        ColnectApiHandler(
+            referenceItemsRepository = referenceItemsRepository,
+            imageRepository = imageRepository,
+            colnectImporter = colnectImporter,
+            appEventBus = appEventBus,
+            onBringToFront = onBringToFront,
+            publishersRepository = publishersRepository,
+        )
+    }
 
     private val syncTokens = ConcurrentHashMap<String, Long>()
 
@@ -312,6 +327,14 @@ class JvmEmbeddedApiServer(
 
                 newServer.createContext("/api/active-item/prev") { exchange ->
                     handleCorsAndRoute(exchange) { handleStepQueue(exchange, direction = -1) }
+                }
+
+                newServer.createContext("/api/colnect/lookup") { exchange ->
+                    handleCorsAndRoute(exchange) { handleColnectLookup(exchange) }
+                }
+
+                newServer.createContext("/api/colnect/clip-item") { exchange ->
+                    handleCorsAndRoute(exchange) { handleColnectClipItem(exchange) }
                 }
 
                 val executor =
@@ -624,6 +647,43 @@ class JvmEmbeddedApiServer(
                 error = "Item not found in the active Omnix database",
             )
         sendJsonResponse(exchange, 404, json.encodeToString(OpenItemResponse.serializer(), resp))
+    }
+
+    private fun handleColnectLookup(exchange: HttpExchange) {
+        if (!exchange.requestMethod.equals("GET", ignoreCase = true)) {
+            sendErrorResponse(exchange, 405, "Method Not Allowed")
+            return
+        }
+        if (!isAllowedLocalBridgeRequest(exchange)) {
+            sendErrorResponse(exchange, 403, "Forbidden: /api/colnect/lookup only accepts local non-web bridge requests")
+            return
+        }
+        val queryParams = parseQueryParams(exchange.requestURI)
+        val urlOrId = queryParams["url"] ?: queryParams["colnectId"]
+        val (statusCode, response) = colnectApiHandler.lookup(urlOrId)
+        sendJsonResponse(exchange, statusCode, json.encodeToString(ColnectLookupResponse.serializer(), response))
+    }
+
+    private fun handleColnectClipItem(exchange: HttpExchange) {
+        if (!exchange.requestMethod.equals("POST", ignoreCase = true)) {
+            sendErrorResponse(exchange, 405, "Method Not Allowed")
+            return
+        }
+        if (!isAllowedLocalBridgeRequest(exchange)) {
+            sendErrorResponse(exchange, 403, "Forbidden: /api/colnect/clip-item only accepts local non-web bridge requests")
+            return
+        }
+        val bodyText = exchange.requestBody.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val request =
+            try {
+                json.decodeFromString(ColnectClipItemRequest.serializer(), bodyText)
+            } catch (e: Exception) {
+                val resp = ColnectClipItemResponse(success = false, error = "Invalid JSON: ${e.message}")
+                sendJsonResponse(exchange, 400, json.encodeToString(ColnectClipItemResponse.serializer(), resp))
+                return
+            }
+        val (statusCode, response) = kotlinx.coroutines.runBlocking { colnectApiHandler.clipItem(request) }
+        sendJsonResponse(exchange, statusCode, json.encodeToString(ColnectClipItemResponse.serializer(), response))
     }
 
     private fun handleCameraWebPage(exchange: HttpExchange) {

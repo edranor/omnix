@@ -423,4 +423,102 @@ Name;Country;Series;Catalog Codes;Issued on;Expiry date;Width;Height;Watermark;F
             assertEquals("19th-century Lifeboats", lifeboats.subject)
             assertEquals("phosphor", lifeboats.additionalText)
         }
+
+    @Test
+    fun testImportPageItemStampNormalizesHtmlLabelsAndImports() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+            val importer = ColnectQuickJsImporter(jsonImporter)
+
+            val pageItem =
+                ColnectPageItemInput(
+                    pageUrl = "https://colnect.com/en/stamps/stamp/12345-Penny_Black-Great_Britain",
+                    title = "Penny Black",
+                    fields =
+                        mapOf(
+                            "Country:" to "Great Britain",
+                            "Series:" to "Queen Victoria",
+                            "Catalog codes:" to "SG:GB 1, Mi:GB 1",
+                            "Issued on:" to "1840-05-06",
+                            "Face value:" to "1 d - British penny",
+                            "Size:" to "21 x 24 mm",
+                            "Perforation:" to "Imperforate",
+                            "Colors:" to "Black | Gray",
+                            "Variants:" to "Click to see variants",
+                            "Watermark:" to "Small Crown",
+                        ),
+                )
+
+            val result = importer.importPageItem(pageItem)
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+            assertEquals(1, result.importedCount)
+
+            val items = ReferenceItemsRepository(database, driver).getAllReferenceItems().first()
+            assertEquals(1, items.size)
+            val imported = items.first()
+            assertEquals("12345", imported.dataSourceItemId)
+            assertEquals("12345", imported.details["ColnectGroupId"])
+            assertEquals("21", imported.details["Width"])
+            assertEquals("24", imported.details["Height"])
+            assertEquals("Imperforate", imported.details["Perforation"])
+            assertEquals("Black, Gray", imported.details["Colors"])
+            assertEquals("Small Crown", imported.details["Watermark"])
+            assertEquals(null, imported.details["Variant"])
+            assertEquals("Penny Black", imported.subject)
+        }
+
+    @Test
+    fun testImportPageItemCoinInfersCategoryAndGeneratesVariantHash() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+            val importer = ColnectQuickJsImporter(jsonImporter)
+
+            val pageItem =
+                ColnectPageItemInput(
+                    pageUrl = "https://colnect.com/en/coins/coin/5555-1_Penny-United_Kingdom",
+                    title = "1 Penny (Edward VII)",
+                    fields =
+                        mapOf(
+                            "Country" to "United Kingdom",
+                            "Issued on" to "1902",
+                            "Face value" to "1 d - British penny",
+                            "Composition" to "Bronze",
+                            "Catalog codes" to "KM:794",
+                        ),
+                )
+
+            val result = importer.importPageItem(pageItem)
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+            assertEquals(1, result.importedCount)
+
+            val items = ReferenceItemsRepository(database, driver).getAllReferenceItems().first()
+            assertEquals(1, items.size)
+            val imported = items.first()
+            assertEquals("Coins", imported.categoryName)
+            assertTrue(imported.dataSourceItemId?.startsWith("5555_") == true)
+            assertEquals("5555", imported.details["ColnectGroupId"])
+            assertEquals("Bronze", imported.details["Composition"])
+        }
+
+    @Test
+    fun testImportPageItemRejectsEmptyPayload() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+            val importer = ColnectQuickJsImporter(jsonImporter)
+
+            val result = importer.importPageItem(ColnectPageItemInput(pageUrl = ""))
+            assertEquals(0, result.importedCount)
+            assertTrue(result.errors.isNotEmpty())
+        }
 }
