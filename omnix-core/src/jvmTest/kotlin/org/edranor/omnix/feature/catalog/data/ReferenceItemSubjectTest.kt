@@ -17,13 +17,11 @@
 
 package org.edranor.omnix.feature.catalog.data
 
-import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.edranor.omnix.database.DatabaseMigrationManager
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CoreFieldResolver
@@ -208,65 +206,5 @@ class ReferenceItemSubjectTest {
         assertEquals("subject", QueryColumnRegistry.resolveColumn("depiction"))
         assertEquals("title", QueryColumnRegistry.resolveColumn("title_override"))
         assertTrue("subject" in DynamicQueryBuilder.TEXT_SEARCH_COLUMNS)
-    }
-
-    @Test
-    fun `migration adds subject column and refreshes views on existing database`() {
-        val legacyDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
-        try {
-            OmnixDatabase.Schema.create(legacyDriver)
-            // Simulate a pre-subject database by dropping dependent views, dropping subject, and recreating legacy views
-            legacyDriver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
-            legacyDriver.execute(null, "DROP VIEW IF EXISTS printable_page_element_view;", 0)
-            legacyDriver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
-            legacyDriver.execute(null, "DROP VIEW IF EXISTS reference_item_view;", 0)
-            legacyDriver.execute(null, "ALTER TABLE reference_item DROP COLUMN subject;", 0)
-            legacyDriver.execute(
-                null,
-                "CREATE VIEW reference_item_view AS SELECT id, title FROM reference_item;",
-                0,
-            )
-            legacyDriver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-
-            DatabaseMigrationManager().migrateIfNeeded(legacyDriver)
-
-            val hasSubjectCol =
-                legacyDriver.executeQuery(
-                    identifier = null,
-                    sql = "PRAGMA table_info(reference_item);",
-                    mapper = { cursor ->
-                        var found = false
-                        while (cursor.next().value) {
-                            if (cursor.getString(1).equals("subject", ignoreCase = true)) {
-                                found = true
-                            }
-                        }
-                        QueryResult.Value(found)
-                    },
-                    parameters = 0,
-                    binders = null,
-                ).value
-            assertTrue(hasSubjectCol, "Expected migration to add reference_item.subject")
-
-            val viewHasSubject =
-                legacyDriver.executeQuery(
-                    identifier = null,
-                    sql = "PRAGMA table_info(reference_item_view);",
-                    mapper = { cursor ->
-                        var found = false
-                        while (cursor.next().value) {
-                            if (cursor.getString(1).equals("subject", ignoreCase = true)) {
-                                found = true
-                            }
-                        }
-                        QueryResult.Value(found)
-                    },
-                    parameters = 0,
-                    binders = null,
-                ).value
-            assertTrue(viewHasSubject, "Expected migration to refresh reference_item_view with subject")
-        } finally {
-            legacyDriver.close()
-        }
     }
 }

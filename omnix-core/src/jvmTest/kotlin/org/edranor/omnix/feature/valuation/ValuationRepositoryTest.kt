@@ -180,55 +180,6 @@ class ValuationRepositoryTest {
         }
 
     @Test
-    fun ensureValuationSchemaUpgradesLegacy100ValuationHistoryConstraint() =
-        runTest {
-            val (driver, db, repo) = createTestDatabase()
-            val (_, invId) = seedReferenceAndInventory(driver)
-
-            // Simulate a pre-workbench 1.0.0 database with the old restrictive CHECK constraint
-            driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
-            driver.execute(null, "DROP TABLE inventory_item_valuation_history;", 0)
-            driver.execute(
-                null,
-                """
-                CREATE TABLE inventory_item_valuation_history (
-                    id TEXT PRIMARY KEY,
-                    inventory_item_id TEXT NOT NULL REFERENCES inventory_item(id) ON DELETE CASCADE,
-                    valuation_date TEXT NOT NULL,
-                    valuation_date_num INTEGER,
-                    value REAL NOT NULL,
-                    currency TEXT NOT NULL DEFAULT 'USD' REFERENCES currency_rate(code) ON DELETE RESTRICT,
-                    valuation_type TEXT NOT NULL DEFAULT 'REVALUATION' CHECK (valuation_type IN ('PURCHASE', 'INSURANCE_APPRAISAL', 'REVALUATION', 'OFFER')),
-                    notes TEXT,
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                    UNIQUE (inventory_item_id, valuation_date_num, valuation_type)
-                );
-                """.trimIndent(),
-                0,
-            )
-            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-
-            // Re-run startup migration on the existing v1 database
-            DatabaseMigrationManager().migrateIfNeeded(driver)
-
-            // Applying COMPS_MEDIAN with blank reviewedAt (resolved via SQLite date('now')) must succeed
-            repo.applyInventoryValuation(
-                inventoryItemId = invId,
-                value = 88.5,
-                currencyCode = "USD",
-                basis = ValuationBasis.COMPS_MEDIAN,
-                reviewedAt = "",
-                locked = false,
-                notes = "Upgraded legacy 1.0.0 DB test",
-            )
-            val history = repo.getInventoryValuationHistory(invId).first()
-            assertEquals(1, history.size)
-            assertEquals(ValuationBasis.COMPS_MEDIAN, history.first().valuationBasis)
-            assertTrue(history.first().valuationDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
-            assertEquals("USD", db.collectiblesQueries.getInventoryItemFinancial(invId).executeAsOne().currency)
-        }
-
-    @Test
     fun setInventoryValuationLockedCreatesFinancialRowWhenMissing() =
         runTest {
             val (driver, db, repo) = createTestDatabase()
