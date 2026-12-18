@@ -496,4 +496,69 @@ class CustomQuickJsImporterTest {
             assertEquals(18600601L, coin.issueDateNum)
             assertEquals("GB", coin.countryCode)
         }
+
+    @Test
+    fun testGenericStampCsvImporterExampleScript() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
+            val conditionsRepo = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database)
+            val jsonImporter =
+                OmnixJsonImporter(
+                    categoriesRepository =
+                        org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                            database,
+                            org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                        ),
+                    countriesRepository = CountriesRepository(database),
+                    publishersRepository = org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                    referenceItemsRepository = ReferenceItemsRepository(database, driver),
+                    dataSourcesRepository = org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
+                    inventoryRepository = invRepo,
+                    conditionsRepository = conditionsRepo,
+                )
+
+            val scriptFile =
+                File("../tools/custom_stamp_csv_importer.js").takeIf { it.exists() }
+                    ?: File("tools/custom_stamp_csv_importer.js")
+            assertTrue(scriptFile.exists(), "tools/custom_stamp_csv_importer.js must exist")
+
+            val sampleCsv =
+                """
+                Country,Year,Issue Date,Title,Series,Face Value,Catalog Code,Condition,Location,Quantity,Purchase Price,Currency,Status,Notes
+                Great Britain,1953,1953-06-03,"Coronation of Queen Elizabeth II","Coronation","2 1/2d","SG:532, Sc:313","MNH","GB Album 1",2,1.50,GBP,OWNED,"Plate block, fine"
+                United States,1893,,"Columbian Exposition 1c","Columbian","1c","Sc:230","",,,,,,,
+                """.trimIndent()
+
+            val customImporter = CustomQuickJsImporter(jsonImporter, scriptFile.readText())
+            val result = customImporter.importCsv(sampleCsv, "my_stamps.csv")
+
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+            assertEquals(2, result.importedCount)
+
+            val itemsRepo = ReferenceItemsRepository(database, driver)
+            val items = itemsRepo.getAllReferenceItems().first()
+            assertEquals(2, items.size)
+
+            val gbStamp = items.first { it.title == "Coronation of Queen Elizabeth II" }
+            assertEquals("GB", gbStamp.countryCode)
+            assertEquals(1953L, gbStamp.issueYear)
+            assertEquals(19530603L, gbStamp.issueDateNum)
+
+            val usStamp = items.first { it.title == "Columbian Exposition 1c" }
+            assertEquals("United States", usStamp.countryName)
+            assertEquals(1893L, usStamp.issueYear)
+
+            val gbInv = invRepo.getInventoryItemsForReferenceItem(gbStamp.id).first()
+            assertEquals(1, gbInv.size)
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED, gbInv[0].status)
+            assertEquals(1.50, gbInv[0].financialDetails?.purchasePrice)
+            assertEquals("GB Album 1", gbInv[0].locationQuantities.first().locationName)
+            assertEquals(2, gbInv[0].locationQuantities.first().quantity)
+
+            val usInv = invRepo.getInventoryItemsForReferenceItem(usStamp.id).first()
+            assertTrue(usInv.isEmpty())
+        }
 }

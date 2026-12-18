@@ -10,6 +10,10 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 - **Templated Reporting & Static Website Creator**: Generate professional portfolio valuations, audit checklists, want lists, gain/loss accounting summaries, and CSV spreadsheets, or publish complete standalone web showcases and Astro/Hugo static site generator directory bundles with automated privacy sanitization.
 - **Dynamic & Universal:** Whether you collect stamps, coins, or postcards, Omnix’s dynamic database schema and highly customizable UI layouts adapt perfectly to any collectible type.
 
+> **Downloads:** [Get the latest installers for Linux, Windows 11, and macOS](https://github.com/edranor/omnix/releases) *(self-contained — no Java required)*
+>
+> **Overview Video:** [Watch the Omnix walkthrough on YouTube](https://www.youtube.com/watch?v=X8C8NGWscgg)
+
 [![Omnix Catalog Table View](screenshots/catalog_table_view.png)](screenshots/catalog_table_view.png)
 
 ## Features

@@ -523,7 +523,7 @@ Under the hood, Omnix embeds the ultra-fast QuickJS JavaScript runtime directly 
 1. **Zero External Runtime**: You do not need Node.js, Python, or external interpreters installed. It executes identically in-process on Desktop (JVM), iPad (iOS), and Android.
 2. **Two Operating Modes**:
    - **Mode A: Lightweight Item Cleansing Hook (`cleanItem`)**: If your script only defines `function cleanItem(item)`, Omnix uses the complete built-in Colnect parser, calling your function for each mapped item right before it is staged into the database. You only need 5 to 10 lines of JavaScript!
-   - **Mode B: Full Custom Importer (`processCsvContents`)**: If you need to import spreadsheets with completely custom column layouts (auction manifests, club lists), your script defines `processCsvContents(csvString)` to parse raw CSV text and return a JSON payload matching Omnix's schema.
+   - **Mode B: Full Custom Importer (`processCsvContents`)**: If you need to import spreadsheets with completely custom column layouts (personal Excel/Google Sheets collections, auction manifests, club lists), your script defines `processCsvContents(inputStr)` to parse raw CSV text (`JSON.parse(inputStr)[0].content`) and return a JSON payload matching either Omnix's native schema or the simpler OCF format (`"format": "omnix_catalog_v1"`). See the ready-to-use template at [`tools/custom_stamp_csv_importer.js`](../tools/custom_stamp_csv_importer.js) for a complete working example.
 3. **Interactive Editor**: You can create, edit, paste, or load script files from disk inside **Settings > Importers**, test them against your collection exports, and reuse them across imports.
 
 #### Using the `cleanItem(item)` Cleansing Hook

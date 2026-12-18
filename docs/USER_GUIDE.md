@@ -236,6 +236,7 @@ Omnix provides several pathways to bring collection data into your catalog:
 3. **Custom Spreadsheets (Excel / Google Sheets / Auction Catalogs)**:
    - Because spreadsheets from Excel or external clubs use widely different column layouts and field names, Omnix uses lightweight **Custom JavaScript Importers** powered by an embedded QuickJS engine.
    - If your spreadsheet does not match the Colnect or Omnix export format, you can register a parsing script under **Settings > Importers** (or select one from the **Custom JS Importer** dropdown in the import dialog) to map your spreadsheet's unique columns into Omnix catalog fields.
+   - A ready-to-use, commented starter template for personal stamp spreadsheets (supporting both catalog columns and optional inventory/condition/location/price columns) is provided at [`tools/custom_stamp_csv_importer.js`](../tools/custom_stamp_csv_importer.js).
 
 4. **Omnix Common Format (OCF / Pre-Sanitized E-Commerce Feeds)**:
    - Omnix automatically recognizes pre-sanitized **Omnix Common Format (OCF)** files explicitly declaring `"format": "omnix_common_v1"` (or legacy `"omnix_catalog_v1"`).
