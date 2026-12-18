@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractNotarizationTask
 
 plugins {
     alias(libs.plugins.kotlinJvm)
@@ -107,6 +108,12 @@ compose.desktop {
             }
         }
     }
+}
+
+tasks.withType<AbstractNotarizationTask>().configureEach {
+    notCompatibleWithConfigurationCache(
+        "Compose Desktop MacOSNotarizationSettings.ascProvider throws during configuration cache serialization",
+    )
 }
 
 // ---- macOS beta packaging -------------------------------------------------
