@@ -24,6 +24,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +35,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -75,6 +78,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
@@ -87,7 +91,7 @@ import org.edranor.omnix.ui.components.TooltipIconButton
 /**
  * Dialog displaying all member items belonging to a collectible set.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Suppress("LongParameterList")
 @Composable
 internal fun SetMembersDialog(
@@ -112,7 +116,8 @@ internal fun SetMembersDialog(
 
     AlertDialog(
         onDismissRequest = onClose,
-        modifier = Modifier.fillMaxWidth(0.92f).heightIn(max = 850.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.widthIn(min = 520.dp, max = 720.dp).fillMaxWidth(0.92f).heightIn(max = 850.dp),
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -366,14 +371,22 @@ internal fun SetMembersDialog(
             }
         },
         confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (onAcquireSet != null && items.isNotEmpty()) {
                     androidx.compose.material3.Button(onClick = {
                         onAcquireSet(set)
                     }) {
                         Icon(Icons.Outlined.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(if (completeness.ownedItemsCount > 0 && !completeness.isComplete) "Acquire Missing" else "Acquire Set")
+                        Text(
+                            text = if (completeness.ownedItemsCount > 0 && !completeness.isComplete) "Acquire Missing" else "Acquire Set",
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
                 if (onViewInCatalog != null) {
@@ -383,7 +396,7 @@ internal fun SetMembersDialog(
                     }) {
                         Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("View in Catalog")
+                        Text("View in Catalog", maxLines = 1, softWrap = false)
                     }
                 }
                 if (onViewInInventory != null) {
@@ -393,11 +406,11 @@ internal fun SetMembersDialog(
                     }) {
                         Icon(Icons.Outlined.Inventory, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("View in Inventory")
+                        Text("View in Inventory", maxLines = 1, softWrap = false)
                     }
                 }
                 TextButton(onClick = onClose) {
-                    Text("Close")
+                    Text("Close", maxLines = 1, softWrap = false)
                 }
             }
         },

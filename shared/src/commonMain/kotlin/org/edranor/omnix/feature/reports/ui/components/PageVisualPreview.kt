@@ -2042,18 +2042,7 @@ fun PageVisualPreview(
                                     }
 
                                 val (boxAlignment, textAlignment) =
-                                    when (element.textAlignment) {
-                                        PageElementAlignment.LEFT -> Alignment.TopStart to TextAlign.Start
-                                        PageElementAlignment.RIGHT -> Alignment.TopEnd to TextAlign.End
-                                        PageElementAlignment.JUSTIFY -> Alignment.TopStart to TextAlign.Justify
-                                        else -> {
-                                            if (isParagraph) {
-                                                Alignment.TopStart to TextAlign.Justify
-                                            } else {
-                                                Alignment.TopCenter to TextAlign.Center
-                                            }
-                                        }
-                                    }
+                                    resolveElementTextAlignment(element.textAlignment, isParagraph)
 
                                 val resolvedFontFamily = bundledFonts.resolve(fontCode)
                                 val resolvedFontWeight = resolvePreviewFontWeight(fontCode)
@@ -3609,3 +3598,25 @@ internal fun createMonochromeColorMatrix(): ColorMatrix {
 internal fun createMonochromeColorFilter(): ColorFilter {
     return ColorFilter.colorMatrix(createMonochromeColorMatrix())
 }
+
+/**
+ * Resolves the box and text alignment for a [PageElementType.TEXT] or [PageElementType.PARAGRAPH]
+ * element in the visual preview, honoring explicit [PageElementAlignment.CENTER] for paragraphs.
+ */
+internal fun resolveElementTextAlignment(
+    alignment: PageElementAlignment?,
+    isParagraph: Boolean,
+): Pair<Alignment, TextAlign> =
+    when (alignment) {
+        PageElementAlignment.LEFT, PageElementAlignment.LEFT_SPACING -> Alignment.TopStart to TextAlign.Start
+        PageElementAlignment.CENTER -> Alignment.TopCenter to TextAlign.Center
+        PageElementAlignment.RIGHT -> Alignment.TopEnd to TextAlign.End
+        PageElementAlignment.JUSTIFY -> Alignment.TopStart to TextAlign.Justify
+        else -> {
+            if (isParagraph) {
+                Alignment.TopStart to TextAlign.Justify
+            } else {
+                Alignment.TopCenter to TextAlign.Center
+            }
+        }
+    }

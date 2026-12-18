@@ -398,4 +398,40 @@ class PageSetDetailEditorTest {
         composeTestRule.waitForIdle()
         assertTrue(albumEasyExportClicked)
     }
+
+    @Test
+    fun testPageSetDetailEditor_creating_togglingGroupBySizeDoesNotSavePrematurely() {
+        val draftPageSet = existingPageSet.copy(id = "pageset_draft", name = "", defaultGroupBySize = false)
+        val saveCalls = mutableListOf<PageSetModel>()
+
+        composeTestRule.setContent {
+            PageSetDetailEditor(
+                pageSet = draftPageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                isCreating = true,
+                onSave = { saveCalls.add(it) },
+            )
+        }
+
+        // Toggling "Group row items by size" before entering a name must NOT call onSave
+        composeTestRule
+            .onNodeWithText("Group row items by size (default for new pages)")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        assertTrue(saveCalls.isEmpty(), "Toggling group-by-size while creating must not save with a blank name")
+
+        // Entering a name and clicking Create Page Set persists defaultGroupBySize = true
+        composeTestRule.onNodeWithText("e.g. British Empire").performScrollTo().performTextInput("Sized Album")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Create Page Set").assertIsEnabled().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(1, saveCalls.size)
+        assertEquals("Sized Album", saveCalls.first().name)
+        assertTrue(saveCalls.first().defaultGroupBySize)
+    }
 }

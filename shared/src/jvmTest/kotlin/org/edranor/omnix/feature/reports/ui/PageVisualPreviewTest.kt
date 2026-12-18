@@ -2733,4 +2733,33 @@ class PageVisualPreviewTest {
         composeTestRule.onNodeWithTag("preview_move_overflow_button").performClick()
         assertTrue(moved)
     }
+
+    @Test
+    fun testResolveElementTextAlignment_honorsCenterForParagraph() {
+        assertEquals(
+            androidx.compose.ui.Alignment.TopCenter to androidx.compose.ui.text.style.TextAlign.Center,
+            org.edranor.omnix.feature.reports.ui.components.resolveElementTextAlignment(
+                org.edranor.omnix.feature.reports.domain.PageElementAlignment.CENTER,
+                isParagraph = true,
+            ),
+        )
+        assertEquals(
+            androidx.compose.ui.Alignment.TopStart to androidx.compose.ui.text.style.TextAlign.Justify,
+            org.edranor.omnix.feature.reports.ui.components.resolveElementTextAlignment(null, isParagraph = true),
+        )
+        assertEquals(
+            androidx.compose.ui.Alignment.TopEnd to androidx.compose.ui.text.style.TextAlign.End,
+            org.edranor.omnix.feature.reports.ui.components.resolveElementTextAlignment(
+                org.edranor.omnix.feature.reports.domain.PageElementAlignment.RIGHT,
+                isParagraph = true,
+            ),
+        )
+        assertEquals(
+            androidx.compose.ui.Alignment.TopStart to androidx.compose.ui.text.style.TextAlign.Start,
+            org.edranor.omnix.feature.reports.ui.components.resolveElementTextAlignment(
+                org.edranor.omnix.feature.reports.domain.PageElementAlignment.LEFT,
+                isParagraph = true,
+            ),
+        )
+    }
 }

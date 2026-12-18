@@ -949,18 +949,13 @@ internal fun PageSetDetailEditor(
                                                 .fillMaxWidth()
                                                 .padding(top = Dimens.spacingSmall)
                                                 .clickable {
-                                                    val nextVal = !defaultGroupBySize
-                                                    defaultGroupBySize = nextVal
-                                                    val updated = buildUpdatedModel().copy(defaultGroupBySize = nextVal)
-                                                    onSave(updated)
+                                                    defaultGroupBySize = !defaultGroupBySize
                                                 },
                                     ) {
                                         Checkbox(
                                             checked = defaultGroupBySize,
                                             onCheckedChange = { isChecked ->
                                                 defaultGroupBySize = isChecked
-                                                val updated = buildUpdatedModel().copy(defaultGroupBySize = isChecked)
-                                                onSave(updated)
                                             },
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
