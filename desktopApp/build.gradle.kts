@@ -31,6 +31,19 @@ val appVersion = providers.gradleProperty("omnix.version").get()
 val appVersionSuffix = providers.gradleProperty("omnix.versionSuffix").orElse("").get()
 val appVersionFull = "$appVersion$appVersionSuffix"
 
+val macSignIdentity =
+    providers.gradleProperty("omnix.macos.signIdentity")
+        .orElse(providers.environmentVariable("OMNIX_MACOS_SIGN_IDENTITY"))
+val macAppleId =
+    providers.gradleProperty("omnix.macos.appleId")
+        .orElse(providers.environmentVariable("OMNIX_MACOS_APPLE_ID"))
+val macApplePassword =
+    providers.gradleProperty("omnix.macos.applePassword")
+        .orElse(providers.environmentVariable("OMNIX_MACOS_APPLE_PASSWORD"))
+val macTeamId =
+    providers.gradleProperty("omnix.macos.teamId")
+        .orElse(providers.environmentVariable("OMNIX_MACOS_TEAM_ID"))
+
 compose.desktop {
     application {
         mainClass = "org.edranor.omnix.MainKt"
@@ -63,6 +76,18 @@ compose.desktop {
                 // Use `./gradlew :desktopApp:packageMacBeta` to produce a DMG with the real version.
                 packageVersion = if (appVersion.startsWith("0.")) "1.0.0" else appVersion
                 iconFile.set(project.file("src/main/resources/icons/icon.icns"))
+
+                // Optional Developer ID signing & notarization (set via ~/.gradle/gradle.properties, -P, or env vars).
+                // When unset, builds remain unsigned so local/open-source builds work without Apple credentials.
+                signing {
+                    sign.set(macSignIdentity.map { it.isNotBlank() }.orElse(false))
+                    identity.set(macSignIdentity)
+                }
+                notarization {
+                    appleID.set(macAppleId)
+                    password.set(macApplePassword)
+                    teamID.set(macTeamId)
+                }
             }
             linux {
                 packageName = "omnix"

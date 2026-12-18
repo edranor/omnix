@@ -10,6 +10,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Omnix needs camera access to scan QR codes for Wi-Fi synchronization with your desktop.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>shareddocuments</string>
