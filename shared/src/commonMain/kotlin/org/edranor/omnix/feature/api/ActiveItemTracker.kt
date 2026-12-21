@@ -17,9 +17,14 @@
 
 package org.edranor.omnix.feature.api
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -101,6 +106,13 @@ interface ActiveItemTracker {
         get() = MutableStateFlow(ClipQueueState())
 
     /**
+     * Emits the target reference item ID whenever an external caller (such as the browser
+     * clipper's Next/Prev controls) steps the queue position via [updateQueuePosition].
+     */
+    val queueStepEvents: Flow<String>
+        get() = emptyFlow()
+
+    /**
      * Seeds or replaces the ordered clip queue and positions it at [currentItemId].
      */
     fun setClipQueue(
@@ -153,6 +165,9 @@ class DefaultActiveItemTracker : ActiveItemTracker {
     private val _clipQueue = MutableStateFlow(ClipQueueState())
     override val clipQueue: StateFlow<ClipQueueState> = _clipQueue.asStateFlow()
 
+    private val _queueStepEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    override val queueStepEvents: SharedFlow<String> = _queueStepEvents.asSharedFlow()
+
     private val specimenPhotoReceiver = MutableStateFlow<((bytes: ByteArray, filename: String) -> Unit)?>(null)
 
     override fun setActiveItem(info: ActiveItemInfo?) {
@@ -199,6 +214,7 @@ class DefaultActiveItemTracker : ActiveItemTracker {
             }
         }
         _activeItem.value = activeInfo
+        _queueStepEvents.tryEmit(activeInfo.id)
     }
 
     override fun clearClipQueue() {

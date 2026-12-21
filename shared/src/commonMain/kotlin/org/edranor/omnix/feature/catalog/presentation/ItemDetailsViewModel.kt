@@ -424,6 +424,13 @@ class ItemDetailsViewModel(
             }
         }
         viewModelScope.launch {
+            activeItemTracker?.queueStepEvents?.collect { targetId ->
+                if (activeItemId != null && targetId != activeItemId) {
+                    loadItem(targetId)
+                }
+            }
+        }
+        viewModelScope.launch {
             dataSourcesRepository.getAllDataSources().collect { dataSources ->
                 dispatch(Action.DataSourcesLoaded(dataSources))
             }
