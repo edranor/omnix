@@ -11,8 +11,12 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 - **Dynamic & Universal:** Whether you collect stamps, coins, or postcards, Omnix’s dynamic database schema and highly customizable UI layouts adapt perfectly to any collectible type.
 
 > **Downloads:** [Get the latest installers for Linux, Windows 11, and macOS](https://github.com/edranor/omnix/releases) *(self-contained — no Java required)*
->
-> **Overview Video:** [Watch the Omnix walkthrough on YouTube](https://www.youtube.com/watch?v=X8C8NGWscgg)
+> 
+> **YouTube Videos:**\
+> [Overview](https://www.youtube.com/watch?v=X8C8NGWscgg)\
+> [Installation](https://www.youtube.com/watch?v=5erxuiSQnZ4)\
+> [Importing Catalog Data](https://www.youtube.com/watch?v=TnJvBKBYlxw)\
+> [Importing Images](https://www.youtube.com/watch?v=V4ntszq1IGQ)
 
 [![Omnix Catalog Table View](screenshots/catalog_table_view.png)](screenshots/catalog_table_view.png)
 
