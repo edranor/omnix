@@ -19,6 +19,7 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -294,6 +295,7 @@ fun ReferenceItemDetailsScreen(
     var editingAllocationTabIndex by remember { mutableStateOf(0) }
     var allocationStatus by remember { mutableStateOf(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED) }
     var showCameraDialog by remember { mutableStateOf(false) }
+    var isDraggingOverImage by remember { mutableStateOf(false) }
 
     LaunchedEffect(navigationContext.initialInventoryItemIdToEdit, navigationContext.openRequestId) {
         val targetInvId = navigationContext.initialInventoryItemIdToEdit
@@ -466,7 +468,25 @@ fun ReferenceItemDetailsScreen(
                 )
                 HorizontalDivider()
 
-                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .onExternalImageDrop(
+                                onDragStateChanged = { isDraggingOverImage = it },
+                                onDrop = { imageData ->
+                                    onIntent(ItemDetailsViewModel.Intent.AddImage(imageData, false))
+                                },
+                            )
+                            .then(
+                                if (isDraggingOverImage) {
+                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                ) {
                     Row(modifier = Modifier.fillMaxSize()) {
                         val sidebarWidth =
                             Dimens.scaledSidePanelWidth(MaterialTheme.typography.labelLarge.fontSize.value)
