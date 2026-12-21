@@ -229,6 +229,7 @@ Omnix provides several pathways to bring collection data into your catalog:
    - **Custom Folder Override**: While the import dialog defaults to your standard Imports folder, you can click **Browse...** (or **Choose Folder...** if empty) to select and import files from any custom directory on your system.
    - Omnix automatically parses Colnect headers, creating reference items, countries, categories, and catalog codes with full metadata.
    - **Multi-Selection**: When selecting files from the import list, you can click individual files to toggle them, **Shift+Click** to select a contiguous range of years or batches (e.g. *GB 1937* through *GB 1952*), or **Ctrl/Cmd+Click** to toggle specific items.
+   - **Preconfigured Reference Data Overrides (Optional / Advanced)**: Omnix ships with built-in reference data defaults (such as `colnect_reference_data.json` and `stamps_reference_data.json`) that automatically configure default catalogs, short country names/codes, denominations, and starter locations on import. You can override any of these defaults by placing a matching `*_reference_data.json` file in `~/Documents/Omnix/Config/ReferenceData/` or using **Configuration > Import Overrides (Global)…** — see the [Advanced User Guide](ADVANCED_USER_GUIDE.md#best-practices-for-setting-up-a-new-database) for details.
 
 2. **Omnix Data Exports (JSON / CSV)**:
    - CSV or JSON files previously exported from Omnix (`Source:Omnix`) can be imported directly back into any Omnix database, fully preserving custom attributes, references, and system settings.
