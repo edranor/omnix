@@ -443,20 +443,10 @@ class AppOrchestrator(
     }
 
     /**
-     * Resolves and normalizes an initial path string into a [File] object, supporting tilde expansion.
+     * Resolves and normalizes an initial path string into a [File] object, supporting tilde expansion
+     * and resolving relative paths against [userHomeDir].
      */
-    private fun resolveInitialFile(path: String): File? {
-        val cleanPath = path.trim().removeSurrounding("\"").removeSurrounding("'")
-        val resolvedPath =
-            when {
-                cleanPath == "~" -> userHomeDir
-                cleanPath.startsWith("~/") -> userHomeDir + File.separator + cleanPath.removePrefix("~/")
-                cleanPath.startsWith("~\\") -> userHomeDir + File.separator + cleanPath.removePrefix("~\\")
-                cleanPath.isBlank() -> null
-                else -> cleanPath
-            } ?: return null
-        return File(resolvedPath)
-    }
+    private fun resolveInitialFile(path: String): File? = resolveInitialFile(path, userHomeDir)
 
     /**
      * Locates the active or topmost visible Swing window/dialog to use as parent for modal dialogs.
@@ -482,17 +472,18 @@ class AppOrchestrator(
         currentDir: String,
         onSelected: (String) -> Unit,
     ) {
-        val initialFile = resolveInitialFile(currentDir)
-        val initialPath =
-            initialFile?.let { if (it.isDirectory) it.absolutePath else it.parentFile?.absolutePath }
-                ?: userHomeDir
+        val initialPath = resolveInitialDirectory(currentDir, userHomeDir)
+        val initialFile = File(initialPath)
 
         val osName = System.getProperty("os.name", "").lowercase()
         if (osName.contains("mac")) {
-            val selected = selectDirectoryViaMacNative(title, initialPath)
-            if (selected != null) {
-                onSelected(selected)
-                return
+            when (val result = selectDirectoryViaMacNative(title, initialPath)) {
+                is NativeDirectoryPickResult.Selected -> {
+                    onSelected(result.path)
+                    return
+                }
+                NativeDirectoryPickResult.Cancelled -> return
+                NativeDirectoryPickResult.Unavailable -> Unit // Fall through to Swing chooser
             }
         } else if (osName.contains("nix") || osName.contains("nux") || osName.contains("aix")) {
             Thread {
@@ -510,7 +501,7 @@ class AppOrchestrator(
     private fun selectDirectoryViaMacNative(
         title: String,
         initialPath: String,
-    ): String? {
+    ): NativeDirectoryPickResult {
         val prev = System.getProperty("apple.awt.fileDialogForDirectories")
         return try {
             System.setProperty("apple.awt.fileDialogForDirectories", "true")
@@ -532,9 +523,13 @@ class AppOrchestrator(
                     selectedDir != null -> File(selectedDir)
                     else -> null
                 }
-            if (targetFile != null && targetFile.exists()) targetFile.absolutePath else null
+            if (targetFile != null && targetFile.exists()) {
+                NativeDirectoryPickResult.Selected(targetFile.absolutePath)
+            } else {
+                NativeDirectoryPickResult.Cancelled
+            }
         } catch (_: Exception) {
-            null
+            NativeDirectoryPickResult.Unavailable
         } finally {
             if (prev != null) {
                 System.setProperty("apple.awt.fileDialogForDirectories", prev)
@@ -549,46 +544,39 @@ class AppOrchestrator(
         initialPath: String,
     ): String? {
         val initialDirWithSlash = if (initialPath.endsWith(File.separator)) initialPath else "$initialPath${File.separator}"
-        try {
-            val zenityProc =
-                ProcessBuilder(
-                    "zenity",
-                    "--file-selection",
-                    "--directory",
-                    "--title=$title",
-                    "--filename=$initialDirWithSlash",
-                ).start()
-            val output = zenityProc.inputStream.bufferedReader().readText().trim()
-            val exitCode = zenityProc.waitFor()
-            if (exitCode == 0 && output.isNotBlank() && File(output).exists()) {
-                return output
-            }
-        } catch (_: Exception) {
-            // Zenity not found or failed, try kdialog
-        }
-
-        try {
-            val kdialogProc = ProcessBuilder("kdialog", "--getexistingdirectory", initialPath, "--title", title).start()
-            val output = kdialogProc.inputStream.bufferedReader().readText().trim()
-            val exitCode = kdialogProc.waitFor()
-            if (exitCode == 0 && output.isNotBlank() && File(output).exists()) {
-                return output
-            }
-        } catch (_: Exception) {
-            // Kdialog not found or failed
-        }
-
-        // Fallback to Swing JFileChooser on EDT
-        var fallbackResult: String? = null
-        val latch = java.util.concurrent.CountDownLatch(1)
-        javax.swing.SwingUtilities.invokeLater {
-            showSwingDirectoryChooser(title, File(initialPath)) { path ->
-                fallbackResult = path
-            }
-            latch.countDown()
-        }
-        latch.await()
-        return fallbackResult
+        return selectDirectoryWithNativeFallback(
+            nativePickers =
+                listOf(
+                    {
+                        pickDirectoryWithCommand(
+                            listOf(
+                                "zenity",
+                                "--file-selection",
+                                "--directory",
+                                "--title=$title",
+                                "--filename=$initialDirWithSlash",
+                            ),
+                        )
+                    },
+                    {
+                        pickDirectoryWithCommand(
+                            listOf("kdialog", "--getexistingdirectory", initialPath, "--title", title),
+                        )
+                    },
+                ),
+            fallbackPicker = {
+                var fallbackResult: String? = null
+                val latch = java.util.concurrent.CountDownLatch(1)
+                javax.swing.SwingUtilities.invokeLater {
+                    showSwingDirectoryChooser(title, File(initialPath)) { path ->
+                        fallbackResult = path
+                    }
+                    latch.countDown()
+                }
+                latch.await()
+                fallbackResult
+            },
+        )
     }
 
     private fun showSwingDirectoryChooser(
@@ -866,6 +854,87 @@ class AppOrchestrator(
                 server
             }
         }
+}
+
+internal fun resolveInitialFile(
+    path: String,
+    homeDir: String,
+): File? {
+    val cleanPath = path.trim().removeSurrounding("\"").removeSurrounding("'")
+    if (cleanPath.isBlank()) return null
+    val resolvedPath =
+        when {
+            cleanPath == "~" -> homeDir
+            cleanPath.startsWith("~/") -> homeDir + File.separator + cleanPath.removePrefix("~/")
+            cleanPath.startsWith("~\\") -> homeDir + File.separator + cleanPath.removePrefix("~\\")
+            else -> cleanPath
+        }
+    val file = File(resolvedPath)
+    return if (file.isAbsolute) file else File(homeDir, resolvedPath)
+}
+
+internal fun resolveInitialDirectory(
+    path: String,
+    homeDir: String,
+): String {
+    val initialFile = resolveInitialFile(path, homeDir)
+    return generateSequence(initialFile) { it.parentFile }
+        .firstOrNull { it.isDirectory && (it == initialFile || it.parentFile != null) }
+        ?.absolutePath
+        ?: homeDir
+}
+
+internal sealed interface NativeDirectoryPickResult {
+    data class Selected(val path: String) : NativeDirectoryPickResult
+
+    data object Cancelled : NativeDirectoryPickResult
+
+    data object Unavailable : NativeDirectoryPickResult
+}
+
+internal data class ProcessCommandResult(
+    val exitCode: Int,
+    val output: String,
+)
+
+private fun runNativePickerCommand(command: List<String>): ProcessCommandResult {
+    val process = ProcessBuilder(command).start()
+    val output = process.inputStream.bufferedReader().readText()
+    val exitCode = process.waitFor()
+    return ProcessCommandResult(exitCode = exitCode, output = output)
+}
+
+internal fun pickDirectoryWithCommand(
+    command: List<String>,
+    runCommand: (List<String>) -> ProcessCommandResult = ::runNativePickerCommand,
+    directoryExists: (String) -> Boolean = { File(it).exists() },
+): NativeDirectoryPickResult {
+    val result =
+        try {
+            runCommand(command)
+        } catch (_: java.io.IOException) {
+            return NativeDirectoryPickResult.Unavailable
+        }
+    val trimmed = result.output.trim()
+    return if (result.exitCode == 0 && trimmed.isNotBlank() && directoryExists(trimmed)) {
+        NativeDirectoryPickResult.Selected(trimmed)
+    } else {
+        NativeDirectoryPickResult.Cancelled
+    }
+}
+
+internal fun selectDirectoryWithNativeFallback(
+    nativePickers: List<() -> NativeDirectoryPickResult>,
+    fallbackPicker: () -> String?,
+): String? {
+    for (picker in nativePickers) {
+        when (val result = picker()) {
+            is NativeDirectoryPickResult.Selected -> return result.path
+            NativeDirectoryPickResult.Cancelled -> return null
+            NativeDirectoryPickResult.Unavailable -> continue
+        }
+    }
+    return fallbackPicker()
 }
 
 private val SQLITE_HEADER_MAGIC = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
