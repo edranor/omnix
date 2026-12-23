@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.ui.externalDropModalBarrier
 
 /**
  * Shared visual tokens for modal dialog containers across Omnix.
@@ -71,7 +72,7 @@ fun OmnixDialogSurface(
     content: @Composable () -> Unit,
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.externalDropModalBarrier(),
         shape = shape,
         color = color,
         contentColor = contentColor,

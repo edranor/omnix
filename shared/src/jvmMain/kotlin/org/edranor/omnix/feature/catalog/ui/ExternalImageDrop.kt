@@ -19,8 +19,13 @@ package org.edranor.omnix.feature.catalog.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -28,6 +33,10 @@ import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.DragData
 import androidx.compose.ui.draganddrop.dragData
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,71 +57,104 @@ actual fun Modifier.onExternalImageDrop(
 ): Modifier =
     composed {
         val coroutineScope = rememberCoroutineScope()
+        val density = LocalDensity.current.density
+        val currentOnDragStateChanged by rememberUpdatedState(onDragStateChanged)
+        val currentOnDrop by rememberUpdatedState(onDrop)
+        var boundsDp by remember { mutableStateOf<Rect?>(null) }
+
+        val handleFiles: (List<File>) -> Unit =
+            remember(coroutineScope) {
+                { files ->
+                    val firstFile = files.firstOrNull()
+                    if (firstFile != null) {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            val bytes = encodeStandardDroppedFile(firstFile) ?: return@launch
+                            withContext(Dispatchers.Main) {
+                                currentOnDrop(bytes)
+                            }
+                        }
+                    }
+                }
+            }
+
+        DisposableEffect(Unit) {
+            val zoneId =
+                DesktopExternalDropBridge.register(
+                    boundsInWindowDp = { boundsDp },
+                    onDragStateChanged = { dragging ->
+                        if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+                            currentOnDragStateChanged(dragging)
+                        } else {
+                            javax.swing.SwingUtilities.invokeLater { currentOnDragStateChanged(dragging) }
+                        }
+                    },
+                    onDropFiles = handleFiles,
+                )
+            onDispose {
+                DesktopExternalDropBridge.unregister(zoneId)
+            }
+        }
+
         val target =
-            remember(onDragStateChanged, onDrop, coroutineScope) {
+            remember(coroutineScope) {
                 object : DragAndDropTarget {
                     override fun onEntered(event: DragAndDropEvent) {
-                        onDragStateChanged(true)
+                        currentOnDragStateChanged(true)
                     }
 
                     override fun onExited(event: DragAndDropEvent) {
-                        onDragStateChanged(false)
+                        currentOnDragStateChanged(false)
                     }
 
                     override fun onEnded(event: DragAndDropEvent) {
-                        onDragStateChanged(false)
+                        currentOnDragStateChanged(false)
                     }
 
                     override fun onDrop(event: DragAndDropEvent): Boolean {
-                        onDragStateChanged(false)
+                        currentOnDragStateChanged(false)
                         val dragData = event.dragData()
                         if (dragData !is DragData.FilesList) return false
-
-                        val files = dragData.readFiles()
+                        val files = dragData.readFiles().mapNotNull(::uriStringToFile)
                         if (files.isEmpty()) return false
-                        val firstFileUri = files.first()
-
-                        coroutineScope.launch(Dispatchers.IO) {
-                            try {
-                                val file =
-                                    if (firstFileUri.startsWith("file:/")) {
-                                        File(URI(firstFileUri))
-                                    } else {
-                                        File(firstFileUri)
-                                    }
-
-                                val originalImage = ImageIO.read(file) ?: return@launch
-                                val maxDimension = 800.0
-                                val scale = minOf(1.0, maxDimension / maxOf(originalImage.width, originalImage.height))
-                                val newWidth = (originalImage.width * scale).toInt()
-                                val newHeight = (originalImage.height * scale).toInt()
-
-                                val resizedImage = BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_RGB)
-                                val g = resizedImage.createGraphics()
-                                g.drawImage(originalImage, 0, 0, newWidth, newHeight, null)
-                                g.dispose()
-
-                                val baos = ByteArrayOutputStream()
-                                ImageIO.write(resizedImage, "jpg", baos)
-                                onDrop(baos.toByteArray())
-                            } catch (e: java.io.IOException) {
-                                // Ignore IO exceptions during drop
-                            } catch (e: IllegalArgumentException) {
-                                // Ignore invalid image arguments
-                            }
-                        }
+                        handleFiles(files)
                         return true
                     }
                 }
             }
 
-        this.dragAndDropTarget(
-            shouldStartDragAndDrop = { event -> event.dragData() is DragData.FilesList },
-            target = target,
-        )
+        this
+            .onGloballyPositioned { coords ->
+                boundsDp =
+                    if (coords.isAttached) {
+                        val px = coords.boundsInWindow()
+                        Rect(
+                            left = px.left / density,
+                            top = px.top / density,
+                            right = px.right / density,
+                            bottom = px.bottom / density,
+                        )
+                    } else {
+                        null
+                    }
+            }.dragAndDropTarget(
+                shouldStartDragAndDrop = { event -> event.dragData() is DragData.FilesList },
+                target = target,
+            )
     }
 
 actual val supportsExternalImageDrop: Boolean = true
+
+/** Registers a desktop modal barrier preventing external drops from reaching targets beneath a dialog. */
+actual fun Modifier.externalDropModalBarrier(): Modifier =
+    composed {
+        DisposableEffect(Unit) {
+            val barrierId = DesktopExternalDropBridge.registerModalBarrier()
+            onDispose {
+                DesktopExternalDropBridge.unregister(barrierId)
+            }
+        }
+        this
+    }
 
 /** Enables multi-file external image drag-and-drop on desktop, scaling only when exceeding maxDimensionPx. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
@@ -123,61 +165,131 @@ actual fun Modifier.onExternalMultiImageDrop(
 ): Modifier =
     composed {
         val coroutineScope = rememberCoroutineScope()
-        val target =
-            remember(maxDimensionPx, onDragStateChanged, onDrop, coroutineScope) {
-                object : DragAndDropTarget {
-                    override fun onEntered(event: DragAndDropEvent) {
-                        onDragStateChanged(true)
-                    }
+        val density = LocalDensity.current.density
+        val currentOnDragStateChanged by rememberUpdatedState(onDragStateChanged)
+        val currentOnDrop by rememberUpdatedState(onDrop)
+        var boundsDp by remember { mutableStateOf<Rect?>(null) }
 
-                    override fun onExited(event: DragAndDropEvent) {
-                        onDragStateChanged(false)
-                    }
-
-                    override fun onEnded(event: DragAndDropEvent) {
-                        onDragStateChanged(false)
-                    }
-
-                    override fun onDrop(event: DragAndDropEvent): Boolean {
-                        onDragStateChanged(false)
-                        val dragData = event.dragData()
-                        if (dragData !is DragData.FilesList) return false
-                        val files = dragData.readFiles()
-                        if (files.isEmpty()) return false
-
+        val handleFiles: (List<File>) -> Unit =
+            remember(maxDimensionPx, coroutineScope) {
+                { files ->
+                    if (files.isNotEmpty()) {
                         coroutineScope.launch(Dispatchers.IO) {
                             val encoded =
-                                files.mapNotNull { fileUri ->
-                                    encodeHighResDroppedFile(fileUri, maxDimensionPx)
+                                files.mapNotNull { file ->
+                                    encodeHighResDroppedFile(file, maxDimensionPx)
                                 }
                             if (encoded.isNotEmpty()) {
                                 withContext(Dispatchers.Main) {
-                                    onDrop(encoded)
+                                    currentOnDrop(encoded)
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+        DisposableEffect(maxDimensionPx) {
+            val zoneId =
+                DesktopExternalDropBridge.register(
+                    boundsInWindowDp = { boundsDp },
+                    onDragStateChanged = { dragging ->
+                        if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+                            currentOnDragStateChanged(dragging)
+                        } else {
+                            javax.swing.SwingUtilities.invokeLater { currentOnDragStateChanged(dragging) }
+                        }
+                    },
+                    onDropFiles = handleFiles,
+                )
+            onDispose {
+                DesktopExternalDropBridge.unregister(zoneId)
+            }
+        }
+
+        val target =
+            remember(maxDimensionPx, coroutineScope) {
+                object : DragAndDropTarget {
+                    override fun onEntered(event: DragAndDropEvent) {
+                        currentOnDragStateChanged(true)
+                    }
+
+                    override fun onExited(event: DragAndDropEvent) {
+                        currentOnDragStateChanged(false)
+                    }
+
+                    override fun onEnded(event: DragAndDropEvent) {
+                        currentOnDragStateChanged(false)
+                    }
+
+                    override fun onDrop(event: DragAndDropEvent): Boolean {
+                        currentOnDragStateChanged(false)
+                        val dragData = event.dragData()
+                        if (dragData !is DragData.FilesList) return false
+                        val files = dragData.readFiles().mapNotNull(::uriStringToFile)
+                        if (files.isEmpty()) return false
+                        handleFiles(files)
                         return true
                     }
                 }
             }
 
-        this.dragAndDropTarget(
-            shouldStartDragAndDrop = { event -> event.dragData() is DragData.FilesList },
-            target = target,
-        )
+        this
+            .onGloballyPositioned { coords ->
+                boundsDp =
+                    if (coords.isAttached) {
+                        val px = coords.boundsInWindow()
+                        Rect(
+                            left = px.left / density,
+                            top = px.top / density,
+                            right = px.right / density,
+                            bottom = px.bottom / density,
+                        )
+                    } else {
+                        null
+                    }
+            }.dragAndDropTarget(
+                shouldStartDragAndDrop = { event -> event.dragData() is DragData.FilesList },
+                target = target,
+            )
+    }
+
+private fun uriStringToFile(fileUri: String): File? =
+    runCatching {
+        if (fileUri.startsWith("file:")) {
+            File(URI(fileUri))
+        } else {
+            File(fileUri)
+        }
+    }.getOrNull()
+
+private fun encodeStandardDroppedFile(file: File): ByteArray? =
+    try {
+        val originalImage = ImageIO.read(file) ?: return null
+        val maxDimension = 800.0
+        val scale = minOf(1.0, maxDimension / maxOf(originalImage.width, originalImage.height))
+        val newWidth = (originalImage.width * scale).toInt().coerceAtLeast(1)
+        val newHeight = (originalImage.height * scale).toInt().coerceAtLeast(1)
+
+        val resizedImage = BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_RGB)
+        val g = resizedImage.createGraphics()
+        g.drawImage(originalImage, 0, 0, newWidth, newHeight, null)
+        g.dispose()
+
+        val baos = ByteArrayOutputStream()
+        ImageIO.write(resizedImage, "jpg", baos)
+        baos.toByteArray()
+    } catch (_: java.io.IOException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
     }
 
 private fun encodeHighResDroppedFile(
-    fileUri: String,
+    file: File,
     maxDimensionPx: Int,
-): DroppedImageFile? {
-    return try {
-        val file =
-            if (fileUri.startsWith("file:/")) {
-                File(URI(fileUri))
-            } else {
-                File(fileUri)
-            }
+): DroppedImageFile? =
+    try {
         val original = ImageIO.read(file) ?: return null
         val maxSide = maxOf(original.width, original.height)
         val scale = if (maxSide > maxDimensionPx) maxDimensionPx.toDouble() / maxSide else 1.0
@@ -196,7 +308,6 @@ private fun encodeHighResDroppedFile(
     } catch (_: Exception) {
         null
     }
-}
 
 private fun encodeDroppedJpeg(outputImage: BufferedImage): ByteArray {
     val baos = ByteArrayOutputStream()

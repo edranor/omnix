@@ -20,8 +20,12 @@ package org.edranor.omnix.feature.inventory.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,10 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Renders the inventory location selection dropdown and allocation quantity input field.
@@ -48,6 +54,7 @@ import org.edranor.omnix.ui.components.DesktopFormField
  * @param onQuantityChange Callback invoked when the quantity text changes.
  * @param isQuantityValid Whether the entered quantity is valid.
  * @param isQuantityEnabled Whether the quantity field should be enabled for user input.
+ * @param onAddLocationClick Optional callback invoked when the user clicks the inline New Location button.
  */
 @Composable
 fun InventoryLocationQuantitySection(
@@ -60,6 +67,7 @@ fun InventoryLocationQuantitySection(
     onQuantityChange: (String) -> Unit,
     isQuantityValid: Boolean,
     isQuantityEnabled: Boolean = true,
+    onAddLocationClick: (() -> Unit)? = null,
 ) {
     var locationExpanded by remember { mutableStateOf(false) }
 
@@ -94,6 +102,19 @@ fun InventoryLocationQuantitySection(
                         onLocationSelected(location.id)
                         locationExpanded = false
                     },
+                )
+            }
+        }
+
+        if (onAddLocationClick != null) {
+            TooltipIconButton(
+                text = "New Location",
+                onClick = onAddLocationClick,
+                modifier = Modifier.padding(top = 18.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "New Location",
                 )
             }
         }

@@ -93,7 +93,7 @@ class InventoryTabTest {
 
         composeTestRule.onNodeWithText("Status: OWNED").assertIsDisplayed()
         composeTestRule.onNodeWithText("Condition: VF").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Location: Binder A (Qty: 2.0)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Location: Binder A (Qty: 2)").assertIsDisplayed()
         composeTestRule.onNodeWithText("Purchase Price: 25.00").assertIsDisplayed()
         composeTestRule.onNodeWithText("Acquired: 2024-05-10").assertIsDisplayed()
 

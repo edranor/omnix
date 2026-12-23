@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
@@ -285,15 +286,25 @@ fun BulkAddToInventoryDialog(
     conditions: List<ConditionModel> = emptyList(),
     onDismissRequest: () -> Unit,
     onConfirm: (options: BulkAddToInventoryOptions) -> Unit,
+    onCreateLocation: ((name: String, type: String, parentLocationId: String?, onCreated: (String) -> Unit) -> Unit)? = null,
 ) {
     if (showDialog) {
         var selectedStatus by remember { mutableStateOf(InventoryStatus.OWNED) }
         var statusExpanded by remember { mutableStateOf(false) }
 
-        var selectedLocationId by remember(locations) {
+        var selectedLocationId by remember {
             mutableStateOf(locations.firstOrNull()?.id)
         }
+        var hasClearedLocation by remember { mutableStateOf(false) }
+        val isLocationRequired = selectedStatus != InventoryStatus.WANTED
+        androidx.compose.runtime.LaunchedEffect(locations, isLocationRequired) {
+            val shouldAutoSelect = selectedLocationId == null && !hasClearedLocation
+            if (shouldAutoSelect && isLocationRequired && locations.isNotEmpty()) {
+                selectedLocationId = locations.first().id
+            }
+        }
         var locationExpanded by remember { mutableStateOf(false) }
+        var showQuickAddLocationDialog by remember { mutableStateOf(false) }
 
         var selectedConditionId by remember { mutableStateOf<Long?>(null) }
         var conditionExpanded by remember { mutableStateOf(false) }
@@ -308,7 +319,6 @@ fun BulkAddToInventoryDialog(
         var additionalCostStr by remember { mutableStateOf("") }
         var allocationMethod by remember { mutableStateOf(org.edranor.omnix.feature.inventory.domain.LotAllocationMethod.CATALOG_RATIO) }
 
-        val isLocationRequired = selectedStatus != InventoryStatus.WANTED
         val isLocationValid = !isLocationRequired || (!selectedLocationId.isNullOrBlank() && locations.isNotEmpty())
         val parsedQuantity = quantityStr.toIntOrNull()
         val isQuantityValid = parsedQuantity != null && parsedQuantity > 0
@@ -387,56 +397,104 @@ fun BulkAddToInventoryDialog(
 
                     // Location Dropdown (Required if status != WANTED)
                     if (isLocationRequired && locations.isEmpty()) {
-                        Text(
-                            "No locations available. Please create a location first.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    } else {
-                        ExposedDropdownMenuBox(
-                            expanded = locationExpanded,
-                            onExpandedChange = { locationExpanded = !locationExpanded },
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val selectedLoc = locations.find { it.id == selectedLocationId }
-                            val displayText = selectedLoc?.fullPath ?: selectedLoc?.name ?: if (isLocationRequired) "Select Location" else "None"
-                            OutlinedTextField(
-                                value = displayText,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text(if (isLocationRequired) "Location *" else "Location (Optional)") },
-                                isError = isLocationRequired && selectedLocationId.isNullOrBlank(),
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationExpanded) },
-                                modifier =
-                                    Modifier
-                                        .menuAnchor(
-                                            androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                            true,
-                                        ).fillMaxWidth(),
+                            Text(
+                                "No locations available. Please create a location first.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f),
                             )
-                            ExposedDropdownMenu(
-                                expanded = locationExpanded,
-                                onDismissRequest = { locationExpanded = false },
-                            ) {
-                                if (!isLocationRequired) {
-                                    DropdownMenuItem(
-                                        text = { Text("None") },
-                                        onClick = {
-                                            selectedLocationId = null
-                                            locationExpanded = false
-                                        },
-                                    )
+                            if (onCreateLocation != null) {
+                                OutlinedButton(onClick = { showQuickAddLocationDialog = true }) {
+                                    Text("New Location")
                                 }
-                                locations.forEach { location ->
-                                    DropdownMenuItem(
-                                        text = { Text(location.fullPath ?: location.name) },
-                                        onClick = {
-                                            selectedLocationId = location.id
-                                            locationExpanded = false
-                                        },
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ExposedDropdownMenuBox(
+                                expanded = locationExpanded,
+                                onExpandedChange = { locationExpanded = !locationExpanded },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                val selectedLoc = locations.find { it.id == selectedLocationId }
+                                val displayText =
+                                    selectedLoc?.fullPath ?: selectedLoc?.name ?: if (isLocationRequired) "Select Location" else "None"
+                                OutlinedTextField(
+                                    value = displayText,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text(if (isLocationRequired) "Location *" else "Location (Optional)") },
+                                    isError = isLocationRequired && selectedLocationId.isNullOrBlank(),
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationExpanded) },
+                                    modifier =
+                                        Modifier
+                                            .menuAnchor(
+                                                androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                true,
+                                            ).fillMaxWidth(),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = locationExpanded,
+                                    onDismissRequest = { locationExpanded = false },
+                                ) {
+                                    if (!isLocationRequired) {
+                                        DropdownMenuItem(
+                                            text = { Text("None") },
+                                            onClick = {
+                                                selectedLocationId = null
+                                                hasClearedLocation = true
+                                                locationExpanded = false
+                                            },
+                                        )
+                                    }
+                                    locations.forEach { location ->
+                                        DropdownMenuItem(
+                                            text = { Text(location.fullPath ?: location.name) },
+                                            onClick = {
+                                                selectedLocationId = location.id
+                                                hasClearedLocation = false
+                                                locationExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            if (onCreateLocation != null) {
+                                TooltipIconButton(
+                                    text = "New Location",
+                                    onClick = { showQuickAddLocationDialog = true },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "New Location",
                                     )
                                 }
                             }
                         }
+                    }
+
+                    if (onCreateLocation != null) {
+                        org.edranor.omnix.feature.inventory.ui.QuickAddLocationDialog(
+                            showDialog = showQuickAddLocationDialog,
+                            availableLocations = locations,
+                            onDismiss = { showQuickAddLocationDialog = false },
+                            onConfirm = { name, type, parentId ->
+                                showQuickAddLocationDialog = false
+                                onCreateLocation(name, type, parentId) { newId ->
+                                    selectedLocationId = newId
+                                    hasClearedLocation = false
+                                }
+                            },
+                        )
                     }
 
                     // Condition Dropdown

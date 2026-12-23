@@ -63,3 +63,9 @@ expect fun Modifier.onExternalMultiImageDrop(
     onDragStateChanged: (Boolean) -> Unit = {},
     onDrop: (List<DroppedImageFile>) -> Unit,
 ): Modifier
+
+/**
+ * Prevents external drag-and-drop events from leaking through a modal dialog to underlying
+ * drop targets registered before the dialog opened.
+ */
+expect fun Modifier.externalDropModalBarrier(): Modifier

@@ -223,6 +223,17 @@ fun CatalogDialogOrchestrator(
             )
             onShowBulkAddToInventoryDialogChange(false)
         },
+        onCreateLocation = { name, type, parentId, onCreated ->
+            viewModel.createLocation(
+                name = name,
+                type = type,
+                parentLocationId = parentId,
+                onCreated = onCreated,
+                onError = { error ->
+                    coroutineScope.launch { snackbarHostState.showSnackbar(error) }
+                },
+            )
+        },
     )
 
     BulkAddToWishlistDialog(

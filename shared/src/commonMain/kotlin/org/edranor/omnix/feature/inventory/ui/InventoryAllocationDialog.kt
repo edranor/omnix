@@ -346,6 +346,8 @@ fun InventoryAllocationDialog(
     val isQuantityInvalid = !isQuantityValid
     val isSaveEnabled = !isLocationMissing && !isQuantityInvalid
 
+    var showQuickAddLocationDialog by remember { mutableStateOf(false) }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties =
@@ -694,6 +696,7 @@ fun InventoryAllocationDialog(
                                                         onQuantityChange = { quantityStr = it },
                                                         isQuantityValid = isQuantityValid,
                                                         isQuantityEnabled = !isDisposed || isLocationSelected,
+                                                        onAddLocationClick = { showQuickAddLocationDialog = true },
                                                     )
                                                 }
                                             }
@@ -1068,6 +1071,28 @@ fun InventoryAllocationDialog(
             }
         }
     }
+
+    QuickAddLocationDialog(
+        showDialog = showQuickAddLocationDialog,
+        availableLocations = locations,
+        onDismiss = { showQuickAddLocationDialog = false },
+        onConfirm = { name, type, parentLocationId ->
+            showQuickAddLocationDialog = false
+            viewModel.processIntent(
+                InventoryAllocationIntent.CreateLocation(
+                    name = name,
+                    type = type,
+                    parentLocationId = parentLocationId,
+                    onCreated = { newId ->
+                        selectedLocationId = newId
+                        if (quantityStr == "0" || quantityStr.isBlank()) {
+                            quantityStr = "1"
+                        }
+                    },
+                ),
+            )
+        },
+    )
 }
 
 private fun getInventoryTabIcon(tabTitle: String): ImageVector =

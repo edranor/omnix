@@ -140,11 +140,15 @@ fun InventoryInstanceDetailsGrid(
                     if (conditionText != null) {
                         add(InventoryFieldData("Condition", conditionText))
                     }
+                    val quantityText =
+                        summary.quantity?.let { qty ->
+                            if (qty % 1.0 == 0.0) qty.toLong().toString() else qty.toString()
+                        } ?: "1"
                     val locationValue =
                         if (summary.locationName != null) {
-                            "${summary.locationName} (Qty: ${summary.quantity ?: 1})"
+                            "${summary.locationName} (Qty: $quantityText)"
                         } else {
-                            "Unassigned (Qty: ${summary.quantity ?: 1})"
+                            "Unassigned (Qty: $quantityText)"
                         }
                     add(InventoryFieldData("Location", locationValue))
                     if (fin?.currency != null && fin.currency.isNotBlank() && fin.currency != "USD") {

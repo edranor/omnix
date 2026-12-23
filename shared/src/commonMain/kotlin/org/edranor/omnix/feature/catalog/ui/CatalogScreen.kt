@@ -844,13 +844,13 @@ fun CatalogScreen(
                                         }
                                     }
 
-                                    LaunchedEffect(searchQuery, sortQuery) {
-                                        if (isGallery) {
-                                            gridState.scrollToItem(0)
-                                        } else {
-                                            listState.scrollToItem(0)
-                                        }
-                                    }
+                                    ResetScrollOnQueryChange(
+                                        searchQuery = searchQuery,
+                                        sortQuery = sortQuery,
+                                        isGallery = isGallery,
+                                        listState = listState,
+                                        gridState = gridState,
+                                    )
 
                                     val onNextPage = {
                                         if (currentPage < totalPages - 1) {
@@ -1474,6 +1474,33 @@ fun CatalogScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Resets catalog list or gallery scroll position to the top when [searchQuery] or [sortQuery]
+ * changes, while preserving a restored scroll position on initial composition (e.g., when
+ * returning from Item Details).
+ */
+@Composable
+internal fun ResetScrollOnQueryChange(
+    searchQuery: String,
+    sortQuery: String,
+    isGallery: Boolean,
+    listState: LazyListState,
+    gridState: LazyGridState,
+) {
+    val lastObservedQuery = remember { mutableStateOf(searchQuery to sortQuery) }
+    LaunchedEffect(searchQuery, sortQuery) {
+        val currentQuery = searchQuery to sortQuery
+        if (lastObservedQuery.value != currentQuery) {
+            lastObservedQuery.value = currentQuery
+            if (isGallery) {
+                gridState.scrollToItem(0)
+            } else {
+                listState.scrollToItem(0)
             }
         }
     }

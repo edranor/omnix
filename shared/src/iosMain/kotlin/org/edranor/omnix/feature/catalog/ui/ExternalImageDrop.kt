@@ -32,3 +32,6 @@ actual fun Modifier.onExternalMultiImageDrop(
     onDragStateChanged: (Boolean) -> Unit,
     onDrop: (List<DroppedImageFile>) -> Unit,
 ): Modifier = this
+
+/** No-op iOS implementation of modal external drop barrier. */
+actual fun Modifier.externalDropModalBarrier(): Modifier = this

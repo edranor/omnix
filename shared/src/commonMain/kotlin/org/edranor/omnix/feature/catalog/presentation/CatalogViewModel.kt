@@ -1582,6 +1582,38 @@ class CatalogViewModel(
         onError: ((String) -> Unit)? = null,
     ) = processIntent(CatalogIntent.BulkAddToWishlist(onSuccess, onError))
 
+    /** Creates a new physical storage location inline and invokes [onCreated] with its generated ID. */
+    fun createLocation(
+        name: String,
+        type: String,
+        parentLocationId: String? = null,
+        onCreated: (String) -> Unit = {},
+        onError: ((String) -> Unit)? = null,
+    ) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) return
+        val repo = inventoryRepository ?: return
+        viewModelScope.launch {
+            try {
+                val location =
+                    LocationModel(
+                        id = "loc_" + org.edranor.omnix.core.utils.generateUuidString(),
+                        categoryId = null,
+                        parentLocationId = parentLocationId,
+                        type = type.trim().ifBlank { "Album" },
+                        name = trimmedName,
+                        children = emptyList(),
+                    )
+                repo.insertLocation(location)
+                onCreated(location.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError?.invoke(e.message ?: "Failed to create location")
+            }
+        }
+    }
+
     /** Returns total items count in the active category across all countries and sections. */
     suspend fun getCategoryTotalCount(): Long {
         val catId = _state.value.activeCategoryId ?: return 0L

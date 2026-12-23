@@ -170,6 +170,14 @@ sealed interface InventoryAllocationIntent {
     /** Reorders images for the item being edited. */
     data class ReorderImages(val imageIds: List<String>) : InventoryAllocationIntent
 
+    /** Creates a new physical storage location inline and invokes [onCreated] with its generated ID. */
+    data class CreateLocation(
+        val name: String,
+        val type: String,
+        val parentLocationId: String? = null,
+        val onCreated: (String) -> Unit = {},
+    ) : InventoryAllocationIntent
+
     /** Resets the view state for a clean allocation or edit session. */
     data object Reset : InventoryAllocationIntent
 }
@@ -344,6 +352,8 @@ class InventoryAllocationViewModel(
             is InventoryAllocationIntent.DeleteImage -> deleteImage(intent.imageId)
             is InventoryAllocationIntent.SetPrimaryImage -> setPrimaryImage(intent.imageId)
             is InventoryAllocationIntent.ReorderImages -> reorderImages(intent.imageIds)
+            is InventoryAllocationIntent.CreateLocation ->
+                createLocation(intent.name, intent.type, intent.parentLocationId, intent.onCreated)
             is InventoryAllocationIntent.AllocateItem ->
                 viewModelScope.launch {
                     try {
@@ -900,6 +910,37 @@ class InventoryAllocationViewModel(
         val existingAttrs = parseCustomAttributes(existing.customAttributes).filterValues { it.isNotBlank() }
         val targetAttrs = targetAttributesMap.filterValues { it.isNotBlank() }
         return existingAttrs == targetAttrs
+    }
+
+    private fun createLocation(
+        name: String,
+        type: String,
+        parentLocationId: String?,
+        onCreated: (String) -> Unit,
+    ) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                val location =
+                    LocationModel(
+                        id = "loc_" + generateUuidString(),
+                        categoryId = null,
+                        parentLocationId = parentLocationId,
+                        type = type.trim().ifBlank { "Album" },
+                        name = trimmedName,
+                        children = emptyList(),
+                    )
+                inventoryRepository.insertLocation(location)
+                onCreated(location.id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    reduce(it, InventoryAllocationAction.SetErrorMessage(e.message ?: "Failed to create location"))
+                }
+            }
+        }
     }
 
     private fun addImage(

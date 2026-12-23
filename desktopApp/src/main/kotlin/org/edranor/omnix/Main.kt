@@ -193,6 +193,9 @@ fun main(args: Array<String>) {
             title = AppInfo.APP_NAME,
             icon = org.edranor.omnix.ui.omnixLogoPainter(),
         ) {
+            androidx.compose.runtime.LaunchedEffect(window) {
+                org.edranor.omnix.feature.catalog.ui.DesktopExternalDropBridge.installOnWindow(window)
+            }
             DesktopApp(
                 appOrchestrator = appOrchestrator,
                 appSettingsPrefs = appSettingsPrefs,
