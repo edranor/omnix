@@ -17,7 +17,8 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 > [Installation](https://www.youtube.com/watch?v=5erxuiSQnZ4)\
 > [Importing Catalog Data](https://www.youtube.com/watch?v=TnJvBKBYlxw)\
 > [Importing Images](https://www.youtube.com/watch?v=V4ntszq1IGQ)\
-> [Backup and Restore](https://www.youtube.com/watch?v=2lBnWj21EpU)
+> [Backup and Restore](https://www.youtube.com/watch?v=2lBnWj21EpU)\
+> [Inventory I](https://www.youtube.com/watch?v=ifclEmFwdbc)
 
 [![Omnix Catalog Table View](screenshots/catalog_table_view.png)](screenshots/catalog_table_view.png)
 
