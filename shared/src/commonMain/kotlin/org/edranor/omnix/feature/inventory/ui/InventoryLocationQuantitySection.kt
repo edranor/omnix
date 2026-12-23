@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.inventory.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -71,51 +72,56 @@ fun InventoryLocationQuantitySection(
 ) {
     var locationExpanded by remember { mutableStateOf(false) }
 
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-        verticalAlignment = Alignment.Top,
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
     ) {
-        val selectedLocationName =
-            locations.find { it.id == selectedLocationId }?.let { it.fullPath ?: it.name }
-                ?: if (isLocationRequired) "Select Location" else "None"
-        DesktopDropdownField(
-            label = if (isLocationRequired) "Location *" else "Location (Optional)",
-            value = selectedLocationName,
-            expanded = locationExpanded,
-            onExpandedChange = { locationExpanded = it },
-            isError = isLocationRequired && !isLocationSelected,
-            errorMessage = if (isLocationRequired && !isLocationSelected) "Location is required" else null,
-            modifier = Modifier.weight(2f),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+            verticalAlignment = Alignment.Top,
         ) {
-            DropdownMenuItem(
-                text = { Text("None") },
-                onClick = {
-                    onLocationSelected(null)
-                    locationExpanded = false
-                },
-            )
-            locations.forEach { location ->
+            val selectedLocationName =
+                locations.find { it.id == selectedLocationId }?.let { it.fullPath ?: it.name }
+                    ?: if (isLocationRequired) "Select Location" else "None"
+            DesktopDropdownField(
+                label = if (isLocationRequired) "Location *" else "Location (Optional)",
+                value = selectedLocationName,
+                expanded = locationExpanded,
+                onExpandedChange = { locationExpanded = it },
+                isError = isLocationRequired && !isLocationSelected,
+                errorMessage = if (isLocationRequired && !isLocationSelected) "Location is required" else null,
+                modifier = Modifier.weight(1f),
+            ) {
                 DropdownMenuItem(
-                    text = { Text(location.fullPath ?: location.name) },
+                    text = { Text("None") },
                     onClick = {
-                        onLocationSelected(location.id)
+                        onLocationSelected(null)
                         locationExpanded = false
                     },
                 )
+                locations.forEach { location ->
+                    DropdownMenuItem(
+                        text = { Text(location.fullPath ?: location.name) },
+                        onClick = {
+                            onLocationSelected(location.id)
+                            locationExpanded = false
+                        },
+                    )
+                }
             }
-        }
 
-        if (onAddLocationClick != null) {
-            TooltipIconButton(
-                text = "New Location",
-                onClick = onAddLocationClick,
-                modifier = Modifier.padding(top = 18.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "New Location",
-                )
+            if (onAddLocationClick != null) {
+                TooltipIconButton(
+                    text = "New Location",
+                    onClick = onAddLocationClick,
+                    modifier = Modifier.padding(top = 18.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "New Location",
+                    )
+                }
             }
         }
 
@@ -126,7 +132,7 @@ fun InventoryLocationQuantitySection(
             isError = !isQuantityValid,
             errorMessage = if (!isQuantityValid) "Quantity must be greater than 0" else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxWidth(0.5f),
             enabled = isQuantityEnabled,
         )
     }
