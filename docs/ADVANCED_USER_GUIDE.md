@@ -1501,7 +1501,7 @@ Omnix relies on the incredible work of the open-source community and third-party
 - **Koin Dependency Injection** (Insert-Koin)
 - **QuickJS Engine** (Fabrice Bellard) — Powering Colnect, OCF, custom JS importers, and exchange-rate parser scripts
 - **OpenPDF** — Powering native in-process vector PDF album page compilation
-- **AlbumEasy** (Colin Bogle) — External interchange format support
+- **AlbumEasy** (Bundu Technology Ltd.) — External interchange format support
 - **Colnect** — Providing the massive, community-driven collectibles database that users can import.
 
 ---

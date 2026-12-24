@@ -75,7 +75,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 Text(
                     text =
                         "\nOpen Source & Third-Party Software:\n" +
-                            "• AlbumEasy (Colin Bogle)\n" +
+                            "• AlbumEasy (Bundu Technology Ltd.)\n" +
                             "• Colnect (Data & Catalogs)\n" +
                             "• Koin (Insert-Koin)\n" +
                             "• QuickJS Engine (Fabrice Bellard)\n" +

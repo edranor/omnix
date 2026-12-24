@@ -295,7 +295,7 @@ Omnix would not be possible without the foundational work of the open-source com
 - **Koin** by Insert-Koin
 - **QuickJS Engine** by Fabrice Bellard (powering Colnect, OCF, custom JS importers, and exchange-rate parser scripts)
 - **OpenPDF** (powering the native in-process PDF Page compiler)
-- **AlbumEasy** by Colin Bogle (inspiring digital album syntax and layout interchange)
+- **AlbumEasy** by Bundu Technology Ltd. (inspiring digital album syntax and layout interchange)
 - **Colnect** for providing the massive, community-driven collectibles database that users can import.
 
 ## License
