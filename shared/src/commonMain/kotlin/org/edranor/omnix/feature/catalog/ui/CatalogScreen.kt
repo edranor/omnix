@@ -152,6 +152,7 @@ fun CatalogScreen(
     var showBulkDeleteDialog by remember { mutableStateOf(false) }
     var showBulkAddToInventoryDialog by remember { mutableStateOf(false) }
     var showBulkAddToWishlistDialog by remember { mutableStateOf(false) }
+    var showAddCatalogItemDialog by remember { mutableStateOf(false) }
     val sortQuery = state.sortQuery
     var showAdvancedSort by remember { mutableStateOf(false) }
     var showManageDatasetsDialog by remember { mutableStateOf(false) }
@@ -261,6 +262,9 @@ fun CatalogScreen(
         onShowBulkAddToInventoryDialogChange = { showBulkAddToInventoryDialog = it },
         showBulkAddToWishlistDialog = showBulkAddToWishlistDialog,
         onShowBulkAddToWishlistDialogChange = { showBulkAddToWishlistDialog = it },
+        showAddCatalogItemDialog = showAddCatalogItemDialog,
+        onShowAddCatalogItemDialogChange = { showAddCatalogItemDialog = it },
+        editVisibleFields = layoutState.editSettings.layoutElements,
         onShowSearchBarChange = { showSearchBar = it },
         onShowSortBarChange = { showSortBar = it },
         dynamicDetails = dynamicDetails,
@@ -461,6 +465,7 @@ fun CatalogScreen(
                     onSetLayoutMode = { layoutViewModel.layoutManager.setLayoutMode(it) },
                     onShowManageDatasetsDialog = { showManageDatasetsDialog = true },
                     onShowSaveDatasetDialog = { showSaveDatasetDialog = true },
+                    onShowAddCatalogItemDialog = { showAddCatalogItemDialog = true },
                     onShowBulkDeleteDialog = { showBulkDeleteDialog = true },
                     onShowBulkAddToInventoryDialog = { showBulkAddToInventoryDialog = true },
                     onShowBulkAddToWishlistDialog = { showBulkAddToWishlistDialog = true },

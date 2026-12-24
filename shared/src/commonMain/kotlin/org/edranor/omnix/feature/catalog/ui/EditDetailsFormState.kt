@@ -60,8 +60,9 @@ data class EditDetailsFormState(
     val onSectionIdChange: (String?) -> Unit = {},
     val availableSections: List<org.edranor.omnix.feature.catalog.domain.CatalogSectionModel> = emptyList(),
     val availableCountries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
+    val allowCountryEdit: Boolean = item.isCountryUnknown,
     val isCountrySet: Boolean =
-        if (item.isCountryUnknown) {
+        if (allowCountryEdit) {
             val trimmed = displayCountry.trim()
             val hasNonUnknownText =
                 trimmed.isNotBlank() &&

@@ -210,14 +210,15 @@ For fast cataloging of new coins, stamps, or specimens into your collection (and
 
 ### Adding Items Manually
 If you have unique items, unlisted varieties, or prefer typing your own descriptions:
-1. Navigate to **Catalog**.
-2. Click the floating **+ Add Item** button in the bottom-right corner.
+1. Navigate to **Catalog** and select the target category (and optionally filter to a country/section to pre-fill them).
+2. Click the **More options (`⋮`)** button in the top-right corner of the Catalog toolbar and select **Add Catalog Item...**.
 3. Fill in the core details:
    - **Title**: A clear description (e.g., *1936 KGV 1d Scarlet*).
-   - **Country & Year**: The issuing country and year.
+   - **Country & Issue Date**: The issuing country and year/date.
    - **Denomination & Face Value**: e.g., `1d` or `$1.50`.
-   - **Catalog Code & Section**: Your preferred reference code (e.g. `SG 457`, `Scott 230`, `KM #12`) and optional direct section assignment (or let it match temporal date ranges automatically).
-4. Click **Save**.
+   - **Catalog Code & Section**: Your preferred reference code (in the **Catalogs** tab, e.g. `SG 457`, `Scott 230`, `KM #12`) and optional direct section assignment (or let it match temporal date ranges automatically).
+   - **Images, Tags & Variants**: Optionally attach reference images, tags/themes, or variant links in their respective tabs.
+4. Click **Add Item**.
 
 ### Importing Data (Colnect, Omnix Backups & Spreadsheets)
 

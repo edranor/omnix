@@ -190,11 +190,11 @@ fun FixedFieldEditor(
                         if (hasDerived) {
                             derivedPreview?.let { "Auto: $it" } ?: "Leave blank to use derived title"
                         } else {
-                            null
+                            "Optional override for derived title"
                         },
                     readOnly = isFieldReadOnly,
-                    isError = !hasDerived && state.title.isBlank(),
-                    errorMessage = if (!hasDerived && state.title.isBlank()) "Title cannot be empty." else null,
+                    isError = false,
+                    errorMessage = null,
                     trailingIcon = lockTrailingIcon,
                 )
             }
@@ -216,7 +216,7 @@ fun FixedFieldEditor(
             "country" -> {
                 CountryFieldEditor(
                     rule = rule,
-                    isFieldReadOnly = !state.item.isCountryUnknown,
+                    isFieldReadOnly = !state.allowCountryEdit,
                     state = state,
                 )
             }

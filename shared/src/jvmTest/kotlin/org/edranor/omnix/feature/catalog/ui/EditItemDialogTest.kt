@@ -1354,4 +1354,46 @@ class EditItemDialogTest {
         composeTestRule.onNodeWithText("UK Definitives").assertIsDisplayed()
         composeTestRule.onNodeWithText("Germany Airmail").assertDoesNotExist()
     }
+
+    @Test
+    fun testCreateMode_allowsBlankTitleAsOptionalOverride() {
+        var savedPayload: EditItemSavePayload? = null
+
+        composeTestRule.setContent {
+            EditItemDialog(
+                item =
+                    ReferenceItemModel(
+                        id = "",
+                        categoryId = CategoryId("category1"),
+                        categoryName = "Stamps",
+                        title = null,
+                        issueDate = null,
+                        faceValue = null,
+                        details = emptyMap(),
+                    ),
+                itemImages = emptyList(),
+                availableDynamicKeys = emptyList(),
+                validationRules = defaultValidationRules,
+                allTags = emptyList(),
+                publishers = emptyList(),
+                dataSources = emptyList(),
+                onDismiss = {},
+                onSave = { savedPayload = it },
+                onAddImage = {},
+                onSetPrimaryImage = {},
+                onDeleteImage = {},
+                onToggleAltImage = { _, _ -> },
+                onReorderImages = {},
+                isCreateMode = true,
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onAllNodesWithText("Title cannot be empty.").assertCountEquals(0)
+        composeTestRule.onNodeWithText("Add Item").performClick()
+        composeTestRule.waitForIdle()
+
+        assertTrue(savedPayload != null, "Create mode should allow saving with blank title")
+        assertEquals(null, savedPayload?.title)
+    }
 }

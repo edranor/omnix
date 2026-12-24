@@ -59,6 +59,8 @@ import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsReposit
 import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 import org.edranor.omnix.feature.catalog.domain.usecase.BulkInventoryOperationsUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
+import org.edranor.omnix.feature.catalog.domain.usecase.CreateReferenceItemParams
+import org.edranor.omnix.feature.catalog.domain.usecase.CreateReferenceItemUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.CustomToolActionCoordinator
 import org.edranor.omnix.feature.catalog.domain.usecase.DeleteCatalogItemsUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases
@@ -138,6 +140,8 @@ class CatalogViewModel(
     private val geminiAiService: GeminiAiService? = null,
     private val nativeVisualSearchUseCase: NativeVisualSearchUseCase? = null,
     private val themeRepository: org.edranor.omnix.feature.catalog.domain.repository.ThemeRepository? = null,
+    private val createReferenceItemUseCase: CreateReferenceItemUseCase =
+        CreateReferenceItemUseCase(repository, imageRepository),
 ) : ViewModel() {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -1853,4 +1857,129 @@ class CatalogViewModel(
         newSchema: List<FieldDefinition>,
         onSuccess: () -> Unit = {},
     ) = processIntent(CatalogIntent.SaveCategoryInventorySchemaAsBlueprint(newSchema, onSuccess))
+
+    /**
+     * Loads reference metadata (schema, publishers, data sources, tags) needed to populate the
+     * manual catalog item creation dialog.
+     */
+    suspend fun loadCreateItemMetadata(): CreateItemMetadata {
+        val categoryRules = getCategorySchema().toMutableList()
+        val existingNames = categoryRules.map { it.name.lowercase() }.toSet()
+        val existingAliases = categoryRules.flatMap { it.import_aliases ?: emptyList() }.map { it.lowercase() }.toSet()
+        val effectiveCoreSchema =
+            (coreSchemaManager.getCoreSchema() + CoreSchemaManager.DEFAULT_SCHEMA).distinctBy {
+                it.name.lowercase()
+            }
+        effectiveCoreSchema.forEach { coreField ->
+            val fixedName = coreField.name
+            val existingIndex =
+                categoryRules.indexOfFirst { rule ->
+                    rule.name.equals(fixedName, ignoreCase = true) ||
+                        rule.import_aliases?.any { it.equals(fixedName, ignoreCase = true) } == true ||
+                        (
+                            coreField.core_mapping != null &&
+                                (
+                                    rule.core_mapping.equals(coreField.core_mapping, ignoreCase = true) ||
+                                        rule.name.equals(coreField.core_mapping, ignoreCase = true)
+                                )
+                        )
+                }
+            if (existingIndex != -1) {
+                val existing = categoryRules[existingIndex]
+                if (existing.core_mapping == null && coreField.core_mapping != null) {
+                    categoryRules[existingIndex] = existing.copy(core_mapping = coreField.core_mapping)
+                }
+            } else if (fixedName.lowercase() !in existingNames && fixedName.lowercase() !in existingAliases) {
+                categoryRules.add(coreField.copy())
+            }
+        }
+
+        val publishers =
+            loadCreateItemField("publishers", emptyList()) {
+                repository.getAllPublishers()
+            }
+        val dataSources =
+            loadCreateItemField("data sources", emptyList()) {
+                repository.getAllDataSources()
+            }
+        val tags =
+            loadCreateItemField("tags", emptyList()) {
+                (getFieldSuggestions("Themes", "") + getFieldSuggestions("Tags", ""))
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .sorted()
+            }
+
+        return CreateItemMetadata(
+            validationRules = categoryRules,
+            publishers = publishers,
+            dataSources = dataSources,
+            allTags = tags,
+        )
+    }
+
+    private suspend inline fun <T> loadCreateItemField(
+        label: String,
+        fallback: T,
+        block: () -> T,
+    ): T =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            OmnixLogger.w("CatalogViewModel", "Failed to load $label: ${e.message}")
+            fallback
+        }
+
+    /**
+     * Searches catalog reference items within the active category for variant linking.
+     */
+    suspend fun searchReferenceItemsForVariant(query: String): List<ReferenceItemModel> {
+        val catId = _state.value.activeCategoryId ?: return emptyList()
+        return try {
+            searchUseCases?.searchReferenceItems(query, catId) ?: emptyList()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Manually creates a new catalog reference item in the active category and refreshes the catalog list.
+     */
+    fun createReferenceItem(
+        params: CreateReferenceItemParams,
+        onSuccess: (ReferenceItemModel) -> Unit = {},
+        onError: (String) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            try {
+                val created = createReferenceItemUseCase.createReferenceItem(params)
+                if (created != null) {
+                    refreshTrigger.value += 1
+                    onSuccess(created)
+                } else {
+                    onError("Failed to load newly created catalog item")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                OmnixLogger.e("CatalogViewModel", "Failed to create catalog item: ${e.message}", e)
+                onError("Failed to create catalog item: ${e.message}")
+            }
+        }
+    }
 }
+
+/**
+ * Reference metadata required by the manual catalog item creation dialog.
+ */
+data class CreateItemMetadata(
+    val validationRules: List<FieldDefinition> = emptyList(),
+    val publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel> = emptyList(),
+    val dataSources: List<org.edranor.omnix.feature.referencedata.domain.DataSourceModel> = emptyList(),
+    val allTags: List<String> = emptyList(),
+)

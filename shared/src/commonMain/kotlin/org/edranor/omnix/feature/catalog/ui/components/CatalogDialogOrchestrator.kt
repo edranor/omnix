@@ -39,6 +39,9 @@ fun CatalogDialogOrchestrator(
     onShowBulkAddToInventoryDialogChange: (Boolean) -> Unit = {},
     showBulkAddToWishlistDialog: Boolean = false,
     onShowBulkAddToWishlistDialogChange: (Boolean) -> Unit = {},
+    showAddCatalogItemDialog: Boolean = false,
+    onShowAddCatalogItemDialogChange: (Boolean) -> Unit = {},
+    editVisibleFields: List<org.edranor.omnix.ui.components.table.LayoutNode> = emptyList(),
     onShowSearchBarChange: (Boolean) -> Unit,
     onShowSortBarChange: (Boolean) -> Unit,
     dynamicDetails: List<String>,
@@ -252,4 +255,38 @@ fun CatalogDialogOrchestrator(
             onShowBulkAddToWishlistDialogChange(false)
         },
     )
+
+    if (showAddCatalogItemDialog) {
+        val activeCategory = state.categories.find { it.id == state.activeCategoryId }
+        if (activeCategory != null) {
+            val initialCountry = state.countries.find { it.id == state.selectedCountryId }
+            CreateCatalogItemDialog(
+                activeCategory = activeCategory,
+                initialCountry = initialCountry,
+                initialSectionId = state.selectedSectionId,
+                countries = state.countries,
+                availableSections = state.allSections.ifEmpty { state.catalogSections },
+                availableDynamicKeys = dynamicDetails,
+                editVisibleFields = editVisibleFields,
+                loadMetadata = { viewModel.loadCreateItemMetadata() },
+                onSearchReferenceItem = { query -> viewModel.searchReferenceItemsForVariant(query) },
+                onDismiss = { onShowAddCatalogItemDialogChange(false) },
+                onCreate = { params ->
+                    viewModel.createReferenceItem(
+                        params = params,
+                        onSuccess = { created ->
+                            val label = created.displayTitle.ifBlank { created.title ?: "Catalog item" }
+                            coroutineScope.launch { snackbarHostState.showSnackbar("Added '$label' to catalog") }
+                            onShowAddCatalogItemDialogChange(false)
+                        },
+                        onError = { error ->
+                            coroutineScope.launch { snackbarHostState.showSnackbar(error) }
+                        },
+                    )
+                },
+            )
+        } else {
+            onShowAddCatalogItemDialogChange(false)
+        }
+    }
 }

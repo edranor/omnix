@@ -2302,4 +2302,45 @@ class CatalogViewModelTest {
             assertTrue(matching.any { it.id == "medal_universal_1" }, "Universal item with null country_id must match")
             assertTrue(matching.none { it.id == "medal_ca" }, "Item with a real country_id must not match")
         }
+
+    @Test
+    fun testCreateReferenceItemInsertsAndRefreshesCatalog() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCountry("co_gb", "United Kingdom", "GB", "Great Britain")
+
+            val vm =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            advanceUntilIdle()
+
+            var createdId: String? = null
+            var errorMsg: String? = null
+            vm.createReferenceItem(
+                params =
+                    org.edranor.omnix.feature.catalog.domain.usecase.CreateReferenceItemParams(
+                        categoryId = "cat_stamps",
+                        title = "Manual Penny Black",
+                        issueDate = "1840-05-06",
+                        faceValue = "1",
+                        faceValueInscription = "1d",
+                        countryName = "United Kingdom",
+                    ),
+                onSuccess = { createdId = it.id },
+                onError = { errorMsg = it },
+            )
+            advanceUntilIdle()
+
+            assertEquals(null, errorMsg)
+            assertTrue(createdId != null && createdId.startsWith("ref_"))
+            val items = vm.state.value.items.orEmpty()
+            assertTrue(items.any { it.id == createdId && it.title == "Manual Penny Black" })
+        }
 }

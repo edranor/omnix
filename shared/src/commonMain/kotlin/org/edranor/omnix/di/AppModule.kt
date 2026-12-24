@@ -150,6 +150,12 @@ val appModule =
                 inventoryRepository = get(),
             )
         }
+        factory {
+            org.edranor.omnix.feature.catalog.domain.usecase.CreateReferenceItemUseCase(
+                repository = get(),
+                imageRepository = getOrNull(),
+            )
+        }
         factory { CatalogLayoutViewModel(get(), get(), get(), get(), get(), get()) }
         factory {
             CatalogViewModel(
@@ -179,6 +185,7 @@ val appModule =
                 geminiAiService = getOrNull(),
                 nativeVisualSearchUseCase = getOrNull(),
                 themeRepository = getOrNull(),
+                createReferenceItemUseCase = get(),
             )
         }
         factory {

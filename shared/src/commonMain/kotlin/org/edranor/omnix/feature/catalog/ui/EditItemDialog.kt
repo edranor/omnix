@@ -155,6 +155,7 @@ fun EditItemDialog(
     onReorderImages: (List<String>) -> Unit,
     onCaptionChange: ((String, String?) -> Unit)? = null,
     onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
+    isCreateMode: Boolean = false,
 ) {
     var selectedPrimaryImageId by remember {
         mutableStateOf(
@@ -279,9 +280,6 @@ fun EditItemDialog(
             mutableStateListOf(*sortedEntries.toTypedArray())
         }
 
-    val hasDerivedTitle =
-        issueDate.isNotBlank() || faceValue.isNotBlank() || faceValueInscription.isNotBlank()
-    val isTitleBlank = !hasDerivedTitle && title.isBlank()
     val isDynamicFieldBlank =
         detailsList.any { (key, value) ->
             if (key.isBlank()) return@any true
@@ -452,17 +450,24 @@ fun EditItemDialog(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Edit Item",
+                            text = if (isCreateMode) "Add Catalog Item" else "Edit Item",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         val subtitle =
-                            listOfNotNull(
-                                item.displayTitle.takeIf { it.isNotBlank() },
-                                item.catalogCode ?: item.defaultCatalogFullName,
-                                item.categoryName,
-                            ).filter { it.isNotBlank() }.joinToString(" • ")
+                            if (isCreateMode) {
+                                listOfNotNull(
+                                    item.categoryName,
+                                    displayCountry.takeIf { it.isNotBlank() },
+                                ).filter { it.isNotBlank() }.joinToString(" • ")
+                            } else {
+                                listOfNotNull(
+                                    item.displayTitle.takeIf { it.isNotBlank() },
+                                    item.catalogCode ?: item.defaultCatalogFullName,
+                                    item.categoryName,
+                                ).filter { it.isNotBlank() }.joinToString(" • ")
+                            }
                         if (subtitle.isNotBlank()) {
                             Text(
                                 text = subtitle,
@@ -529,7 +534,7 @@ fun EditItemDialog(
                                         }
                                     val hasError =
                                         when (tabTitle) {
-                                            "Details" -> isTitleBlank || isDynamicFieldBlank
+                                            "Details" -> isDynamicFieldBlank
                                             else -> false
                                         }
                                     val isSelected = selectedTabIndex == index
@@ -659,7 +664,7 @@ fun EditItemDialog(
                                                 sectionId = sectionId,
                                                 onSectionIdChange = { sectionId = it },
                                                 availableSections =
-                                                    if (item.isCountryUnknown) {
+                                                    if (isCreateMode || item.isCountryUnknown) {
                                                         val trimmed = displayCountry.trim()
                                                         val matchedCountry =
                                                             if (trimmed.isNotBlank() &&
@@ -685,6 +690,7 @@ fun EditItemDialog(
                                                         availableSections
                                                     },
                                                 availableCountries = countries,
+                                                allowCountryEdit = isCreateMode || item.isCountryUnknown,
                                             ),
                                     )
                                 1 ->
@@ -801,7 +807,7 @@ fun EditItemDialog(
                                     val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
                                     val idKeys = setOf("id", "uuid", "item_uuid", "item uuid", "item id", "item_id")
                                     newDetails.keys.filter { it.lowercase() in idKeys }.forEach { newDetails.remove(it) }
-                                    if (item.isCountryUnknown) {
+                                    if (isCreateMode || item.isCountryUnknown) {
                                         val trimmedCountry = displayCountry.trim()
                                         if (trimmedCountry.isNotBlank() &&
                                             !trimmedCountry.equals("Unknown Country", ignoreCase = true) &&
@@ -862,7 +868,7 @@ fun EditItemDialog(
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Save")
+                                Text(if (isCreateMode) "Add Item" else "Save")
                             }
                         }
                     }

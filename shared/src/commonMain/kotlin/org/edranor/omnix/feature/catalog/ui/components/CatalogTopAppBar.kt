@@ -91,6 +91,7 @@ fun CatalogTopAppBar(
     onSetLayoutMode: (LayoutMode) -> Unit,
     onShowManageDatasetsDialog: () -> Unit,
     onShowSaveDatasetDialog: () -> Unit,
+    onShowAddCatalogItemDialog: () -> Unit = {},
     onShowBulkDeleteDialog: () -> Unit,
     onShowBulkAddToInventoryDialog: () -> Unit = {},
     onShowBulkAddToWishlistDialog: () -> Unit = {},
@@ -385,6 +386,21 @@ fun CatalogTopAppBar(
                     expanded = showMoreActionsMenu,
                     onDismissRequest = { showMoreActionsMenu = false },
                 ) {
+                    DropdownMenuItem(
+                        text = { Text("Add Catalog Item...") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "Add Catalog Item",
+                            )
+                        },
+                        onClick = {
+                            showMoreActionsMenu = false
+                            onShowAddCatalogItemDialog()
+                        },
+                        enabled = activeCategoryId != null,
+                    )
+                    HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("Export to CSV") },
                         leadingIcon = { Icon(Icons.Outlined.Share, "Export") },
