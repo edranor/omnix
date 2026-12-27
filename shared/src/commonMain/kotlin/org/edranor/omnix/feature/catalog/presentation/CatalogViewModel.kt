@@ -1627,11 +1627,14 @@ class CatalogViewModel(
     /** Exports catalog search results to CSV format for the given query, or effective view query if null. */
     suspend fun exportCsv(
         query: String? = null,
+        redactionOptions: org.edranor.omnix.exporter.ExportRedactionOptions =
+            org.edranor.omnix.exporter.ExportRedactionOptions.INCLUDE_ALL,
+        includeImages: Boolean = true,
         onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): String? {
         val catId = _state.value.activeCategoryId ?: return null
         val effectiveQuery = query ?: getEffectiveSearchQuery()
-        return exportUseCases?.exportCsv(catId, effectiveQuery, _state.value.sortQuery, onProgress)
+        return exportUseCases?.exportCsv(catId, effectiveQuery, _state.value.sortQuery, redactionOptions, includeImages, onProgress)
     }
 
     /** Exports catalog search results to JSON format for the given query, or effective view query if null. */
@@ -1641,6 +1644,8 @@ class CatalogViewModel(
         query: String? = null,
         includeSets: Boolean = true,
         includeSections: Boolean = true,
+        redactionOptions: org.edranor.omnix.exporter.ExportRedactionOptions =
+            org.edranor.omnix.exporter.ExportRedactionOptions.INCLUDE_ALL,
         onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): String? {
         val catId = _state.value.activeCategoryId ?: return null
@@ -1653,6 +1658,7 @@ class CatalogViewModel(
             datasetIds = datasetIds,
             includeSets = includeSets,
             includeSections = includeSections,
+            redactionOptions = redactionOptions,
             onProgress = onProgress,
         )
     }

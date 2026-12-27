@@ -61,18 +61,29 @@ class CsvExporter(
      *
      * @param items List of reference items to export.
      * @param categoryId Unique identifier of the items' category.
+     * @param redactionOptions Controls exclusion of potentially copyright-sensitive third-party fields.
+     * @param includeImages Whether to preserve image filename/URL metadata in details columns.
      * @param onProgress Optional callback to report CSV export formatting progress.
      * @return Formatted CSV string containing headers, metadata, and row records.
      */
     suspend fun exportCsv(
         items: List<ReferenceItemModel>,
         categoryId: String,
+        redactionOptions: ExportRedactionOptions = ExportRedactionOptions.INCLUDE_ALL,
+        includeImages: Boolean = true,
         onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): String {
         onProgress?.invoke(0, items.size, "Preparing CSV export...")
         val categoryName = categoriesRepository.getAllCategories().first().find { it.id == categoryId }?.name ?: "Unknown"
 
-        val allKeys = items.flatMap { it.details.keys }.distinct().sorted()
+        val sanitizedItems =
+            ExportItemSanitizer.sanitizeBatch(
+                items = items,
+                options = redactionOptions,
+                includeImages = includeImages,
+            ).items
+
+        val allKeys = sanitizedItems.flatMap { it.details.keys }.distinct().sorted()
 
         val header =
             mutableListOf("Id", "Title", "Category", "Country", "Denomination", "Source", "Year", "Issue Date", "Face Value", "Catalog Codes")
@@ -116,8 +127,8 @@ class CsvExporter(
         val publishers = publishersRepository.getAllPublishers().first()
         val publisherMap = publishers.associateBy { it.id }
 
-        val total = items.size
-        for ((index, item) in items.withIndex()) {
+        val total = sanitizedItems.size
+        for ((index, item) in sanitizedItems.withIndex()) {
             onProgress?.invoke(index + 1, total, "Formatting row ${index + 1} of $total...")
             val row = mutableListOf<String>()
             row.add(item.id)
@@ -132,22 +143,30 @@ class CsvExporter(
             val denomination = item.denominationId?.value?.let { denominationMap[it] }
             row.add(denomination?.name ?: "")
 
-            val source = item.sourceId?.value?.let { dataSourceMap[it] }
+            val source =
+                if (redactionOptions.includeSourceRefs) {
+                    item.sourceId?.value?.let { dataSourceMap[it] }
+                } else {
+                    null
+                }
             row.add(source?.name ?: "")
 
             row.add(item.issueYear?.toString() ?: "")
             row.add(item.issueDate ?: "")
             row.add(item.faceValue ?: "")
-            row.add(item.allCatalogs.joinToString(", ") { "${it.code}:${it.value}" })
+            row.add(
+                if (redactionOptions.includeCatalogRefs) {
+                    item.allCatalogs.joinToString(", ") { "${it.code}:${it.value}" }
+                } else {
+                    ""
+                },
+            )
 
             for (key in allKeys) {
                 row.add(item.details[key] ?: "")
             }
 
-            val exportCategory =
-                category?.let {
-                    ExportCategoryModel(it, it.defaultCatalogId?.let { id -> publisherMap[id] })
-                }
+            val exportCategory = buildExportCategory(category, publisherMap, redactionOptions)
             row.add(exportCategory?.let { Json.encodeToString(it) } ?: "")
             row.add(country?.let { Json.encodeToString(it) } ?: "")
             row.add(denomination?.let { Json.encodeToString(it) } ?: "")
@@ -157,5 +176,18 @@ class CsvExporter(
         }
 
         return sb.toString()
+    }
+
+    private fun buildExportCategory(
+        category: CategoryModel?,
+        publisherMap: Map<String, PublisherModel>,
+        redactionOptions: ExportRedactionOptions,
+    ): ExportCategoryModel? {
+        if (category == null) return null
+        return if (redactionOptions.includeCatalogRefs) {
+            ExportCategoryModel(category, category.defaultCatalogId?.let { publisherMap[it] })
+        } else {
+            ExportCategoryModel(category.copy(defaultCatalogId = null), null)
+        }
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -63,6 +64,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.getFormattedTimestamp
+import org.edranor.omnix.exporter.ExportRedactionOptions
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.OmnixDialogSurface
@@ -107,7 +109,31 @@ fun ExportDialog(
     var includeSavedFilters by remember { mutableStateOf(true) }
     var includeRelevantSets by remember { mutableStateOf(true) }
     var includeSectionDefinitions by remember { mutableStateOf(true) }
+    var includeCatalogRefs by remember { mutableStateOf(true) }
+    var includeSourceRefs by remember { mutableStateOf(true) }
+    var includeDescriptions by remember { mutableStateOf(true) }
+    var includeCatalogValuations by remember { mutableStateOf(true) }
     var categoryTotalCount by remember { mutableStateOf<Long?>(null) }
+
+    val redactionOptions =
+        ExportRedactionOptions(
+            includeCatalogRefs = includeCatalogRefs,
+            includeSourceRefs = includeSourceRefs,
+            includeDescriptions = includeDescriptions,
+            includeCatalogValuations = includeCatalogValuations,
+        )
+    val isPublicSharePresetActive =
+        if (selectedFormat == ExportFormat.JSON) {
+            !includeImages &&
+                !includeCatalogRefs &&
+                !includeSourceRefs &&
+                !includeDescriptions &&
+                !includeCatalogValuations
+        } else {
+            !includeCatalogRefs &&
+                !includeSourceRefs &&
+                !includeDescriptions
+        }
 
     LaunchedEffect(activeCategoryId) {
         categoryTotalCount = viewModel.getCategoryTotalCount()
@@ -201,6 +227,7 @@ fun ExportDialog(
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState())
                             .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -518,6 +545,199 @@ fun ExportDialog(
                         }
                     }
 
+                    // Copyright & Third-Party Data Section (applies to both CSV and JSON)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Copyright & Third-Party Data",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val nextValue = isPublicSharePresetActive
+                                includeImages = nextValue
+                                includeCatalogRefs = nextValue
+                                includeSourceRefs = nextValue
+                                includeDescriptions = nextValue
+                                includeCatalogValuations = nextValue
+                            },
+                            enabled = !isExporting,
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text(
+                                text = if (isPublicSharePresetActive) "Include All" else "Public Share Preset",
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .toggleable(
+                                            value = includeCatalogRefs,
+                                            enabled = !isExporting,
+                                            role = Role.Checkbox,
+                                            onValueChange = { includeCatalogRefs = it },
+                                        ),
+                            ) {
+                                Checkbox(
+                                    checked = includeCatalogRefs,
+                                    onCheckedChange = null,
+                                    enabled = !isExporting,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = "Include Catalog References",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Text(
+                                        text = "Exports third-party catalog numbers (Scott, SG, Michel, KM, etc.). Exclude if sharing publicly to avoid publisher copyright issues.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .toggleable(
+                                            value = includeSourceRefs,
+                                            enabled = !isExporting,
+                                            role = Role.Checkbox,
+                                            onValueChange = { includeSourceRefs = it },
+                                        ),
+                            ) {
+                                Checkbox(
+                                    checked = includeSourceRefs,
+                                    onCheckedChange = null,
+                                    enabled = !isExporting,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = "Include External Source References",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Text(
+                                        text = "Exports Colnect IDs and external source URLs. When excluded, variant links are remapped to opaque Omnix IDs.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+
+                            if (!includeSourceRefs) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp),
+                                ) {
+                                    Text(
+                                        text = "Re-import note: Variant hierarchies stay intact for exported parents, but importing into a database that already has Colnect items will create duplicates and legacy Colnect-named bulk image matching will not apply.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(10.dp),
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .toggleable(
+                                            value = includeDescriptions,
+                                            enabled = !isExporting,
+                                            role = Role.Checkbox,
+                                            onValueChange = { includeDescriptions = it },
+                                        ),
+                            ) {
+                                Checkbox(
+                                    checked = includeDescriptions,
+                                    onCheckedChange = null,
+                                    enabled = !isExporting,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = "Include Descriptions & Notes",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Text(
+                                        text = "Exports editorial descriptions and notes from third-party sources.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+
+                            if (selectedFormat == ExportFormat.JSON) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .toggleable(
+                                                value = includeCatalogValuations,
+                                                enabled = !isExporting,
+                                                role = Role.Checkbox,
+                                                onValueChange = { includeCatalogValuations = it },
+                                            ),
+                                ) {
+                                    Checkbox(
+                                        checked = includeCatalogValuations,
+                                        onCheckedChange = null,
+                                        enabled = !isExporting,
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = "Include Catalog Guide Valuations",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                        Text(
+                                            text = "Exports third-party catalog price baselines.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Progress Section
                     if (isExporting) {
                         Surface(
@@ -623,11 +843,14 @@ fun ExportDialog(
                                                 query = exportQuery,
                                                 includeSets = includeRelevantSets,
                                                 includeSections = includeSectionDefinitions,
+                                                redactionOptions = redactionOptions,
                                                 onProgress = progressCallback,
                                             )
                                         } else {
                                             viewModel.exportCsv(
                                                 query = exportQuery,
+                                                redactionOptions = redactionOptions,
+                                                includeImages = includeImages && !isPublicSharePresetActive,
                                                 onProgress = progressCallback,
                                             )
                                         }
@@ -649,7 +872,13 @@ fun ExportDialog(
                                             } else {
                                                 "all"
                                             }
-                                        val fileName = "omnix_${catName.lowercase()}_${scopeDescriptor}_$timestamp.$extension"
+                                        val redactionSuffix =
+                                            redactionOptions.filenameSuffix(
+                                                isJson = selectedFormat == ExportFormat.JSON,
+                                                includeImages = includeImages,
+                                            )
+                                        val suffixSegment = if (redactionSuffix != null) "_$redactionSuffix" else ""
+                                        val fileName = "omnix_${catName.lowercase()}_${scopeDescriptor}${suffixSegment}_$timestamp.$extension"
                                         onExportRequested(content, fileName)
                                     }
                                     isExporting = false

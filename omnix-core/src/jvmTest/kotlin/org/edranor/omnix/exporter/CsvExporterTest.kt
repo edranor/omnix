@@ -33,6 +33,7 @@ import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CsvExporterTest {
@@ -135,5 +136,100 @@ class CsvExporterTest {
             assertEquals(2, lastUpdate.first)
             assertEquals(2, lastUpdate.second)
             assertTrue(lastUpdate.third.contains("Formatting row 2 of 2"))
+        }
+
+    @Test
+    fun testExportCsvPublicSafeRedactionAndRoundTrip() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            val dataSourcesRepo = DataSourcesRepository(database)
+            dataSourcesRepo.addDataSource("src_colnect", "Colnect", "colnect")
+
+            val item =
+                ReferenceItemModel(
+                    id = "colnect_555",
+                    categoryId = CategoryId(catId),
+                    countryName = "Great Britain",
+                    title = "Penny Black",
+                    issueYear = 1840,
+                    faceValue = "1d",
+                    dataSourceId = DataSourceId("src_colnect"),
+                    dataSourceItemId = "555",
+                    allCatalogs =
+                        listOf(
+                            org.edranor.omnix.feature.catalog.domain.CatalogReference("SG", "Stanley Gibbons", "GB 1"),
+                        ),
+                    details =
+                        mapOf(
+                            "Colors" to "Black",
+                            "Description" to "Editorial text to strip",
+                            "Link" to "https://colnect.com/en/stamps/stamp/555",
+                            "ColnectGroupId" to "555",
+                        ),
+                )
+
+            val csv =
+                exporter.exportCsv(
+                    items = listOf(item),
+                    categoryId = catId,
+                    redactionOptions = ExportRedactionOptions.PUBLIC_SAFE,
+                )
+
+            assertFalse(csv.contains("SG:GB 1"), "CSV must not contain catalog codes")
+            assertFalse(csv.contains("colnect_555", ignoreCase = true), "CSV must not contain Colnect item ID")
+            assertFalse(csv.contains("colnect.com", ignoreCase = true), "CSV must not contain Colnect URLs")
+            assertFalse(csv.contains("src_colnect", ignoreCase = true), "CSV must not contain src_colnect")
+            assertFalse(csv.contains("Editorial text to strip"), "CSV must not contain descriptions")
+            assertTrue(csv.contains("Penny Black"))
+            assertTrue(csv.contains("Black"))
+
+            // Round-trip import into a fresh database
+            val freshDriver =
+                app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver(
+                    app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver.IN_MEMORY,
+                )
+            OmnixDatabase.Schema.create(freshDriver)
+            val freshDb = OmnixDatabase(freshDriver)
+            val importer =
+                org.edranor.omnix.importer.OmnixCsvImporter(
+                    categoriesRepository =
+                        CategoriesRepository(freshDb, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
+                    countriesRepository = CountriesRepository(freshDb),
+                    publishersRepository = PublishersRepository(freshDb),
+                    referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(freshDb, freshDriver),
+                    dataSourcesRepository = DataSourcesRepository(freshDb),
+                )
+
+            val importResult = importer.importCsv(csv)
+            assertEquals(1, importResult.importedCount)
+            assertTrue(importResult.errors.isEmpty(), "Expected no CSV import errors, got: ${importResult.errors}")
+        }
+
+    @Test
+    fun testExportCsvDefaultPreservesImageDetailsAndIncludeImagesFalseStripsThem() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            val item =
+                ReferenceItemModel(
+                    id = "csv_img_1",
+                    categoryId = CategoryId(catId),
+                    title = "Stamp With Image Detail",
+                    issueYear = 2024,
+                    details = mapOf("Colors" to "Blue", "Images" to "12345.jpg"),
+                )
+
+            val defaultCsv = exporter.exportCsv(items = listOf(item), categoryId = catId)
+            assertTrue(defaultCsv.contains("Images"), "Default INCLUDE_ALL CSV export must preserve Images column")
+            assertTrue(defaultCsv.contains("12345.jpg"), "Default INCLUDE_ALL CSV export must preserve Images value")
+
+            val noImageCsv =
+                exporter.exportCsv(
+                    items = listOf(item),
+                    categoryId = catId,
+                    redactionOptions = ExportRedactionOptions.PUBLIC_SAFE,
+                    includeImages = false,
+                )
+            assertFalse(noImageCsv.contains("12345.jpg"), "CSV export with includeImages=false must strip Images value")
+            assertTrue(noImageCsv.contains("Blue"))
         }
 }

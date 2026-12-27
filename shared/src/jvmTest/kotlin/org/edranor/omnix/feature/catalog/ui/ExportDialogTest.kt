@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
@@ -186,5 +187,65 @@ class ExportDialogTest {
 
         composeTestRule.onNodeWithText("Current View", substring = true).performClick()
         composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun testExportDialog_copyrightOptionsAndPublicSharePreset() {
+        composeTestRule.setContent {
+            ExportDialog(
+                viewModel = viewModel,
+                onDismiss = {},
+                onExportRequested = { _, _ -> },
+            )
+        }
+
+        // Visible for default CSV format
+        composeTestRule.onNodeWithText("Copyright & Third-Party Data").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Include Catalog References").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Include External Source References").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Include Descriptions & Notes").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Public Share Preset").assertIsDisplayed()
+
+        // Clicking Public Share Preset toggles to Include All and shows re-import notice
+        composeTestRule.onNodeWithText("Public Share Preset").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Include All").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Re-import note:", substring = true).assertIsDisplayed()
+
+        // Switching to JSON reveals Catalog Guide Valuations while preserving preset state
+        composeTestRule.onNodeWithText("JSON").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Include All").assertExists()
+        composeTestRule.onNodeWithText("Include Catalog Guide Valuations").assertExists()
+    }
+
+    @Test
+    fun testExportDialog_manualCsvUncheckSyncsPublicSharePresetButton() {
+        composeTestRule.setContent {
+            ExportDialog(
+                viewModel = viewModel,
+                onDismiss = {},
+                onExportRequested = { _, _ -> },
+            )
+        }
+
+        // Default CSV mode shows Public Share Preset
+        composeTestRule.onNodeWithText("Public Share Preset").assertIsDisplayed()
+
+        // Manually unchecking all 3 visible CSV copyright checkboxes flips preset button to Include All
+        composeTestRule.onNodeWithText("Include Catalog References").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Include External Source References").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Include Descriptions & Notes").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Include All").performScrollTo().assertIsDisplayed()
+
+        // Switching to JSON detects that JSON-only flags are still included and offers Public Share Preset
+        composeTestRule.onNodeWithText("JSON").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Public Share Preset").assertExists()
     }
 }

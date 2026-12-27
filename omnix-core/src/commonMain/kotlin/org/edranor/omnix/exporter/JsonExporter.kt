@@ -55,6 +55,7 @@ data class ExportHeaderModel(
     val sectionsCount: Int? = null,
     val setsCount: Int? = null,
     val conditionsCount: Int? = null,
+    val excludedFields: List<String>? = null,
 )
 
 /**
@@ -286,6 +287,7 @@ class JsonExporter(
      * @param datasetIds Optional set of dataset IDs to selectively export, or null for all.
      * @param includeSets If `true`, serializes sets containing any of the exported items.
      * @param includeSections If `true`, serializes section taxonomy definitions referenced by exported items or sets.
+     * @param redactionOptions Controls exclusion of potentially copyright-sensitive third-party fields.
      * @param onProgress Optional callback to report export preparation progress.
      * @return Formatted JSON string representing the export payload.
      */
@@ -297,120 +299,28 @@ class JsonExporter(
         datasetIds: Set<String>? = null,
         includeSets: Boolean = true,
         includeSections: Boolean = true,
+        redactionOptions: ExportRedactionOptions = ExportRedactionOptions.INCLUDE_ALL,
         onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): String {
         val categoryName = categoriesRepository.getAllCategories().first().find { it.id == categoryId }?.name ?: "Unknown"
 
-        val exportItems = buildExportItems(items, includeImages, onProgress)
+        val sanitizedBatch = ExportItemSanitizer.sanitizeBatch(items, redactionOptions, includeImages)
+        val exportItems =
+            buildExportItemsInternal(
+                originalItems = items,
+                sanitizedItems = sanitizedBatch.items,
+                includeImages = includeImages,
+                redactionOptions = redactionOptions,
+                onProgress = onProgress,
+            )
 
         val settingsMap = databaseSettingsRepository.getAllSettings()
-
-        val allCategoryDatasets = savedDatasetsRepository?.getDatasetsByCategory(categoryId) ?: emptyList()
-        val filteredDatasets =
-            if (datasetIds != null) {
-                allCategoryDatasets.filter { it.id in datasetIds }
-            } else {
-                allCategoryDatasets
-            }
-
-        val exportDatasets =
-            filteredDatasets.map { ds ->
-                SavedDatasetExportModel(
-                    id = ds.id,
-                    categoryId = ds.categoryId,
-                    name = ds.name,
-                    queryString = ds.queryString,
-                    sortQuery = ds.sortQuery,
-                    target = ds.target,
-                    createdAt = ds.createdAt,
-                )
-            }.takeIf { it.isNotEmpty() }
-
+        val exportDatasets = buildExportDatasets(categoryId, datasetIds)
         val exportedItemIds = items.map { it.id }.toSet()
-
-        val exportSets =
-            if (includeSets && collectibleSetRepository != null) {
-                val categorySets = collectibleSetRepository.getSetsByCategory(categoryId).firstOrNull() ?: emptyList()
-                val relevantSets = mutableListOf<ExportCollectibleSetModel>()
-                for (set in categorySets) {
-                    val setItems = collectibleSetRepository.getSetItems(set.id).firstOrNull() ?: emptyList()
-                    val matchingMembers = setItems.filter { it.referenceItemId in exportedItemIds }
-                    if (matchingMembers.isNotEmpty()) {
-                        relevantSets.add(
-                            ExportCollectibleSetModel(
-                                id = set.id,
-                                categoryId = set.categoryId,
-                                countryId = set.countryId,
-                                sectionId = set.sectionId,
-                                parentSetId = set.parentSetId,
-                                name = set.name,
-                                code = set.code,
-                                setType = set.setType,
-                                description = set.description,
-                                startYear = set.startYear,
-                                endYear = set.endYear,
-                                expectedItemsCount = set.expectedItemsCount,
-                                isAutoDiscovered = set.isAutoDiscovered,
-                                memberItemIds =
-                                    matchingMembers.map {
-                                        ExportCollectibleSetMemberModel(
-                                            referenceItemId = it.referenceItemId,
-                                            sequenceOrder = it.sequenceOrder,
-                                        )
-                                    },
-                            ),
-                        )
-                    }
-                }
-                relevantSets.takeIf { it.isNotEmpty() }
-            } else {
-                null
-            }
-
-        val exportSections =
-            if (includeSections && catalogSectionRepository != null) {
-                val referencedSectionIds =
-                    (items.mapNotNull { it.sectionId } + (exportSets?.mapNotNull { it.sectionId } ?: emptyList())).toSet()
-                val allCategorySections = catalogSectionRepository.getSectionsByCategory(categoryId).firstOrNull() ?: emptyList()
-                allCategorySections.filter { it.id in referencedSectionIds }.takeIf { it.isNotEmpty() }
-            } else {
-                null
-            }
-
-        val referencedCountryIds =
-            (
-                items.mapNotNull { it.countryId?.value } +
-                    (exportSets?.mapNotNull { it.countryId } ?: emptyList()) +
-                    (exportSections?.mapNotNull { it.countryId } ?: emptyList())
-            ).toSet()
-        val allCountries = countriesRepository.getAllCountries().firstOrNull() ?: emptyList()
-        val exportCountries =
-            allCountries.filter { it.id in referencedCountryIds }.map {
-                ExportCountryModel(
-                    id = it.id,
-                    name = it.name,
-                    code = it.code,
-                    displayName = it.displayName,
-                    shortName = it.shortName,
-                )
-            }.takeIf { it.isNotEmpty() }
-
-        val exportedRefIds = items.map { it.id }.toSet()
-        val exportComps =
-            valuationRepository?.getAllMarketComps()?.firstOrNull()
-                ?.filter { it.referenceItemId in exportedRefIds }
-                ?.takeIf { it.isNotEmpty() }
-        val exportBaselines =
-            valuationRepository?.getAllCatalogBaselines()?.firstOrNull()
-                ?.filter { it.referenceItemId in exportedRefIds }
-                ?.takeIf { it.isNotEmpty() }
-        val exportRules =
-            valuationRepository?.getAllValuationRules()?.firstOrNull()
-                ?.filter { it.categoryId == null || it.categoryId == categoryId }
-                ?.takeIf { it.isNotEmpty() }
-        val exportSpotRates =
-            valuationRepository?.getAllMetalSpotRates()?.firstOrNull()
-                ?.takeIf { it.isNotEmpty() }
+        val exportSets = buildExportSets(categoryId, exportedItemIds, includeSets, redactionOptions, sanitizedBatch.itemIdRemap)
+        val exportSections = buildExportSections(categoryId, items, exportSets, includeSections)
+        val exportCountries = buildExportCountries(items, exportSets, exportSections)
+        val valuations = buildExportValuations(categoryId, exportedItemIds, redactionOptions, sanitizedBatch.itemIdRemap)
 
         val exportData =
             OmnixExportData(
@@ -425,6 +335,7 @@ class JsonExporter(
                         countriesCount = exportCountries?.size ?: 0,
                         sectionsCount = exportSections?.size ?: 0,
                         setsCount = exportSets?.size ?: 0,
+                        excludedFields = redactionOptions.excludedFieldLabels(includeImages).takeIf { it.isNotEmpty() },
                     ),
                 totalItems = exportItems.size,
                 systemSettings = if (settingsMap.isNotEmpty()) settingsMap else null,
@@ -433,10 +344,10 @@ class JsonExporter(
                 datasets = exportDatasets,
                 sections = exportSections,
                 sets = exportSets,
-                marketComps = exportComps,
-                catalogBaselines = exportBaselines,
-                valuationRules = exportRules,
-                metalSpotRates = exportSpotRates,
+                marketComps = valuations.marketComps,
+                catalogBaselines = valuations.catalogBaselines,
+                valuationRules = valuations.valuationRules,
+                metalSpotRates = valuations.metalSpotRates,
             )
 
         val json =
@@ -449,20 +360,185 @@ class JsonExporter(
         return json.encodeToString(exportData)
     }
 
+    private data class ExportValuationsBundle(
+        val marketComps: List<org.edranor.omnix.feature.valuation.domain.MarketCompModel>?,
+        val catalogBaselines: List<org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel>?,
+        val valuationRules: List<org.edranor.omnix.feature.valuation.domain.ValuationRuleModel>?,
+        val metalSpotRates: List<org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel>?,
+    )
+
+    private suspend fun buildExportDatasets(
+        categoryId: String,
+        datasetIds: Set<String>?,
+    ): List<SavedDatasetExportModel>? {
+        val allCategoryDatasets = savedDatasetsRepository?.getDatasetsByCategory(categoryId) ?: emptyList()
+        val filteredDatasets =
+            if (datasetIds != null) {
+                allCategoryDatasets.filter { it.id in datasetIds }
+            } else {
+                allCategoryDatasets
+            }
+        return filteredDatasets.map { ds ->
+            SavedDatasetExportModel(
+                id = ds.id,
+                categoryId = ds.categoryId,
+                name = ds.name,
+                queryString = ds.queryString,
+                sortQuery = ds.sortQuery,
+                target = ds.target,
+                createdAt = ds.createdAt,
+            )
+        }.takeIf { it.isNotEmpty() }
+    }
+
+    private suspend fun buildExportSets(
+        categoryId: String,
+        exportedItemIds: Set<String>,
+        includeSets: Boolean,
+        redactionOptions: ExportRedactionOptions,
+        itemIdRemap: Map<String, String>,
+    ): List<ExportCollectibleSetModel>? {
+        if (!includeSets || collectibleSetRepository == null) return null
+        val categorySets = collectibleSetRepository.getSetsByCategory(categoryId).firstOrNull() ?: emptyList()
+        val relevantSets = mutableListOf<ExportCollectibleSetModel>()
+        for (set in categorySets) {
+            val setItems = collectibleSetRepository.getSetItems(set.id).firstOrNull() ?: emptyList()
+            val matchingMembers = setItems.filter { it.referenceItemId in exportedItemIds }
+            if (matchingMembers.isNotEmpty()) {
+                relevantSets.add(
+                    ExportCollectibleSetModel(
+                        id = set.id,
+                        categoryId = set.categoryId,
+                        countryId = set.countryId,
+                        sectionId = set.sectionId,
+                        parentSetId = set.parentSetId,
+                        name = set.name,
+                        code = set.code,
+                        setType = set.setType,
+                        description = if (redactionOptions.includeDescriptions) set.description else null,
+                        startYear = set.startYear,
+                        endYear = set.endYear,
+                        expectedItemsCount = set.expectedItemsCount,
+                        isAutoDiscovered = set.isAutoDiscovered,
+                        memberItemIds =
+                            matchingMembers.map {
+                                ExportCollectibleSetMemberModel(
+                                    referenceItemId = itemIdRemap[it.referenceItemId] ?: it.referenceItemId,
+                                    sequenceOrder = it.sequenceOrder,
+                                )
+                            },
+                    ),
+                )
+            }
+        }
+        return relevantSets.takeIf { it.isNotEmpty() }
+    }
+
+    private suspend fun buildExportSections(
+        categoryId: String,
+        items: List<ReferenceItemModel>,
+        exportSets: List<ExportCollectibleSetModel>?,
+        includeSections: Boolean,
+    ): List<CatalogSectionModel>? {
+        if (!includeSections || catalogSectionRepository == null) return null
+        val referencedSectionIds =
+            (items.mapNotNull { it.sectionId } + (exportSets?.mapNotNull { it.sectionId } ?: emptyList())).toSet()
+        val allCategorySections = catalogSectionRepository.getSectionsByCategory(categoryId).firstOrNull() ?: emptyList()
+        return allCategorySections.filter { it.id in referencedSectionIds }.takeIf { it.isNotEmpty() }
+    }
+
+    private suspend fun buildExportCountries(
+        items: List<ReferenceItemModel>,
+        exportSets: List<ExportCollectibleSetModel>?,
+        exportSections: List<CatalogSectionModel>?,
+    ): List<ExportCountryModel>? {
+        val referencedCountryIds =
+            (
+                items.mapNotNull { it.countryId?.value } +
+                    (exportSets?.mapNotNull { it.countryId } ?: emptyList()) +
+                    (exportSections?.mapNotNull { it.countryId } ?: emptyList())
+            ).toSet()
+        val allCountries = countriesRepository.getAllCountries().firstOrNull() ?: emptyList()
+        return allCountries.filter { it.id in referencedCountryIds }.map {
+            ExportCountryModel(
+                id = it.id,
+                name = it.name,
+                code = it.code,
+                displayName = it.displayName,
+                shortName = it.shortName,
+            )
+        }.takeIf { it.isNotEmpty() }
+    }
+
+    private suspend fun buildExportValuations(
+        categoryId: String,
+        exportedRefIds: Set<String>,
+        redactionOptions: ExportRedactionOptions,
+        itemIdRemap: Map<String, String>,
+    ): ExportValuationsBundle {
+        val exportComps =
+            valuationRepository?.getAllMarketComps()?.firstOrNull()
+                ?.filter { it.referenceItemId in exportedRefIds }
+                ?.map { comp ->
+                    val remappedId = itemIdRemap[comp.referenceItemId] ?: comp.referenceItemId
+                    if (remappedId != comp.referenceItemId) comp.copy(referenceItemId = remappedId) else comp
+                }
+                ?.takeIf { it.isNotEmpty() }
+        val exportBaselines =
+            if (redactionOptions.includeCatalogValuations) {
+                valuationRepository?.getAllCatalogBaselines()?.firstOrNull()
+                    ?.filter { it.referenceItemId in exportedRefIds }
+                    ?.map { baseline ->
+                        val remappedId = itemIdRemap[baseline.referenceItemId] ?: baseline.referenceItemId
+                        if (remappedId != baseline.referenceItemId) baseline.copy(referenceItemId = remappedId) else baseline
+                    }
+                    ?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+        val exportRules =
+            valuationRepository?.getAllValuationRules()?.firstOrNull()
+                ?.filter { it.categoryId == null || it.categoryId == categoryId }
+                ?.takeIf { it.isNotEmpty() }
+        val exportSpotRates =
+            valuationRepository?.getAllMetalSpotRates()?.firstOrNull()
+                ?.takeIf { it.isNotEmpty() }
+        return ExportValuationsBundle(exportComps, exportBaselines, exportRules, exportSpotRates)
+    }
+
     /**
      * Builds a list of [OmnixExportItem]s enriched with reference data and images.
      *
      * @param items List of reference items to enrich.
      * @param includeImages Whether to embed image records as Base-64.
+     * @param redactionOptions Controls exclusion of potentially copyright-sensitive third-party fields.
      * @param onProgress Optional callback to report export item preparation progress.
      * @return List of [OmnixExportItem].
      */
     suspend fun buildExportItems(
         items: List<ReferenceItemModel>,
         includeImages: Boolean = true,
+        redactionOptions: ExportRedactionOptions = ExportRedactionOptions.INCLUDE_ALL,
         onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): List<OmnixExportItem> {
-        val total = items.size
+        val sanitizedBatch = ExportItemSanitizer.sanitizeBatch(items, redactionOptions, includeImages)
+        return buildExportItemsInternal(
+            originalItems = items,
+            sanitizedItems = sanitizedBatch.items,
+            includeImages = includeImages,
+            redactionOptions = redactionOptions,
+            onProgress = onProgress,
+        )
+    }
+
+    private suspend fun buildExportItemsInternal(
+        originalItems: List<ReferenceItemModel>,
+        sanitizedItems: List<ReferenceItemModel>,
+        includeImages: Boolean,
+        redactionOptions: ExportRedactionOptions,
+        onProgress: ((current: Int, total: Int, message: String) -> Unit)?,
+    ): List<OmnixExportItem> {
+        val total = sanitizedItems.size
         onProgress?.invoke(0, total, "Loading reference definitions...")
         val categories = categoriesRepository.getAllCategories().first()
         val categoryMap = categories.associateBy { it.id }
@@ -479,7 +555,8 @@ class JsonExporter(
         val publishers = publishersRepository.getAllPublishers().first()
         val publisherMap = publishers.associateBy { it.id }
 
-        return items.mapIndexed { index, item ->
+        return sanitizedItems.mapIndexed { index, item ->
+            val originalItem = originalItems[index]
             onProgress?.invoke(
                 index + 1,
                 total,
@@ -488,13 +565,22 @@ class JsonExporter(
             val category = item.categoryId?.value?.let { categoryMap[it] }
             val exportCategory =
                 category?.let {
-                    ExportCategoryModel(it, it.defaultCatalogId?.let { id -> publisherMap[id] })
+                    if (redactionOptions.includeCatalogRefs) {
+                        ExportCategoryModel(it, it.defaultCatalogId?.let { id -> publisherMap[id] })
+                    } else {
+                        ExportCategoryModel(it.copy(defaultCatalogId = null), null)
+                    }
                 }
             val country = item.countryId?.value?.let { countryMap[it] }
             val denomination = item.denominationId?.value?.let { denominationMap[it] }
-            val source = item.dataSourceId?.value?.let { dataSourceMap[it] }
+            val source =
+                if (redactionOptions.includeSourceRefs) {
+                    item.dataSourceId?.value?.let { dataSourceMap[it] }
+                } else {
+                    null
+                }
 
-            val exportImages = getExportImages(item, includeImages)
+            val exportImages = getExportImages(originalItem, includeImages)
 
             OmnixExportItem(
                 item = item,

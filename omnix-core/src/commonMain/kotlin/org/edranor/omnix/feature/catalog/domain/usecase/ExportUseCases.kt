@@ -2,6 +2,7 @@ package org.edranor.omnix.feature.catalog.domain.usecase
 
 import kotlinx.coroutines.flow.firstOrNull
 import org.edranor.omnix.exporter.CsvExporter
+import org.edranor.omnix.exporter.ExportRedactionOptions
 import org.edranor.omnix.exporter.JsonExporter
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -34,6 +35,8 @@ class ExportUseCases(
      * @param categoryId Category ID filter.
      * @param query Search query expression.
      * @param sortQueryStr Sort order expression.
+     * @param redactionOptions Controls exclusion of potentially copyright-sensitive third-party fields.
+     * @param includeImages Whether to preserve image filename/URL metadata in details columns.
      * @param onProgress Optional callback to report export formatting progress.
      * @return Generated CSV text, or null if exporter is unavailable.
      */
@@ -41,11 +44,13 @@ class ExportUseCases(
         categoryId: String,
         query: String,
         sortQueryStr: String,
+        redactionOptions: ExportRedactionOptions = ExportRedactionOptions.INCLUDE_ALL,
+        includeImages: Boolean = true,
         onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): String? {
         onProgress?.invoke(0, 0, "Querying catalog records...")
         val allItems = getAllItemsForExport(categoryId, query, sortQueryStr)
-        return csvExporter?.exportCsv(allItems, categoryId, onProgress)
+        return csvExporter?.exportCsv(allItems, categoryId, redactionOptions, includeImages, onProgress)
     }
 
     /**
@@ -58,6 +63,7 @@ class ExportUseCases(
      * @param datasetIds Optional set of dataset IDs to selectively export, or null for all.
      * @param includeSets Whether to include sets relevant to exported items.
      * @param includeSections Whether to include section definitions.
+     * @param redactionOptions Controls exclusion of potentially copyright-sensitive third-party fields.
      * @param onProgress Optional callback to report export preparation progress.
      * @return Generated JSON text, or null if exporter is unavailable.
      */
@@ -69,6 +75,7 @@ class ExportUseCases(
         datasetIds: Set<String>? = null,
         includeSets: Boolean = true,
         includeSections: Boolean = true,
+        redactionOptions: ExportRedactionOptions = ExportRedactionOptions.INCLUDE_ALL,
         onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): String? {
         onProgress?.invoke(0, 0, "Querying catalog records...")
@@ -80,6 +87,7 @@ class ExportUseCases(
             datasetIds = datasetIds,
             includeSets = includeSets,
             includeSections = includeSections,
+            redactionOptions = redactionOptions,
             onProgress = onProgress,
         )
     }

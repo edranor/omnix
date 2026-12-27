@@ -20,6 +20,7 @@
 package org.edranor.omnix.exporter
 
 import app.cash.sqldelight.db.SqlDriver
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
@@ -426,5 +427,211 @@ class JsonExporterTest {
                 progressWithoutImages.any { it.third == "Exporting item 1 of 2..." },
                 "Expected progress update without images",
             )
+        }
+
+    @Test
+    fun testExportJsonPublicSafeRedactionAndVariantRoundTrip() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            val dataSourcesRepo = DataSourcesRepository(database)
+            dataSourcesRepo.addDataSource("src_colnect", "Colnect", "colnect")
+            val setRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database)
+            val valRepo = org.edranor.omnix.feature.valuation.data.ValuationRepositoryImpl(database)
+
+            val parentItem =
+                ReferenceItemModel(
+                    id = "colnect_10001",
+                    categoryId = CategoryId(catId),
+                    countryName = "Great Britain",
+                    title = "Penny Black",
+                    issueYear = 1840,
+                    faceValue = "1d",
+                    dataSourceId = DataSourceId("src_colnect"),
+                    dataSourceItemId = "10001",
+                    dataSourceCode = "colnect",
+                    dataSource = "Colnect",
+                    catalogCode = "SG 1",
+                    allCatalogs =
+                        listOf(
+                            org.edranor.omnix.feature.catalog.domain.CatalogReference("SG", "Stanley Gibbons", "GB 1"),
+                        ),
+                    primaryImage = "https://colnect.com/img/10001.jpg",
+                    details =
+                        mapOf(
+                            "Colors" to "Black",
+                            "Description" to "Copyrighted editorial description",
+                            "Link" to "https://colnect.com/en/stamps/stamp/10001",
+                            "ColnectGroupId" to "10001",
+                            "Images" to "10001.jpg",
+                        ),
+                )
+            val minorVariant =
+                ReferenceItemModel(
+                    id = "item-minor-1",
+                    categoryId = CategoryId(catId),
+                    countryName = "Great Britain",
+                    title = "Penny Black Plate 1b",
+                    issueYear = 1840,
+                    faceValue = "1d",
+                    dataSourceId = DataSourceId("src_colnect"),
+                    dataSourceItemId = "10002",
+                    minorVariantRootDataSourceId = DataSourceId("src_colnect"),
+                    minorVariantRootDataSourceItemId = "10001",
+                    details =
+                        mapOf(
+                            "Colors" to "Black",
+                            "ColnectVariantGroupId" to "10001",
+                            "Variant Note" to "Plate 1b",
+                        ),
+                )
+            val majorVariant =
+                ReferenceItemModel(
+                    id = "item-major-1",
+                    categoryId = CategoryId(catId),
+                    countryName = "Great Britain",
+                    title = "Penny Black VR Official",
+                    issueYear = 1840,
+                    faceValue = "1d",
+                    dataSourceId = DataSourceId("src_colnect"),
+                    dataSourceItemId = "10003",
+                    majorVariantRootDataSourceId = DataSourceId("src_colnect"),
+                    majorVariantRootDataSourceItemId = "10001",
+                    details = mapOf("Colors" to "Black"),
+                )
+
+            referenceItemsRepository.insertReferenceItem(parentItem)
+            referenceItemsRepository.insertReferenceItem(minorVariant)
+            referenceItemsRepository.insertReferenceItem(majorVariant)
+            imageRepository.insertImage(parentItem.id, byteArrayOf(1, 2, 3), "10001.jpg")
+            setRepo.saveSet(
+                CollectibleSetModel(
+                    id = "set_1840",
+                    categoryId = catId,
+                    name = "1840 Issue",
+                    description = "Editorial set description",
+                ),
+            )
+            setRepo.addItemToSet("set_1840", parentItem.id, 1L)
+            valRepo.saveCatalogBaseline(
+                org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel(
+                    id = "cb_1",
+                    referenceItemId = parentItem.id,
+                    marketState = "used",
+                    catalogValue = 350.0,
+                    currencyCode = "GBP",
+                    catalogSource = "SG",
+                ),
+            )
+
+            val fullExporter =
+                JsonExporter(
+                    categoriesRepository,
+                    CountriesRepository(database),
+                    dataSourcesRepo,
+                    PublishersRepository(database),
+                    org.edranor.omnix.data.repository.DatabaseSettingsRepository(database),
+                    referenceItemsRepository,
+                    imageRepository = imageRepository,
+                    collectibleSetRepository = setRepo,
+                    valuationRepository = valRepo,
+                )
+
+            val json =
+                fullExporter.exportJson(
+                    items = listOf(parentItem, minorVariant, majorVariant),
+                    categoryId = catId,
+                    includeImages = false,
+                    redactionOptions = ExportRedactionOptions.PUBLIC_SAFE,
+                )
+
+            // Verify zero leaked third-party item data
+            assertFalse(json.contains("src_colnect", ignoreCase = true), "Export must not contain src_colnect")
+            assertFalse(json.contains("colnect.com", ignoreCase = true), "Export must not contain Colnect URLs")
+            assertFalse(json.contains("colnect_10001", ignoreCase = true), "Export must not contain Colnect item ID")
+            assertFalse(json.contains("10001"), "Export must not contain Colnect item ID 10001")
+            assertFalse(json.contains("Stanley Gibbons"), "Export must not contain catalog publisher name")
+            assertFalse(json.contains("SG 1"), "Export must not contain catalog code")
+            assertFalse(json.contains("Copyrighted editorial description"), "Export must not contain item description")
+            assertFalse(json.contains("Editorial set description"), "Export must not contain set description")
+            assertFalse(json.contains("350.0"), "Export must not contain catalog baseline valuations")
+            assertTrue(
+                json.contains("\"defaultCatalogId\": null"),
+                "Category defaultCatalogId must be cleared when catalog refs are excluded",
+            )
+            assertTrue(json.contains("\"excludedFields\""))
+            assertTrue(json.contains("\"catalog_refs\""))
+            assertTrue(json.contains("\"source_refs\""))
+            assertTrue(json.contains("\"Black\""))
+
+            // Round-trip import into a fresh database and verify variants + idempotent re-import
+            val freshDriver =
+                app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver(
+                    app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver.IN_MEMORY,
+                )
+            OmnixDatabase.Schema.create(freshDriver)
+            val freshDb = OmnixDatabase(freshDriver)
+            val freshCatRepo =
+                CategoriesRepository(freshDb, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null))
+            val freshCountriesRepo = CountriesRepository(freshDb)
+            val freshPubRepo = PublishersRepository(freshDb)
+            val freshRefRepo = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(freshDb, freshDriver)
+            val freshDataSourcesRepo = DataSourcesRepository(freshDb)
+            val freshVariantsRepo = org.edranor.omnix.feature.catalog.data.VariantsRepository(freshDb)
+            val freshSetRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(freshDb)
+
+            val importer =
+                org.edranor.omnix.importer.OmnixJsonImporter(
+                    categoriesRepository = freshCatRepo,
+                    countriesRepository = freshCountriesRepo,
+                    publishersRepository = freshPubRepo,
+                    referenceItemsRepository = freshRefRepo,
+                    dataSourcesRepository = freshDataSourcesRepo,
+                    variantsRepository = freshVariantsRepo,
+                    collectibleSetRepository = freshSetRepo,
+                )
+
+            val importResult = importer.importJson(json, notifyOnCompletion = false)
+            assertEquals(3, importResult.importedCount)
+            assertTrue(importResult.errors.isEmpty(), "Expected no import errors, got: ${importResult.errors}")
+
+            val importedItems = freshDb.collectiblesQueries.getAllReferenceItems(100, 0).executeAsList()
+            assertEquals(3, importedItems.size)
+            val importedParent = importedItems.first { it.title == "Penny Black" }
+            assertEquals("src_omnix", importedParent.data_source_id)
+
+            // Verify variant hierarchies survived via remapped Omnix UUIDs
+            val linkedMinor =
+                freshDb.collectiblesQueries.getMinorVariants(
+                    rootDataSourceId = importedParent.data_source_id,
+                    rootDataSourceItemId = importedParent.data_source_item_id!!,
+                    limit = 10,
+                    offset = 0,
+                ).executeAsList()
+            assertTrue(
+                linkedMinor.any { it.title == "Penny Black Plate 1b" },
+                "Expected minor variant to remain linked after public-safe round-trip, got: ${linkedMinor.map { it.title }}",
+            )
+
+            val linkedMajor =
+                freshDb.collectiblesQueries.getMajorVariants(
+                    rootDataSourceId = importedParent.data_source_id,
+                    rootDataSourceItemId = importedParent.data_source_item_id,
+                    limit = 10,
+                    offset = 0,
+                ).executeAsList()
+            assertTrue(
+                linkedMajor.any { it.title == "Penny Black VR Official" },
+                "Expected major variant to remain linked after public-safe round-trip, got: ${linkedMajor.map { it.title }}",
+            )
+
+            // Verify set membership was remapped to the new opaque parent ID
+            val setMembers = freshSetRepo.getSetItems("set_1840").first()
+            assertEquals(1, setMembers.size)
+            assertEquals(importedParent.id, setMembers.single().referenceItemId)
+
+            // Re-importing the same redacted JSON updates in place (0 duplicates)
+            val reimportResult = importer.importJson(json, notifyOnCompletion = false)
+            assertEquals(3, reimportResult.importedCount)
+            assertEquals(3, freshDb.collectiblesQueries.getAllReferenceItems(100, 0).executeAsList().size)
         }
 }
