@@ -59,7 +59,7 @@ Welcome to the **Omnix Advanced User Manual** — an in-depth technical and arch
    - [Selling, Storefront Integration & Omnix Commerce Ecosystem](#selling-storefront-integration--omnix-commerce-ecosystem)
    - [Inventory Bulk Operations & Schema Customization](#inventory-bulk-operations--schema-customization)
 10. [Settings, External Tools & Mobile Sync](#10-settings--external-tools)
-    - [Settings Categories (10 Sections)](#general-and-location-settings)
+    - [Settings Categories (11 Sections)](#general-and-location-settings)
     - [External Tools & Custom Plugins](#external-tools--custom-plugins)
     - [Embedded Local API Server & Mobile Camera Bridge](#embedded-local-api-server--mobile-camera-bridge)
     - [Peer-to-Peer Mobile Sync & Companion Mode](#peer-to-peer-mobile-sync--companion-mode)
@@ -67,23 +67,24 @@ Welcome to the **Omnix Advanced User Manual** — an in-depth technical and arch
     - [Automated Report Triggers & Event Automation](#automated-report-triggers--event-automation)
 11. [Appendix: Database Design Architecture](#11-appendix-database-design-architecture)
 12. [Appendix: Formula Engine](#12-appendix-formula-engine)
+13. [Appendix: Acknowledgments & Credits](#13-appendix-acknowledgments--credits)
 
 ---
 
 ## 1. Databases (Workspaces) & Application Navigation
 
-Omnix allows you to create multiple isolated environments for your collections, known as **Databases**. Each database is stored locally as an independent SQLite `.db` file on your device.
+Omnix allows you to create multiple isolated environments for your collections, known as **Databases**. Each database is stored locally as an independent SQLite `.db` file on your device. Database creation, switching (**Switch Database...**), and deletion (**Delete Database...**) are supported on both **Desktop** and **iOS/iPadOS**.
 
 - **Create Database**: Click the **New Database** button, enter a name (press *Enter* to save), and Omnix will generate a fresh environment.
-- **Switch Database**: You can seamlessly switch between different databases at any time. When opening the app, it automatically reconnects to the last used database.
-- **Delete Database**: From the database selection screen, you can permanently delete a database to free up space. (Note: Deleting a database permanently removes all data within it).
+- **Switch Database**: You can seamlessly switch between different databases at any time on both Desktop and iOS/iPadOS. When opening the app, it automatically reconnects to the last used database.
+- **Delete Database**: From **Database > Delete Database...** (or the database selection screen), you can permanently delete an unlocked database on Desktop or iOS/iPadOS to free up space. (Note: Deleting a database permanently removes all data within it and is blocked while active, reserved, or queued Storefront listings exist.)
 
 ### Application Navigation & Drawer Hierarchy
 
 Omnix organizes its features into a clean, collapsible side navigation drawer accessible via the hamburger menu icon (☰) in the top-left corner of the main app bar:
 
 [![Omnix Navigation Drawer](../screenshots/navigation_drawer.png)](../screenshots/navigation_drawer.png)
-*Figure: Collapsible side navigation drawer providing unified access to Catalog, Inventory, Sets, Page Sets, Reports, Database tools, Configuration, and Settings.*
+*Figure: Collapsible side navigation drawer providing unified access to Catalog, Inventory, Sets, Page Sets, Reports, Valuation Assistant, Database tools, Configuration, and Settings.*
 
 | Menu Section | Destination / Action | Description |
 | :--- | :--- | :--- |
@@ -96,25 +97,30 @@ Omnix organizes its features into a clean, collapsible side navigation drawer ac
 | ↳ *Page Sets* | Page Sets Screen | Create and curate digital album pages and compile printable vector PDFs via Omnix's native Direct PDF engine. |
 | ↳ *Page Templates* | Templates Screen | Manage Omnix Page DSL (`.omnix`) page layout templates for custom album styling. |
 | **Reports** | Reports Screen | Run valuation, audit, want list, and gain/loss reports, or generate standalone web showcases and SSG directory bundles. |
+| **Valuation Assistant** | Valuation Workbench | Collection-wide portfolio summary & trend chart, Needs Attention triage, batch valuation rules, Catalog Pricing (inline & AI page scan), and Comparable Sales & Spot. |
 | **Database** | ▾ *Collapsible* | |
+| *IMPORT & EXPORT* | *Section Header* | |
 | ↳ *Import Data...* | File Picker / Import Dialog | Non-destructive import of OCF (`omnix_common_v1`), Omnix JSON, Colnect CSV, or QuickJS-parsed data. |
 | ↳ *Bulk Import Images...* | Bulk Image Picker | Multi-threaded bulk matcher and importer for local image folders. |
-| ↳ *Sync to Mobile...* | Wi-Fi Mobile Sync Dialog | Generate QR pairing code / monitor peer-to-peer `VACUUM INTO` snapshot & delta sync. |
-| ↳ *Export Data...* | Export Dialog | Export active collections to standalone JSON (with images) or CSV. |
+| ↳ *Export Data...* | Export Dialog | Export active collections to standalone JSON (with optional images, saved filters, sets, sections, and redaction) or CSV. |
+| *MANAGEMENT* | *Section Header* | |
 | ↳ *Backup Database...* | Save Dialog | Create a full 1:1 security backup copy of the active SQLite database file. |
 | ↳ *Restore Database...* | File Picker | Overwrite active workspace state from a previously saved backup file. |
-| ↳ *Switch Database...* | Database Selection | Switch to another collection workspace without quitting the app. |
-| ↳ *Delete Database...* | Confirmation Dialog | Permanently remove an unlocked database file from your device (blocked while active Storefront listings exist). |
+| ↳ *Switch Database...* | Database Selection | Switch to another collection workspace without quitting the app (Desktop and iOS/iPadOS). |
+| ↳ *Delete Database...* | Confirmation Dialog | Permanently remove an unlocked database file from your device (Desktop and iOS/iPadOS; blocked while active Storefront listings exist). |
+| *SYNCHRONIZATION* | *Section Header* | |
+| ↳ *Sync to Mobile...* / *Pull from Desktop...* | Wi-Fi Mobile Sync Dialog | Generate QR pairing code / monitor peer-to-peer `VACUUM INTO` snapshot & delta sync (Desktop shows *Sync to Mobile...*; Mobile shows *Pull from Desktop...*). |
 | **Configuration** | ▾ *Collapsible* | |
 | ↳ *Reference Data* | Reference Data Editor | Centrally curate Categories, Countries, Themes, Conditions, Locations, and Catalog Publishers. |
 | ↳ *Grading Schemas* | Grading Editor | Configure per-category condition codes and custom advanced grading fields. |
-| ↳ *Import/Export UI Layouts* | Layouts Manager | Share and synchronize layout blueprint JSON files across workspaces. |
-| ↳ *Default Item Fields...* | Core Schema Dialog | Customize display labels and default system column mappings. |
-| ↳ *Import Overrides (Global)...* | Import Overrides Editor | Tailor `*_reference_data.json` profile mappings for automated seeding. |
-| ↳ *Data Transformation Rules* | Transformation Rules Editor | Manage import-time field normalization rules and re-apply formatting. |
-| **Settings** | Application Settings | Configure General, Financials, Valuation, Selling, Locations, Tools, Reports, Report Triggers, APIs, Importers, and Transformation Rules. |
+| ↳ *Advanced* | ▾ *Collapsible* | |
+| ↳↳ *Import/Export UI Layouts* | Layouts Manager | Share and synchronize layout blueprint JSON files across workspaces. |
+| ↳↳ *Default Item Fields...* | Core Schema Dialog | Customize display labels and default system column mappings. |
+| ↳↳ *Import Overrides (Global)...* | Import Overrides Editor | Tailor `*_reference_data.json` profile mappings for automated seeding. |
+| ↳↳ *Data Transformation Rules* | Transformation Rules Editor | Manage import-time field normalization rules and re-apply formatting. |
+| **Settings** | Application Settings | Configure General, Financials, Valuation, Reports, Selling, Locations, Tools & Plugins, Report Triggers, APIs, Importers, and Transformation Rules. |
 | **About** | About Dialog | App version info, license agreements, and system diagnostics. |
-| **Exit Omnix** | Exit Action | Safely flush database buffers and exit the application. |
+| **Exit Omnix** | Exit Action | Safely flush database buffers and exit the application (Desktop). |
 
 ### Organizing Your Collections: Databases vs. Categories
 
@@ -150,15 +156,15 @@ When you create a brand new database, it acts as a completely blank slate. While
 
 > [!IMPORTANT]
 > **Colnect Reference Data & Plugin Setup**:
-> 1. **Reference Data Blueprints**: Omnix bundles built-in reference data profiles in `shared/src/commonMain/composeResources/files/reference_data/` — including `colnect_reference_data.json` (publishers, default catalogs, country codes & short display names like `GB` / `Great Britain`, denominations, currencies, catalog aliases, and category starter locations), plus category/generic presets (`stamps_reference_data.json`, `coins_reference_data.json`, `banknotes_reference_data.json`, and `reference_data.json`). Any built-in profile can be overridden by placing a matching `*_reference_data.json` file in your local `Omnix/Config/ReferenceData` folder (default: `~/Documents/Omnix/Config/ReferenceData/`, configurable under **Settings → Locations**) or by editing it in **Configuration → Import Overrides (Global)…**. Any lists omitted from a custom override file automatically fall back to the built-in defaults.
-> 2. **Pre-decimal GB Stamps Converter Plugin**: For British (GB) stamps, Colnect often exports face values with irregular apostrophe, shilling, or pence notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). Omnix bundles `pre_decimal_converter.py` inside compose resources and automatically extracts it on startup to `~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`. Register it under **Settings > Tools > Add Tool** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`), or use the cross-platform `cleanItem` QuickJS hook during CSV import. Running it against imported GB items:
+> 1. **Reference Data Blueprints**: Omnix bundles built-in reference data profiles in `shared/src/commonMain/composeResources/files/reference_data/` — including `colnect_reference_data.json` (publishers, default catalogs, country codes & short display names like `GB` / `Great Britain`, denominations, currencies, catalog aliases, and category starter locations), plus category/generic presets (`stamps_reference_data.json`, `coins_reference_data.json`, `banknotes_reference_data.json`, and `reference_data.json`). Any built-in profile can be overridden by placing a matching `*_reference_data.json` file in your local `Omnix/Config/ReferenceData` folder (default: `~/Documents/Omnix/Config/ReferenceData/`, configurable under **Settings → Locations**) or by editing it in **Configuration → Advanced → Import Overrides (Global)…**. Any lists omitted from a custom override file automatically fall back to the built-in defaults.
+> 2. **Pre-decimal GB Stamps Converter Plugin**: For British (GB) stamps, Colnect often exports face values with irregular apostrophe, shilling, or pence notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). Omnix bundles `pre_decimal_converter.py` inside compose resources and automatically extracts it on startup to `~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`. Register it under **Settings > Tools & Plugins > Add Tool** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`), or use the cross-platform `cleanItem` QuickJS hook during CSV import. Running it against imported GB items:
 >    - Fixes malformed strings (e.g., `2'6s` &rarr; `2/6`, `10s` &rarr; `10/-`, `6p` &rarr; `6d`) and injects explicit currency symbol prefix/suffix overrides (`_override_currency_prefix`, `_override_currency_suffix`), ensuring values display with their canonical currency symbols (`1d`, `2/6`, `10/-`, `£1`) in cards, tables, the page editor, and album page exports.
 >    - Accurately computes the total numeric value in pence (`face_value_num`, converting 12d per shilling, 240d per pound, and fractions like `½` or `1/2`), allowing items to sort correctly by face value in catalog and inventory views.
 
 4. **Manual Tweaking**: If you do not use an import blueprint, you should visit the **Reference Data** menu post-import to assign a "Default Catalog" to your newly created Categories and Countries, and apply any preferred "Short Names" manually.
 
 ### Import Overrides Editor
-Instead of editing JSON files by hand, you can use the built-in **Import Overrides (Global)** editor, opened from the main menu drawer under **Configuration → Import Overrides (Global)…** It lets you manage `*_reference_data.json` profiles (including the standard `reference_data.json` and `colnect_reference_data.json`) across six tabs: **Catalog Aliases, Publishers, Categories, Countries, Denominations, and Locations**. You can create new profiles via the **New Profile** button, and every change is saved to disk automatically.
+Instead of editing JSON files by hand, you can use the built-in **Import Overrides (Global)** editor, opened from the main menu drawer under **Configuration → Advanced → Import Overrides (Global)…** It lets you manage `*_reference_data.json` profiles (including the standard `reference_data.json` and `colnect_reference_data.json`) across six tabs: **Catalog Aliases, Publishers, Categories, Countries, Denominations, and Locations**. You can create new profiles via the **New Profile** button, and every change is saved to disk automatically.
 
 When multiple sources define the same location name, the first one wins: your `reference_data.json`, then any other user override files, then Omnix's built-in factory defaults.
 
@@ -203,9 +209,10 @@ You can easily navigate through your catalog using the intuitive list and table 
 
 ### Catalog Extension Menu & Bulk Operations
 
-The top app bar in the Catalog screen provides an extension action menu (accessible via the three-dots icon `⋮`) with powerful batch workflows:
+The top app bar in the Catalog screen provides an extension action menu (accessible via the three-dots icon `⋮`) with manual creation and batch workflows:
 
-- **Bulk Add to Inventory...**: Add matching catalog items in bulk to your inventory. The dialog allows you to configure a shared **Status** (Owned, Wanted, or In Transit), destination **Storage Location**, **Condition Grade**, default **Quantity** per item, financials (**Purchase Price** and **Current Value** per item), acquisition source (**Acquired From**), and **Acquisition Date** (with a quick *Today* shortcut), rapidly populating your physical collection from catalog search results.
+- **Add Catalog Item...**: Opens `CreateCatalogItemDialog` (wrapping `EditItemDialog` in create mode), pre-filling the active category, country, and section. **Title** is optional—leaving it blank displays Omnix's auto-derived title (`derivedTitle`), while entering text stores an explicit override (`Title (Override)`). Also supports the core **`subject`** field (depiction or commemorative subject), catalog codes, draft images (including drag-and-drop), tags, and variant links.
+- **Bulk Add to Inventory...**: Add matching catalog items in bulk to your inventory. The dialog allows you to configure a shared **Status** (Owned, Wanted, or In Transit), destination **Storage Location** (with an inline **`+` / New Location** button backed by `QuickAddLocationDialog`), **Condition Grade**, default **Quantity** per item (integer counts), financials (**Purchase Price** and **Current Value** per item), acquisition source (**Acquired From**), and **Acquisition Date** (with a quick *Today* shortcut), rapidly populating your physical collection from catalog search results.
 - **Bulk Add to Wishlist...**: Add selected reference items directly to your Wishlist with status `WANTED`, optionally setting priority or target purchase price parameters without requiring physical storage locations.
 - **Bulk Add to Theme...**: Batch assign all matching or selected items to a designated topical theme via the **Add to Theme Dialog**, creating a new theme or linking to an existing topic.
 - **Bulk Run Custom Tool / Plugin**: Execute any registered two-way JSON plugin or external tool across all selected items simultaneously. Omnix batches the selected item metadata into a single array payload for high-throughput batch processing (e.g., automated stamp identification or catalog pricing lookups).
@@ -381,8 +388,8 @@ You can view an item's details by clicking on it in the catalog, or by opening i
 [![Item Details Inventory](../screenshots/item_details_inventory.png)](../screenshots/item_details_inventory.png)
 *Figure: Physical inventory instances allocated to the catalog item with condition, location, and acquisition details.*
 
-To maintain a clean and focused interface, editing is accessed exclusively from within the detailed view:
-- **Edit Item Dialog**: Accessed by clicking the Edit (pencil) icon in the header of the Item Details Screen. Allows you to modify catalog reference properties (using its dedicated Edit Layout configuration), upload, delete, reorder, or caption catalog reference images (`reference_item_image`), manage publisher catalog codes, and organize tags. It features built-in validation based on the category schema and intelligent autocompletion.
+To maintain a clean and focused interface, editing is accessed from within the detailed view (while manual creation is invoked via **Add Catalog Item...** in the Catalog overflow menu `⋮`):
+- **Edit Item / Add Catalog Item Dialog**: Accessed by clicking the Edit (pencil) icon in the header of the Item Details Screen (or **Add Catalog Item...** in create mode). Allows you to modify catalog reference properties—including the optional **Title** override (leaving blank falls back to the auto-derived title) and the core **Subject** depiction field—using its dedicated Edit Layout configuration, upload/drag-and-drop, delete, reorder, or caption catalog reference images (`reference_item_image`), manage publisher catalog codes, and organize tags. It features built-in validation based on the category schema and intelligent autocompletion.
 - **Inventory Allocation Dialog**: Accessed via "Add to Collection" / "Add to Wishlist" or by editing a specific inventory copy. Manages physical instance properties, financial tracking, storage allocation, disposition details, and dedicated specimen photos (`inventory_item_image`).
 
 ---
@@ -485,23 +492,43 @@ Omnix handles your data through two distinct paradigms: **Backup/Restore** and *
 - **What it includes**: The catalog definitions (items, categories, countries), and importantly, your **System Settings** (like custom column layouts and transformation rules). It explicitly *excludes* private inventory data.
 - **Use case**: You've created a beautifully curated catalog for a specific set of stamps with custom data columns, and you want to share that catalog structure with a friend.
 
+#### Export Scope & Format Options (`ExportDialog`)
+Opened from **Database > Export Data...**, the export dialog lets you control scope, archive contents, and third-party copyright redaction across both **JSON** and **CSV**:
+- **Export Scope**: Choose between **Current View** (only items matching your active country, section, and search query) and **All Items in \<Category\>** (every record across all countries and sections in the active category).
+
 #### Exporting to JSON (Highly Recommended)
 JSON is the native and most powerful format for data transfers in Omnix.
-- **Images Included**: Unlike CSVs, exporting to JSON seamlessly embeds all your item images directly into the file. When you import this JSON, the images are automatically recreated and linked.
-- **System Settings**: Your custom rules and table layouts are automatically embedded within the file structure.
-- **Data Integrity**: JSON perfectly preserves complex hierarchical structures (like Reference Data) without any risk of spreadsheet formatting errors.
+- **JSON Archive Options**:
+  - **Include Images** *(checked by default)*: Embeds specimen photos directly as Base64 so they are automatically recreated and linked on import.
+  - **Include Saved Filters** *(checked by default)*: Bundles saved search filter definitions for the active category.
+  - **Include Relevant Sets** *(checked by default)*: Bundles sets containing exported items (scoped to the current view or full category) along with member links.
+  - **Include Section Definitions** *(checked by default)*: Bundles taxonomy section definitions referenced by exported items.
+- **System Settings & Data Integrity**: Custom rules and table layouts are automatically embedded, and complex hierarchical structures (like Reference Data) are preserved without spreadsheet formatting issues.
 
 #### Exporting to CSV
 When you export a category to a CSV, Omnix writes all standard properties along with all dynamic details defined by your UI schemas.
-- **Images Not Included**: Due to format limitations, CSV exports cannot contain your item images.
-- **System Settings**: Custom rules and table layouts configured for the category are embedded in the CSV header. For sharing or backing up layout configurations independently of collection data, using **Layout Blueprints** is the recommended approach.
-- **Metadata**: Omnix seamlessly embeds its own JSON serialization representations of your Reference Data right into the CSV. These columns are grouped at the very end of the row so they don't clutter your view when editing in Excel. 
+- **Images Not Included (Isolated from JSON Toggle)**: CSV exports never embed binary images; CSV redaction and filename suffix calculation depend solely on CSV-applicable copyright toggles (`Include Catalog References`, `Include External Source References`, `Include Descriptions & Notes`) and are unaffected by the JSON-only **Include Images** checkbox (image detail keys are only stripped in CSV when **Public Share Preset** is active).
+- **System Settings & Metadata**: Custom rules and table layouts configured for the category are embedded in the CSV header (for sharing layouts independently, use **Layout Blueprints**), and Omnix appends Reference Data metadata columns at the end of each row so they stay out of the way in spreadsheets.
+
+#### Copyright & Third-Party Data Redaction (`ExportRedactionOptions` / `ExportItemSanitizer`)
+Available for both **JSON** and **CSV** in the **Export Data** dialog (all flags default to checked for full-fidelity personal backups):
+- **Include Catalog References**: Controls third-party publisher catalog numbers (`Scott`, `SG`, `Michel`, `KM`, etc.) and catalog-reference detail keys.
+- **Include External Source References**: Controls external provenance, Colnect IDs, external URLs, and raw source variant group IDs.
+  - **Opaque Omnix UUID Variant Remapping**: When unchecked, `ExportItemSanitizer` replaces third-party source identifiers (including item IDs containing `"colnect"`) with opaque Omnix UUIDs under `src_omnix` and remaps major/minor/overprint variant parent references to the parents' exported Omnix IDs. Bare group IDs and **self-referential variant roots** (where a root item points to its own `oldRef`) are recognized cleanly so root candidates remain intact, while dangling variant links pointing outside the exported batch are dropped. *Re-import note:* Variant hierarchies remain intact for exported parents, but importing into a database that already contains Colnect items will create duplicates and legacy Colnect-named bulk image matching will not apply.
+- **Include Descriptions & Notes**: Controls editorial prose descriptions and notes from third-party sources.
+- **Include Catalog Guide Valuations** *(JSON only)*: Controls third-party catalog guide price baselines.
+- **One-Click Preset (`Public Share Preset` / `Include All`)**: Click **Public Share Preset** to uncheck all copyright-sensitive third-party fields (plus **Include Images** in JSON) in one click; when active, the button toggles to **Include All** to restore full export fidelity.
+- **Filename Cues**: `ExportRedactionOptions.filenameSuffix` automatically appends a cue to generated filenames—full exports carry no suffix, partially redacted exports append `_redacted`, and fully public-safe exports append `_public` (e.g., `omnix_stamps_all_public_<timestamp>.json`).
 
 #### Importing Data
 Omnix provides an intelligent, multi-engine import pipeline:
 
 - **Omnix JSON & CSV**: When you import a native Omnix file, the app intelligently scans the metadata tags and rebuilds the exact database structure. If your categories, countries, or default catalogs don't exist in the current database, Omnix will recreate them perfectly. You will also be prompted to optionally import any custom **System Settings** found in the file.
-- **Import Directory & Folder Override**: When opening **Menu (☰) -> Database -> Import Data...**, Omnix defaults to your standard Imports directory (`~/Documents/Omnix/Data/Imports/`), and displays a **Browse...** button (or **Choose Folder...** when empty). Clicking this button lets you select any folder on your system and scans its supported CSV and JSON files (files > 2 MB are checked rapidly via `SelectFileDialog.detectOcfFileFast`).
+- **Import Directory & Folder Override**: When opening **Menu (☰) -> Database -> Import Data...**, Omnix defaults to your standard Imports directory (`~/Documents/Omnix/Data/Imports/`), and displays a **Change Folder...** button (or **Choose Different Folder...** when empty). Clicking this button lets you select any folder on your system and scans its supported CSV and JSON files (files > 2 MB are checked rapidly via `SelectFileDialog.detectOcfFileFast`).
+- **Import Dialog Options (`SelectFileDialog`)**:
+  - **Include variants** *(checked by default)*: Uncheck to import only one main entry per Colnect item, skipping year, proof, and minor variants.
+  - **Skip existing items** *(unchecked by default)*: Keeps already-imported catalog items untouched so sanitizer results and manual edits are preserved.
+  - **Include sold inventory items** *(shown when an OCF `.json` file is selected; checked by default)*: Imports `SOLD` stock history into Inventory without buyer personal data.
 - **Built-in Colnect Importer (QuickJS)**: If you export CSV records from Colnect, Omnix uses its integrated embedded **QuickJS engine** to parse the raw CSV in-memory and convert it into high-fidelity catalog items, standardizing variant groups, publishers, and images automatically without external dependencies.
   > [!TIP]
   > **Pre-import Setup for Colnect**:
@@ -628,7 +655,7 @@ When an item is loaded, Omnix will instantly calculate this string. Notice the `
 - When you want the changes to instantly apply retroactively to every item in the category.
 
 ### Data Transformation Rules
-While the Category Schema focuses heavily on display, **Transformation Rules** modify the raw data *at the time of import* (and can be reapplied retroactively). You can access this via **Settings > Manage Rules**.
+While the Category Schema focuses heavily on display, **Transformation Rules** modify the raw data *at the time of import* (and can be reapplied retroactively). You can access this via **Settings > Transformation Rules** (or **Configuration > Advanced > Data Transformation Rules** in the navigation drawer).
 
 When you import an item from an external system (like Colnect), the incoming data is often messy or doesn't match your preferred naming conventions. Transformation Rules let you automate the cleansing and creation of calculated fields *before* they are permanently saved into the Omnix database.
 
@@ -659,7 +686,7 @@ While they serve different purposes, both systems ultimately ensure data is avai
 
 ## 7. Page Sets & Printing
 
-Omnix includes a native, in-process vector PDF generation engine for digital album creation, backed by the human-readable **Omnix Page DSL** (`.omnix`) and a typed Abstract Syntax Tree (`OmnixAlbumAst`). Layout calculation evaluates rows, bounding boxes, text wrapping, baseline offsets, and multi-tier running bands with pixel-accurate preview in Compose Desktop and direct PDF compilation via OpenPDF. For external interoperability, Omnix also supports bidirectional export to AlbumEasy `.txt` scripts.
+Omnix includes a native, in-process vector PDF generation engine for digital album creation, backed by the human-readable **Omnix Page DSL** (`.omnix`) and a typed Abstract Syntax Tree (`OmnixAlbumAst`). Layout calculation evaluates rows, bounding boxes, text wrapping, baseline offsets, and multi-tier running bands with pixel-accurate preview in Compose Desktop and direct PDF compilation via Apache PDFBox. For external interoperability, Omnix also supports bidirectional export to AlbumEasy `.txt` scripts.
 
 ### Omnix Page DSL Engine
 Album page templates are written in the **Omnix Page DSL** (`.omnix`), providing concise, declarative syntax with full support for loops, conditionals, pattern matching, string interpolation, and the spread operator (`...`).
@@ -813,7 +840,7 @@ The Page Editor Top App Bar provides immediate control over template markup and 
 - **Page Attributes (Description icon):** Configure page-level attributes in a two-tabbed inspector dialog (`General & Layout` and `Typography & Spacing`), including page name, typography overrides (`Page Text Font` and `Item Font`), row and column spacing overrides, custom sheet dimensions, and page template override.
 - **Edit Template (External & Internal):** Open the active template in your configured external text editor or edit it directly within Omnix.
 - **Open in AlbumEasy (AutoStories/Book icon):** Instantly emit an AlbumEasy-compatible `.txt` script for the active page, copy the file path to your clipboard, and optionally launch the AlbumEasy GUI.
-- **Generate PDF (PictureAsPdf icon):** Compile the current page directly to a vector PDF in-process using Omnix's native Direct PDF engine (OpenPDF) and launch it in your default PDF viewer.
+- **Generate PDF (PictureAsPdf icon):** Compile the current page directly to a vector PDF in-process using Omnix's native Direct PDF engine (Apache PDFBox) and launch it in your default PDF viewer.
 
 | Page Editor: General & Layout | Page Editor: Typography & Spacing |
 | :---: | :---: |
@@ -829,7 +856,7 @@ The Page Editor Top App Bar provides immediate control over template markup and 
 
 #### Omnix Page DSL & AST Engine
 Omnix features a native, human-readable **Omnix Page DSL** (`.omnix`) that compiles into a typed Album Abstract Syntax Tree (`OmnixAlbumAst`). Layout calculation (`OmnixPageLayoutCalculator`) evaluates rows, bounding boxes, text wrapping, and baseline offsets in-process:
-- **Direct Vector Rendering**: The AST is rendered directly by `DirectPdfGenerator` via OpenPDF for pixel-accurate printing matching the Compose preview.
+- **Direct Vector Rendering**: The AST is rendered directly by `DirectPdfGenerator` via Apache PDFBox for pixel-accurate printing matching the Compose preview.
 - **Bidirectional Interchange**: The AST can also be emitted as standard AlbumEasy scripts via `AlbumEasyAstEmitter`, maintaining 100% interoperability with external AlbumEasy installations.
 - **Justified Text & Paragraphs**: Multi-line paragraphs support `JUSTIFIED`, `LEFT`, `CENTER`, and `RIGHT` alignment rendered identically in preview and output PDF.
 
@@ -943,69 +970,66 @@ end
 *Figure: Geographic and thematic scoping options configured directly within Page Set properties.*
 
 ### Managing Templates
-1. **Templates Directory**: Configure where your `.omnix` templates are stored under **Settings > Location Settings > Templates Directory**.
+1. **Templates Directory**: Configure where your `.omnix` templates are stored under **Settings > Locations** (`Templates Directory`).
 2. **Internal Built-in Default**: The standard template (`default.omnix`) runs entirely from memory without requiring any files in your Templates directory.
-3. **Copy to Customize**: To create a personalized version of `default.omnix`, click **Copy Template** in the Template Manager; Omnix writes `default-copy-nnn.omnix` to your Templates directory and opens your preferred external text editor (configured under **Settings > External Tools**).
+3. **Copy to Customize**: To create a personalized version of `default.omnix`, click **Copy Template** in the Template Manager; Omnix writes `default-copy-nnn.omnix` to your Templates directory and opens your preferred external text editor (configured under **Settings > General**; external launchers and plugins live under **Settings > Tools & Plugins** on desktop / **Settings > Tools** on mobile).
 4. **Live Reloading**: While editing in an external editor, use the **Reload Template** button in the Page Editor toolbar to instantly re-evaluate your changes and update the visual preview.
 
 ---
 
 ## 8. Templated Reporting System & Static Website Creator
 
-Omnix features an extensible, ODSL-based reporting and static website creator engine. Accessible directly from the main navigation drawer under **Page Sets & Reports → Reports**, this system empowers collectors to generate formatted valuation documents, physical audit checklists, want lists, gain/loss accounting reports, spreadsheet exports, and even publish full static web showcases or Astro/Hugo static site generator bundles.
+Omnix features an extensible, ODSL-based reporting and static website creator engine. Accessible directly from the top-level **Reports** item in the main navigation drawer (with Page Sets located under **Collections > Page Sets**), this system empowers collectors to generate formatted valuation documents, physical audit checklists, want lists, gain/loss accounting reports, spreadsheet exports, and even publish full static web showcases or Astro/Hugo static site generator bundles.
 
 ### Built-In System Templates
-Omnix comes pre-seeded with sixteen production-ready templates dynamically loaded from app resources and stored in SQLite (`report_definition` and `report_definition_view`):
+Omnix comes pre-seeded with fifteen production-ready templates dynamically loaded from app resources and stored in SQLite (`report_definition` and `report_definition_view`):
 
-1. **Portfolio Valuation & Insurance Schedule (HTML)**:
+1. **Portfolio Valuation & Insurance Schedule (HTML / PDF / CSV / JSON)**:
    - A professional tabular valuation report grouping items by category and country.
    - Calculates aggregate purchase costs, current replacement valuations, and unrealized equity.
    - Ready to print or export to PDF directly from any modern web browser.
-2. **Location & Inventory Audit Checklist (HTML)**:
+2. **Location & Inventory Audit Checklist (HTML / PDF / CSV / Markdown)**:
    - Formatted specifically for physical collection audits.
    - Includes interactive checkboxes, physical storage locations (e.g., binders, trays, vaults), quantities, condition grades, and blank space for manual notes.
-3. **Want List / Acquisition Targets (HTML)**:
+3. **Want List / Acquisition Targets (HTML / PDF / CSV / Markdown)**:
    - Filtered specifically for items with status `WANTED`.
    - Displays target items, catalog references, condition requirements, and maximum target acquisition budgets.
-4. **Financial Performance & Gain/Loss Summary (HTML)**:
+4. **Financial Performance & Gain/Loss Summary (HTML / PDF / CSV / JSON)**:
    - Accounting schedule for sold or traded items.
    - Summarizes total capital invested, total realized gross proceeds, and total net profit/loss with percentage return calculations.
-5. **Complete Inventory Spreadsheet (CSV)**:
-   - Strict RFC 4180-compliant CSV export.
-   - Automatically escapes double quotes (`replace({'"': '""'})`) across text fields, providing clean, spreadsheet-ready exports for Excel, Google Sheets, or LibreOffice Calc.
+5. **Complete Inventory Manifest (CSV, JSON, Text)**:
+   - Unified machine-readable and spreadsheet inventory manifest (`INVENTORY_MANIFEST`, consolidating legacy CSV and JSON inventory exports) containing item attributes, acquisition financials, valuation totals, certification attributes, and physical storage location paths.
+   - Produces strict RFC 4180-compliant CSV (escaping double quotes for Excel, Google Sheets, and LibreOffice Calc), structured JSON for valuation APIs and custom analytics scripts, or Plain Text output.
 6. **Self-Contained Web Showcase (HTML)**:
    - A modern, responsive CSS grid gallery with light/dark theme adaptation.
    - Features real-time client-side JavaScript search and filter pills.
    - Includes an interactive lightbox modal reading item metadata from `data-*` attributes (supporting item titles with special characters or apostrophes like *King's Head*).
-7. **Astro / Hugo SSG Directory Bundle (Directory Bundle)**:
+7. **Astro / Hugo Static Site Bundle (Directory Bundle / Markdown)**:
    - Generates a full multi-page static site generator directory structure under `Documents/Omnix/Data/Generated/<slug>_bundle/`.
    - Writes individual Markdown files for each item with YAML frontmatter (`layout: collectible`), bundled images under `images/`, and a machine-readable `site.json` manifest.
-8. **Interactive Digital Exhibit (HTML)**:
+8. **Interactive Digital Exhibit (HTML / PDF)**:
    - Transforms any curated digital **Page Set** from the Album Studio into a standalone, responsive web exhibit.
    - Preserves curated page order, sections, headers, and descriptive text while flowing catalog items into fluid CSS grids that look stunning on desktops, tablets, and mobile devices.
    - Includes an integrated click-to-zoom image lightbox modal for high-resolution specimen viewing.
-9. **Graded & Certified Census Schedule (HTML)**:
+9. **Graded & Certified Census Schedule (HTML / PDF / CSV / Markdown)**:
    - Specialized census registry dedicated to third-party encapsulated and graded collectibles (PCGS, NGC, PSE, PMG, CAC, ANACS).
    - Displays official certification agency badges, certificate verification numbers, certified grades, replacement valuations, cost basis, provenance history, and specimen thumbnail photos.
-10. **Duplicates, Traders & Disposal Sheet (HTML)**:
+10. **Duplicates, Traders & Disposal Sheet (HTML / PDF / CSV / Text)**:
    - Surplus and trade inventory sheet prepared for stamp club meetings, bourses, coin shows, and swap meets.
    - Filters surplus copies (`quantity > 1`) and items flagged for disposal (`TRADED`, `FOR_SALE`), listing physical trade box locations, available quantities, condition grades, asking prices, and trade check-off boxes.
-11. **Executive Collection KPI Dashboard (HTML)**:
+11. **Executive Collection KPI Dashboard (HTML / PDF / JSON)**:
    - Single-page executive collection intelligence overview for annual portfolio reviews, estate planning, and insurance brokers.
    - Displays top-line KPI summary cards (Total Items, Specimens, Portfolio Valuation, Cost Basis, Net Equity, ROI %), Crown Jewels Top 10 Most Valuable Items leaderboard, Country distribution breakdown with percentage share bars, and Condition grade distribution.
-12. **Album & Stockbook Index Sheet (HTML)**:
+12. **Album & Stockbook Index Sheet (HTML / PDF / CSV / Text)**:
    - Compact physical binder insert sheet formatted specifically for standard A4 and Letter binder transparent front sleeves.
    - Groups items strictly by physical storage location hierarchy, listing index numbers, catalog reference codes, issue years, face values, and condition grades in a high-density, print-optimized table.
-13. **Catalog Completion & Gap Checklist (HTML)**:
+13. **Catalog Completion & Gap Checklist (HTML / PDF / CSV / Markdown)**:
    - Chronological reference checklist showing owned vs missing catalog items to track set and country completion.
    - Features an overall collection completion percentage progress bar, item status badges (`✓ OWNED` with best condition, `★ WANTED`, `○ MISSING`), face values, and target notes.
-14. **Tax & Capital Gains Disposal Schedule (HTML)**:
-   - Comprehensive tax compliance and capital gains audit schedule for realized dispositions.
+14. **Sales & Tax Disposition Schedule (HTML / PDF / CSV / JSON)**:
+   - Comprehensive tax compliance and capital gains audit schedule for realized dispositions (`status = SOLD`).
    - Computes acquisition cost basis, gross proceeds, deductible expenses, net realized gains/losses, holding periods, and long-term vs. short-term capital gain classifications.
-15. **Machine-Readable Inventory Data Interchange (JSON)**:
-   - Comprehensive structured JSON export for inventory integration, automated valuation APIs, and custom analytics scripts.
-   - Groups items with item counts, valuation totals, acquisition financials, certification attributes, and physical storage location paths.
-16. **Stock Book Row & Pocket Labels (HTML)**:
+15. **Stock Book Row & Pocket Labels (HTML / PDF)**:
    - High-density printable continuous row strips and pocket labels sized to fit stock book pockets, approval pages, and dealer cards.
    - Features configurable row widths, pocket dimensions, catalog codes, country flags, issue years, condition grades, and purchase/retail pricing fields.
 
@@ -1064,13 +1088,14 @@ Omnix provides a comprehensive system for managing your physical collection, tra
 
 When you add a physical item to your collection (via **"Add to Collection"**, **"Add to Wishlist"**, or by editing an existing copy in the **Inventory** tab or **Inventory screen**), Omnix presents the **Inventory Allocation Dialog**.
 
-To provide a structured and consistent experience across editing workflows, the dialog organizes specimen fields across up to **6 tabs** (`Selling` appears when enabled in **Settings > Selling**):
-1. **Details**: Configure core lifecycle status, condition grading, category-specific dynamic custom attributes, storage location, lot association, and copy quantity.
+To provide a structured and consistent experience across editing workflows, the dialog organizes specimen fields across up to **7 tabs** (`Notes` appears when editing an existing inventory item, and `Selling` appears when editing an existing inventory item with selling integration enabled in **Settings > Selling**):
+1. **Details**: Configure core lifecycle status, condition grading, category-specific dynamic custom attributes, storage location (with inline **`+` / New Location** creation via `QuickAddLocationDialog`), lot association, and copy quantity—placed on its own dedicated row directly below **Location** and formatted as integer counts.
 2. **Financials**: Comprehensive multi-currency acquisition accounting, valuation equity, and disposition tracking.
-3. **Certification**: Third-party authentication, certification serial numbers, numeric/text grades, and online verification links.
-4. **Item Photos**: Manage high-resolution photos of your physical specimen with live side-by-side comparison against the official catalog reference image.
-5. **Notes**: Chronological specimen and buyer/inquiry notes (`ItemNotes.sq`).
-6. **Selling** *(when Storefront integration is enabled)*: Asking price, currency, Best Offer rules (`allowBestOffer`, `autoAcceptPrice`, `minimumOfferPrice`), listing title override, seller notes, and target channel (`DIRECT` / `COLNECT`).
+3. **Valuation**: Embedded **Specimen Valuation** panel with comparable sales medians, catalog rules/baselines, melt/face value floors, specimen format & intact multiples (`Single`, `Pair`, `Block of 4`, etc.), replacement override preview, appraisal lock toggle, and append-only Valuation History.
+4. **Certification**: Third-party authentication, certification serial numbers, numeric/text grades, and online verification links.
+5. **Item Photos**: Manage high-resolution photos of your physical specimen with live side-by-side comparison against the official catalog reference image.
+6. **Notes** *(when editing an existing inventory item)*: Chronological specimen and buyer/inquiry notes (`ItemNotes.sq`).
+7. **Selling** *(when editing an existing inventory item and Storefront integration is enabled)*: Asking price, currency, Best Offer rules (`allowBestOffer`, `autoAcceptPrice`, `minimumOfferPrice`), listing title override, seller notes, and target channel (`DIRECT` / `COLNECT`).
 
 [![Inventory Allocation Dialog](../screenshots/inventory_allocation_dialog.png)](../screenshots/inventory_allocation_dialog.png)
 *Figure: Inventory Allocation Dialog ("Add to Collection") for configuring lifecycle status, condition grading, physical location, and acquisition financials.*
@@ -1233,8 +1258,11 @@ You can configure tools via **Settings > Tools & Plugins**:
       - **IPC Protocol**: Omnix runs the plugin executable, streaming the report's canonical AST as a JSON payload directly into `stdin`.
       - **Output Destination**: Omnix appends `--out <filepath>` to the plugin command arguments. The plugin writes its output directly to the specified path.
       - **File Extension**: The tool definition specifies `outputExtension` (e.g. `".tsx"`), ensuring generated files are created with the correct format extension.
-    - **Bundled Core Plugins (1-Click Install):** Omnix bundles core plugins inside application resources and extracts them on startup to `Documents/Omnix/Config/Plugins/`. In **Settings > Tools**, click **Install Built-in Plugin** to register any `manifest.json` plugin:
-      - **Coin Data Sanitizer (`coin_sanitizer_plugin.py` / `coin_sanitizer.py`)**: Standardizes messy titles, denomination typos, GB monarch/specialty sections, and pre-decimal face values (`ON_ITEM_UPDATED`).
+    - **Category Scoping & Keyboard Shortcuts**: In the Add/Edit Tool dialog (`CustomToolEditorDialog`), item-context tools support **Applies to Categories** multi-select filtering (defaulting to *All Categories*, or restricted to specific category codes such as `stamps` or `coins`, `medals`, `tokens` so irrelevant tools stay hidden from row, table, and detail menus) and an optional **Keyboard Shortcut (Optional)** field (modifier + key combinations such as `Alt+B`, `Ctrl+Shift+G`, or `F1`–`F12`, normalized with conflict warnings via `ToolShortcutParser`). The built-in **`Alt+O`** shortcut is reserved for **"Open in Browser"** on catalog items with an external URL.
+    - **Bundled Core Plugins (1-Click Install):** Omnix bundles core plugins inside application resources and extracts them on startup to `Documents/Omnix/Config/Plugins/`. In **Settings > Tools & Plugins**, click **Plugin Library** to register any `manifest.json` plugin:
+      - **Coin Data Sanitizer (`coin_sanitizer_plugin.py` / `coin_sanitizer.py`)**: Standardizes messy titles, denomination typos, GB monarch/specialty sections, and pre-decimal face values (`ON_ITEM_UPDATED`, scoped to `coins`, `medals`, `tokens`).
+      - **Stamp Data Sanitizer (`stamp_sanitizer_plugin.py` / `stamp_sanitizer.py`)**: Cleans messy stamp titles into core `Subject` and `Additional Text`, strips leaked grades/catalog codes, and normalizes perforations, colors, and pre-decimal face values (`MANUAL`, scoped to `stamps`).
+      - **Catalog & Numista Enricher (`enrich_catalog.py`)**: Enriches coins with Spink, KM#, and Numista N# catalog codes and technical specifications using offline concordances and the Numista API (`MANUAL`, scoped to `coins`, `medals`, `tokens`).
       - **Event Hook Tester (`event_hook_tester.py`)**: Diagnostic script testing reactive event triggers and logging event metadata (`ON_ITEM_UPDATED`).
       - **Image Feature Indexer (`image_indexer.py`)**: Multi-threaded OpenCV feature extractor computing 64-bit DCT pHash, 64-bit gradient dHash, 64-bin 3D HSV color histograms, and ORB descriptors stored in SQLite (`image_index`, `ON_IMAGE_CHANGED`).
       - **Image Disk Exporter (`image_exporter.py`)**: Exports images from SQLite with SHA-256 deduplication and conflict resolution (`ON_IMAGE_CHANGED`).
@@ -1251,8 +1279,8 @@ You can configure tools via **Settings > Tools & Plugins**:
         - **NumisBids Auction Results** (`numisbids_to_omc.py`): Saved NumisBids coin & banknote results (KM#, Spink, RIC, Crawford, Sear, Pick, Friedberg, Yeoman, Davenport).
         - **Sixbid Auction Archive** (`sixbid_to_omc.py`): Saved Sixbid coin & banknote archives with European/Swiss price formats (`1.250 €`, `CHF 1'400`).
         - **Generic CSV / TSV** (`csv_to_omc.py`): Any custom sold-prices spreadsheet with auto-delimiter/header normalization and column-name overrides.
-      - *Additional extracted utilities for manual **Add Tool** registration:* `image_search_bridge.py`, `british_penny_fix.py`, `pre_decimal_converter.py`, and `enrich_catalog.py`.
-      - *Note*: If you ever modify these scripts and wish to revert to factory versions, click **Restore Plugin Files** in the Install Built-in Plugins dialog.
+      - *Additional extracted utilities for manual **Add Tool** registration:* `image_search_bridge.py`, `british_penny_fix.py`, and `pre_decimal_converter.py`.
+      - *Note*: If you ever modify these scripts and wish to revert to factory versions, click **Restore Default Files** in the **Plugin Library** dialog.
 
 ### Embedded Local API Server & Mobile Camera Bridge
 
@@ -1261,11 +1289,15 @@ Omnix embeds a zero-dependency local HTTP server (`JvmEmbeddedApiServer`) built 
 - **API Server & Service Credentials (`Settings > APIs`):** Toggle **Enable Local API Server**, customize TCP port, view bound LAN IP/URL, select the **Active Vision Provider** (`Auto`, **Google Gemini**, **Local Ollama**, or **OpenCode Go**), configure **Google Gemini AI**, **OpenCode Go / Zen** (API key, Base URL defaulting to `https://opencode.ai/zen/go/v1`, live `/models` dropdown), **Local Ollama** (URL + live `/api/tags` dropdown), and **Numista API** keys.
 - **QR Code Mobile Camera Bridge (`/camera`):** Clicking the Camera icon in the Catalog toolbar, Item Details header, or EZEntry opens a pairing QR code (`/camera` or `/camera?mode=clip&itemId=__ezentry__` with selectable LAN IP). Smartphones capture high-resolution photos over local HTTP without HTTPS certificates or companion installs.
 - **Local REST Endpoints:**
-  - `GET /api/status`: Server health, app version, LAN IP, active port, and currently active/EZEntry target item metadata.
+  - `GET /api/status`: Server health, app version, LAN IP, active port, currently active/EZEntry target item metadata, and active browser-clipper queue position (`queuePosition`, `queueTotal`, `hasNext`, `hasPrev`).
   - `GET /camera`: Serves the HTML5 mobile camera interface (supports `?itemId=` and EZEntry clipboard mode).
   - `POST /api/clip-image` / `POST /api/upload-photo`: Ingests image data (URL, base64, or multipart binary) into the active item, target `itemId`, or EZEntry specimen clipboard.
   - `POST /api/visual-search`: Executes native visual similarity search against the active database and broadcasts ranked matches to the desktop UI.
   - `POST /api/identify-stamp`: Submits image data to the active `VisionAiService` provider (Google Gemini, Local Ollama, or OpenCode Go) for denomination, country, year, and catalog number identification.
+  - `POST /api/open-item`: Local loopback bridge endpoint (non-web origin) that resolves an item by `inventoryItemId`, Storefront `sku`, or `referenceItemId`, brings Omnix to the foreground, and opens the item (optionally opening the edit dialog when `edit: true`).
+  - `POST /api/active-item/next` & `POST /api/active-item/prev`: Advances or rewinds the active browser-clipper item queue (synced with the Item Details screen), with optional `skipWithImages` and `requireExternalUrl` filters.
+  - `GET /api/colnect/lookup`: Local loopback bridge endpoint querying the active database by Colnect `url` or `colnectId` to check whether a Colnect item is already cataloged.
+  - `POST /api/colnect/clip-item`: Local loopback bridge endpoint that ingests or merges a single Colnect item directly from a browser clipper payload via `ColnectQuickJsImporter` (including catalog codes and images) and focuses Omnix.
   - `GET /api/sync/info`, `GET /api/sync/download`, `POST /api/sync/merge-deltas`: Peer-to-peer collection sync endpoints (see below).
 
 ### Peer-to-Peer Mobile Sync & Companion Mode
@@ -1299,7 +1331,7 @@ Omnix includes an event-driven automation coordinator (`ReportsAutomationCoordin
 #### Dual-Lens Configuration
 Automated triggers can be wired in two convenient places:
 1. **Contextual Lens (Report Editor)**: In **Reports > Edit Report**, use the **Automated Triggers (Run on Events)** checklist to attach the report directly to one or more events.
-2. **Central Matrix Lens (Settings > Tools & Automation)**: In **Settings > Tools**, the **Automated Report Triggers** card groups triggers by event type, allowing you to attach (`Add Report`) or detach (`[✕]`) reports across all categories at a glance.
+2. **Central Matrix Lens (Settings > Report Triggers)**: In **Settings > Report Triggers**, the **Automated Report Triggers** panel groups triggers by event type, allowing you to attach (`Add Report`) or detach (`[✕]`) reports across all categories at a glance.
 
 #### Supported Trigger Events
 - **Catalog Changed** (`CATALOG_CHANGED`): Fires whenever catalog items are imported or item metadata is edited.
@@ -1333,7 +1365,7 @@ To avoid the classic **Entity-Attribute-Value (EAV)** anti-pattern—which leads
 Category-specific and highly variable attributes are stored as JSON blobs in a standard SQLite `TEXT` column (e.g., the `details` column in `reference_item` and `custom_attributes` in `inventory_item`).
 
 #### Rules for the Hybrid Model
-1. **Searchable/Common Fields are Relational:** Fields that apply to almost all items and are frequently used for filtering, financial tracking, or sorting (like `issue_year`, `title`, `face_value`, `purchase_price`, `current_value`, `acquired_from`, `sold_price`, `sold_date`, `disposition_notes`) are promoted to standard, structured database columns.
+1. **Searchable/Common Fields are Relational:** Fields that apply to almost all items and are frequently used for filtering, financial tracking, or sorting (like `issue_year`, `title`, `subject`, `face_value`, `purchase_price`, `current_value`, `acquired_from`, `sold_price`, `sold_date`, `disposition_notes`) are promoted to standard, structured database columns.
 2. **Category Quirks are Documents:** Dynamic, category-specific properties (e.g. gum condition, coin luster, grading certifications) are packed into the JSON `details` or `custom_attributes` columns.
 3. **Targeted JSON Extraction:** When a specific dynamic field is needed frequently (e.g., sorting by year from a JSON blob), SQLite's `json_extract` function is used, optionally backed by an index (like `idx_reference_item_year`).
 
@@ -1382,13 +1414,14 @@ To eliminate redundant SQL joins and simplify query execution across screens, th
   - **`inventory_image_path`**: Path to the primary copy photo specifically (`db://image/{id}`).
   - **`all_inventory_images_string`**: Pipe-delimited list of all copy image URIs for fast list-level rendering.
   - Aggregated `quantity`, primary `location`, and a formatted `locations_string` (`location_id::location_name::quantity` delimited by `|||`).
+- **`inventory_lot_view`**: Aggregates `inventory_lot` records with member specimen counts (`items_count`, `owned_count`, `sold_count`, `for_sale_count`) alongside `total_allocated_cost`, `total_realized_proceeds`, and `total_current_value`.
 - **`category_summary_view`**: Summarizes total reference items, inventory items, owned counts, and wanted counts grouped per category.
 - **`printable_page_element_view`**: Denormalizes digital page elements with catalog reference item details for visual preview and Direct PDF compilation.
 - **`report_definition_view`**: Joins report definitions with category schemas to resolve human-readable category names, system template flags, and execution modes (`SINGLE_FILE`, `DIRECTORY_BUNDLE`).
 - **`country_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per country.
 - **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
 - **`location_view`**: Recursively resolves parent-child relationships into a full human-readable hierarchy path (`full_path`).
-- **`saved_dataset_view`**: Pairs saved search queries with category names and codes.
+- **`saved_filter_view`**: Pairs saved search filters and sort queries (`CATALOG` or `INVENTORY` target) with category names and codes.
 
 ### 5. Schema Initialization & System Reports Seeding
  
@@ -1411,7 +1444,9 @@ All items in the catalog are ultimately flattened into a single model called `Re
 
 Here are the primary internal fields stored on the core model:
 
-- `title`: The native title of the item.
+- `title`: Optional explicit title override for the item (when left blank, Omnix falls back to `derivedTitle`).
+- `subject`: Core depiction or commemorative subject of the item (`reference_item.subject`).
+- `derivedTitle`: Auto-synthesized title derived from core fields when `title` is omitted.
 - `categoryName`: Name of the category (e.g. "Coins").
 - `categoryCode`: Internal code for the category.
 - `countryName`: Full country name (e.g. "United States").
@@ -1430,6 +1465,11 @@ Here are the primary internal fields stored on the core model:
 ### Formula Variable Aliases
 
 To make formula creation intuitive, you do not need to memorize the internal model properties. Instead, the engine provides natural language aliases. When you wrap any of the following terms in `${...}`, they are automatically converted. The engine is **case-insensitive** and ignores underscores/spacing.
+
+#### Titles & Subjects
+- `${Title}` or `${Title Override}` → `title`
+- `${Subject}` or `${Depiction}` → `subject`
+- `${Derived Title}` → `derivedTitle`
 
 #### Country
 - `${Country}` or `${Country Name}` → `countryName`
@@ -1492,7 +1532,7 @@ If the formula requests a field that does not map to a core property (for exampl
 
 ---
 
-## Appendix C: Acknowledgments & Credits
+## 13. Appendix: Acknowledgments & Credits
 
 Omnix relies on the incredible work of the open-source community and third-party software developers. We proudly acknowledge the following projects:
 
@@ -1500,7 +1540,7 @@ Omnix relies on the incredible work of the open-source community and third-party
 - **SQLDelight** (Cash App)
 - **Koin Dependency Injection** (Insert-Koin)
 - **QuickJS Engine** (Fabrice Bellard) — Powering Colnect, OCF, custom JS importers, and exchange-rate parser scripts
-- **OpenPDF** — Powering native in-process vector PDF album page compilation
+- **Apache PDFBox** — Powering native in-process vector PDF album page compilation
 - **AlbumEasy** (Bundu Technology Ltd.) — External interchange format support
 - **Colnect** — Providing the massive, community-driven collectibles database that users can import.
 

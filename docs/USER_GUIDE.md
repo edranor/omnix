@@ -51,15 +51,18 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
    - [Adding Items to Pages](#adding-items-to-pages)
    - [Page Templates & Built-In Default](#page-templates--built-in-default)
    - [Compiling Printable PDFs](#compiling-printable-pdfs)
-9. [Running Reports & Want Lists](#9-running-reports--want-lists)
-   - [Inventory Manifests & Insurance Audits](#inventory-manifests--insurance-audits)
-   - [Exporting Your Want List](#exporting-your-want-list)
-   - [Viewing & Exporting Report Files](#viewing--exporting-report-files)
+9. [Running Reports & Publishing Collections](#9-running-reports--publishing-collections)
+   - [Curated Formats & Runtime Selection](#curated-formats--runtime-selection)
+   - [HTML Reports, Shells & Themes](#html-reports-shells--themes)
+   - [Viewing, Exporting & Report Controls](#viewing-exporting--report-controls)
 10. [Safeguarding Your Data (Backup & Restore)](#10-safeguarding-your-data-backup--restore)
     - [Creating a Backup](#creating-a-backup)
+    - [Automatic Backup on Application Exit](#automatic-backup-on-application-exit)
     - [Restoring from a Backup](#restoring-from-a-backup)
+    - [Exporting Data & Copyright Redaction](#exporting-data--copyright-redaction)
 11. [Settings & Preferences](#11-settings--preferences)
-    - [Currencies, Exchange Rates & Metal Spot Rates](#currencies-exchange-rates--metal-spot-rates)
+    - [Financials (Currencies & Exchange Rates)](#financials-currencies--exchange-rates)
+    - [Valuation Defaults, Metal Spot Rates & Marketplace Links](#valuation-defaults-metal-spot-rates--marketplace-links)
     - [Embedded Local API Server & AI Keys](#embedded-local-api-server--ai-keys)
     - [Custom Fonts](#custom-fonts)
     - [Workspace Folders vs. Physical Storage Locations](#workspace-folders-vs-physical-storage-locations)
@@ -125,12 +128,13 @@ Omnix uses on-demand pagination and lazy image loading, allowing databases to co
 * **OS Version**: Requires **iPadOS 16.0** or later (iPadOS 17.0+ recommended). ProMotion 120Hz displays on iPad Pro provide ultra-smooth scrolling.
 
 ### Creating or Switching Databases
-Omnix stores all your collection data in local, self-contained database files (`.db`). You can create separate databases for different collections (for example, *British Stamps* vs. *Ancient Roman Coins*).
+Omnix stores all your collection data in local, self-contained database files (`.db`). You can create separate databases for different collections (for example, *British Stamps* vs. *Ancient Roman Coins*). Both **Switch Database...** and **Delete Database...** are supported on **Desktop** as well as **iOS/iPadOS**.
 
 1. Open the side navigation drawer by clicking the **Menu icon (☰)** in the top-left corner.
 2. Under **Database**, select **Switch Database...**.
 3. To create a new database, click **New Database**, type a name, and press **Enter**.
 4. To switch to an existing database, simply click its card in the list.
+5. To remove an unused database, select **Database > Delete Database...** and confirm (databases containing active, reserved, or queued Storefront listings are protected from deletion).
 
 ### Navigating the App
 The navigation drawer gives you one-click access to all primary sections:
@@ -143,9 +147,10 @@ The navigation drawer gives you one-click access to all primary sections:
 | **Companion Mode** | Switch into the streamlined 4-tab mobile/bourse shell directly on your local database. |
 | **Collections (Sets / Page Sets / Page Templates)** | Group series/sets, design printable album pages, and manage `.omnix` templates. |
 | **Reports** | Run inventory manifests, financial gain/loss summaries, web showcases, and want lists. |
-| **Database** | Import/export data, bulk import images, back up/restore `.db` files, switch/delete databases, or run **Sync to Mobile...**. |
-| **Configuration > Reference Data / Advanced** | Curate Reference Data, Grading Schemas, Layout Blueprints, Import Overrides, and Transformation Rules. |
-| **Settings** | Configure General, Financials, Valuation, Selling, Locations, Tools, Reports, Report Triggers, APIs, Importers, and Transformation Rules. |
+| **Valuation Assistant** | Research market comps, maintain state catalog baselines, run batch valuation rules, and track portfolio value trends. |
+| **Database** | Import/export data, bulk import images, back up/restore `.db` files, switch/delete databases, or run **Sync to Mobile...** (Desktop) / **Pull from Desktop...** (Mobile). |
+| **Configuration (Reference Data / Grading Schemas / Advanced)** | Curate Reference Data and Grading Schemas, or expand **Advanced** for Layout Blueprints, Default Item Fields, Import Overrides, and Transformation Rules. |
+| **Settings** | Configure General, Financials, Valuation, Reports, Selling, Locations, Tools & Plugins, Report Triggers, APIs, Importers, and Transformation Rules. |
 
 ### Desktop Ergonomics & Keyboard Accelerators
 Omnix adheres to desktop ergonomics standards with responsive modal containers, pinned action footers, and native keyboard accelerators:
@@ -213,24 +218,29 @@ If you have unique items, unlisted varieties, or prefer typing your own descript
 1. Navigate to **Catalog** and select the target category (and optionally filter to a country/section to pre-fill them).
 2. Click the **More options (`⋮`)** button in the top-right corner of the Catalog toolbar and select **Add Catalog Item...**.
 3. Fill in the core details:
-   - **Title**: A clear description (e.g., *1936 KGV 1d Scarlet*).
+   - **Title (Optional / Override)**: Leave **Title** blank to use Omnix's auto-derived title (synthesized automatically from fields such as issue date and face value), or enter custom text to act as an explicit override (**Title (Override)**).
+   - **Subject**: Record the core depiction or commemorative subject (e.g., *Coronation*, *Queen Elizabeth II*, *Britannia*).
    - **Country & Issue Date**: The issuing country and year/date.
    - **Denomination & Face Value**: e.g., `1d` or `$1.50`.
    - **Catalog Code & Section**: Your preferred reference code (in the **Catalogs** tab, e.g. `SG 457`, `Scott 230`, `KM #12`) and optional direct section assignment (or let it match temporal date ranges automatically).
-   - **Images, Tags & Variants**: Optionally attach reference images, tags/themes, or variant links in their respective tabs.
+   - **Images, Tags & Variants**: Optionally attach reference images (including by drag-and-drop), tags/themes, or variant links in their respective tabs.
 4. Click **Add Item**.
 
-### Importing Data (Colnect, Omnix Backups & Spreadsheets)
+### Importing Data (Colnect, OCF, Omnix Backups & Spreadsheets)
 
 Omnix provides several pathways to bring collection data into your catalog:
 
 1. **Colnect Imports**:
    - On [Colnect](https://colnect.com), navigate to your category and export your list (or want list) as a CSV file.
    - In Omnix, place the CSV in your Imports folder (`~/Documents/Omnix/Data/Imports/`) or open **Database > Import Data...**.
-   - **Custom Folder Override**: While the import dialog defaults to your standard Imports folder, you can click **Browse...** (or **Choose Folder...** if empty) to select and import files from any custom directory on your system.
+   - **Custom Folder Override**: While the import dialog defaults to your standard Imports folder, you can click **Change Folder...** (or **Choose Different Folder...** if empty) to select and import files from any custom directory on your system.
    - Omnix automatically parses Colnect headers, creating reference items, countries, categories, and catalog codes with full metadata.
    - **Multi-Selection**: When selecting files from the import list, you can click individual files to toggle them, **Shift+Click** to select a contiguous range of years or batches (e.g. *GB 1937* through *GB 1952*), or **Ctrl/Cmd+Click** to toggle specific items.
-   - **Preconfigured Reference Data Overrides (Optional / Advanced)**: Omnix ships with built-in reference data defaults (such as `colnect_reference_data.json` and `stamps_reference_data.json`) that automatically configure default catalogs, short country names/codes, denominations, and starter locations on import. You can override any of these defaults by placing a matching `*_reference_data.json` file in `~/Documents/Omnix/Config/ReferenceData/` or using **Configuration > Import Overrides (Global)…** — see the [Advanced User Guide](ADVANCED_USER_GUIDE.md#best-practices-for-setting-up-a-new-database) for details.
+   - **Import Checkboxes**:
+     - **Include variants** *(checked by default)*: Uncheck to import only one main entry per Colnect item, skipping year, proof, and minor variants.
+     - **Skip existing items** *(unchecked by default)*: Keeps already-imported catalog items untouched so sanitizer output and manual edits are preserved.
+     - **Include sold inventory items** *(shown when an OCF `.json` file is selected; checked by default)*: Imports `SOLD` stock history into Inventory without buyer personal data.
+   - **Preconfigured Reference Data Overrides (Optional / Advanced)**: Omnix ships with built-in reference data defaults (such as `colnect_reference_data.json` and `stamps_reference_data.json`) that automatically configure default catalogs, short country names/codes, denominations, and starter locations on import. You can override any of these defaults by placing a matching `*_reference_data.json` file in `~/Documents/Omnix/Config/ReferenceData/` or using **Configuration > Advanced > Import Overrides (Global)…** — see the [Advanced User Guide](ADVANCED_USER_GUIDE.md#best-practices-for-setting-up-a-new-database) for details.
 
 2. **Omnix Data Exports (JSON / CSV)**:
    - CSV or JSON files previously exported from Omnix (`Source:Omnix`) can be imported directly back into any Omnix database, fully preserving custom attributes, references, and system settings.
@@ -280,7 +290,7 @@ Because Omnix includes an embedded **QuickJS engine**, `cleanItem` runs **direct
 
 ### Adding Photos & Images
 High-resolution photos can be attached to any item:
-- **Drag and Drop (Desktop)**: Drag image files directly from your computer file manager and drop them onto any item card in Gallery view, row in Table view, or the image area in Item Details.
+- **Drag and Drop (Desktop)**: Drag image files directly from your computer file manager and drop them onto any item card in **Gallery** or **Card** view, any row in **Table** view, across the **Item Details** screen (which highlights with drop-target border feedback), or directly inside modal dialogs (**Edit Item** and **Add Catalog Item**).
 - **Single Item**: Open the item's detail view, click the photo placeholder or **Add Photo**, and select an image file from your computer.
 - **Smartphone Camera Capture**: In the Item Details screen, tap the camera icon to reveal a pairing QR code. Scanning it with any smartphone on your local Wi-Fi opens an instant camera interface to snap high-resolution specimen photos and upload them directly to the active item without cables or app installations.
 - **Bulk Image Import**: If you have a folder of downloaded or scanned specimen photos named following the data source pattern `<source_name>-<source_ref>-<original_filename>.<ext>` (e.g. `colnect-12345678-front.jpg`), open **Database > Bulk Import Images...**.
@@ -328,7 +338,7 @@ Accurate condition tracking is vital for collectors:
 ### Physical Locations & Storage
 Keep track of where your collectibles live:
 - Manage your physical storage hierarchy under **Configuration > Reference Data -> Locations** (or via **Inventory -> Manage Locations** / inline location creation in EZEntry), for example `Living Room Safe > Album 1 > Page 12` or `Bank Vault > Box B`. *(Note: **Settings > Locations** configures filesystem folders on disk for databases, backups, templates, and plugins.)*
-- When allocating an inventory item, select its physical location from the dropdown.
+- When allocating a single item (**Inventory Allocation** dialog) or multiple items (**Bulk Add to Inventory** dialog), pick an existing location from the dropdown or click the inline **`+` (New Location)** button beside it to create a new storage location on the spot without leaving the dialog. **Quantity** sits cleanly in its own row directly beneath **Location** and displays integer counts.
 - Filter the Inventory screen by location whenever you want to inspect everything stored in a specific album, box, or tray.
 
 ### Financial Tracking: Cost, Value & Sales
@@ -565,7 +575,7 @@ Album page sets use layout templates written in the Omnix Page DSL (`.omnix`) to
 
 ## 9. Running Reports & Publishing Collections
 
-Omnix includes a versatile reporting and publishing engine designed to audit, value, and share your collection. With 16 pre-seeded templates, you can generate everything from printable insurance schedules and inventory audit sheets to web showcases and interactive web components.
+Omnix includes a versatile reporting and publishing engine designed to audit, value, and share your collection. With 15 pre-seeded templates, you can generate everything from printable insurance schedules and inventory audit sheets to web showcases and interactive web components.
 
 ### Curated Formats & Runtime Selection
 Every report supports curated output formats tailored to its data structure:
@@ -622,6 +632,20 @@ If you move to a new computer or wish to roll back changes:
 2. Select your previously saved `.db` backup file.
 3. Confirm the restoration. Omnix will load your backup data immediately.
 
+### Exporting Data & Copyright Redaction
+To share catalog data with another collector or transfer items between Omnix databases without exposing your personal inventory holdings:
+1. In the navigation drawer, select **Database > Export Data...**.
+2. Choose your **Export Scope** (**Current View** for your active country/section/search filter, or **All Items in \<Category\>**) and **Format**:
+   - **JSON** *(structured archive)*: Preserves full catalog metadata, reference data, layouts, and optional archive extras via **JSON Archive Options** (**Include Images**, **Include Saved Filters**, **Include Relevant Sets**, and **Include Section Definitions**).
+   - **CSV** *(tabular spreadsheet)*: Produces a spreadsheet-friendly file compatible with Excel, Google Sheets, or re-import into Omnix (images are not embedded in CSV).
+3. Review the **Copyright & Third-Party Data** toggles (all checked by default for full personal backups; applies to both JSON and CSV):
+   - **Include Catalog References**: Third-party catalog numbers (Scott, SG, Michel, KM, etc.).
+   - **Include External Source References**: Colnect IDs and external source URLs. When unchecked, Omnix replaces external IDs with opaque Omnix UUIDs so variant links remain intact for exported parents.
+   - **Include Descriptions & Notes**: Editorial prose descriptions and notes from third-party sources.
+   - **Include Catalog Guide Valuations** *(JSON only)*: Third-party catalog price baselines.
+4. For public sharing, click the one-click **Public Share Preset** button (which toggles to **Include All** when active) to exclude all copyright-sensitive third-party fields (plus images in JSON) at once.
+5. **Filename Cues**: Full exports keep standard names (`omnix_<category>_<scope>_<timestamp>.<ext>`), partially redacted exports append `_redacted`, and fully public-safe exports append `_public` so you can tell shareable files apart from personal archives at a glance.
+
 ---
 
 ## 11. Settings & Preferences
@@ -637,7 +661,7 @@ Under **Settings > Valuation**, configure app-wide **Replacement / Insurance Val
 - Fetched quotes are automatically converted into your default/base currency using your configured exchange rates, and you can manually edit, save, or clear any metal rate at any time.
 
 ### Embedded Local API Server & AI Keys
-Under **Settings > APIs**, configure Omnix's embedded HTTP server (for smartphone `/camera` photo capture, visual search, and Wi-Fi Mobile Sync, default port `8765`), select your **Active Vision Provider** (`Auto`, **Google Gemini**, **Local Ollama**, or **OpenCode Go**) for both **Item Image Search** and **Catalog Page Scanning**, enter API keys and default vision models (with live model dropdowns for Ollama—badged **Vision** vs. **Text-only**—and OpenCode), and manage **Numista API** credentials for EZEntry lookups. Recognition and page-scan accuracy depend on the chosen model; always select a vision-capable model suited to document/table reading (see [Choosing an AI Vision Model for Page Scanning](#valuation-assistant)).
+Under **Settings > APIs**, configure Omnix's embedded HTTP server (default port `8765`), which powers smartphone `/camera` photo capture, visual search, Wi-Fi Mobile Sync, local bridge item opening (`/api/open-item`), and browser clipper workflows (stepping through the active queue synced with Item Details via `/api/active-item/next` and `/api/active-item/prev`, plus Colnect lookup/single-item clipping via `/api/colnect/lookup` and `/api/colnect/clip-item`). You can also select your **Active Vision Provider** (`Auto`, **Google Gemini**, **Local Ollama**, or **OpenCode Go**) for both **Item Image Search** and **Catalog Page Scanning**, enter API keys and default vision models (with live model dropdowns for Ollama—badged **Vision** vs. **Text-only**—and OpenCode), and manage **Numista API** credentials for EZEntry lookups. Recognition and page-scan accuracy depend on the chosen model; always select a vision-capable model suited to document/table reading (see [Choosing an AI Vision Model for Page Scanning](#valuation-assistant)).
 
 ### Custom Fonts
 Under **Settings > Reports**, the **AlbumEasy / Page Typography & Custom Fonts** controls let you register TrueType (`.ttf`) or OpenType (`.otf`) fonts with two-letter aliases (`MY`, `G1`, etc.) for use across digital album pages, alongside report themes and confirmations.
@@ -647,7 +671,9 @@ Under **Settings > Reports**, the **AlbumEasy / Page Typography & Custom Fonts**
 - **Physical storage locations** (safes, binders, boxes, trays) are managed in **Configuration > Reference Data** or inside the **Inventory** screen.
 
 ### External Tools & Built-in Plugins
-Under **Settings > Tools & Plugins** (under *Advanced*), configure web searches, external binaries, and two-way JSON plugins. Omnix includes `manifest.json`-registered bundled plugins—including **Coin Data Sanitizer**, **Image Feature Indexer**, **Image Disk Exporter**, **Catalog Page Image Extractor**, **eBay Multi-Item Sold Search**, and standalone sold-price OMC converters for **eBay Sold**, **UPA**, **StampAuctionNetwork (SAN)**, **Delcampe**, **NumisBids**, **Sixbid**, and **Generic CSV/TSV**—ready for 1-click installation via **Install Built-in Plugin**.
+Under **Settings > Tools & Plugins** (under *Advanced*), configure web searches, external binaries, and two-way JSON plugins. Omnix includes `manifest.json`-registered bundled plugins—including **Coin Data Sanitizer**, **Stamp Data Sanitizer**, **Catalog & Numista Enricher**, **Image Feature Indexer**, **Image Disk Exporter**, **Catalog Page Image Extractor**, **eBay Multi-Item Sold Search**, and standalone sold-price OMC converters for **eBay Sold**, **UPA**, **StampAuctionNetwork (SAN)**, **Delcampe**, **NumisBids**, **Sixbid**, and **Generic CSV/TSV**—ready for 1-click installation via **Plugin Library**.
+- **Category Scoping (`Applies to Categories`)**: Scope any tool to specific categories (e.g., *Stamps* or *Coins*) or leave it set to *All Categories* so menus stay uncluttered.
+- **Keyboard Shortcuts**: Assign optional custom keyboard shortcuts (e.g., `Alt+B`, `Ctrl+Shift+G`, or `F8`) to launch tools quickly from item views, alongside the built-in **`Alt+O`** shortcut for **"Open in Browser"**.
 
 ### Data Transformation & Formatting Rules
 Located under **Settings > Transformation Rules** (or **Configuration > Advanced** in the drawer), you can inspect, customize, and re-apply automated formatting and parsing rules across existing collection items.

@@ -46,10 +46,12 @@ Or run via `unittest` discovery directly:
 python3 -m unittest discover -s plugin_tests/tests -p "test_*.py"
 ```
 
-To run tests against an installed or custom plugins directory instead of Compose Resources:
+To point the 4 core plugin tests (`test_british_penny_fix.py`, `test_event_hook_tester.py`, `test_image_indexer.py`, and `test_pre_decimal_converter.py`) at an installed or custom plugins directory instead of Compose Resources:
 
 ```bash
 OMNIX_PLUGINS_DIR="$HOME/Documents/Omnix/Config/Plugins" python3 plugin_tests/run_tests.py
 ```
 
-Additional standalone tooling tests for `coin_sanitizer.py`, `clean_migration_json.py`, and `enrich_catalog.py` live under `tools/` (`python3 tools/test_coin_sanitizer.py`, `python3 tools/test_enrich_catalog.py`).
+*(Note: `OMNIX_PLUGINS_DIR` is currently honored by those 4 core tests; the remaining 10 tests in `plugin_tests/tests/` resolve plugins directly from `shared/src/commonMain/composeResources/files/plugins`.)*
+
+Additional standalone tooling tests for `coin_sanitizer.py`, `clean_migration_json.py`, `enrich_catalog.py`, `image_exporter.py`, and `stamp_sanitizer.py` live under `tools/` (`python3 tools/test_coin_sanitizer.py`, `python3 tools/test_enrich_catalog.py`, `python3 tools/test_image_exporter.py`, `python3 tools/test_stamp_sanitizer.py`).

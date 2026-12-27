@@ -33,15 +33,12 @@ flowchart LR
 
 ## Codebase Audit Baseline
 
-- **Clean UI/Core boundary:** Only `../shared/src/commonMain/kotlin/org/edranor/omnix/core/utils/ImageMemoryCache.kt` and `ImageBitmapUtils.kt` import `androidx.compose` inside non-UI packages; both stay in `:shared`.
-- **3 direct `OmnixDatabase` leaks in UI:**
-  - `../shared/src/commonMain/kotlin/org/edranor/omnix/feature/settings/ui/SettingsScreen.kt`
-  - `../shared/src/commonMain/kotlin/org/edranor/omnix/feature/storefront/ui/StorefrontInventoryPanel.kt`
-  - `../shared/src/commonMain/kotlin/org/edranor/omnix/feature/settings/ui/tabs/SettingsStorefrontTab.kt`
-- **Synchronous repository methods:** Several methods in `ImageRepository` and `ReferenceItemsRepository` are non-`suspend`, which would block threads in a remote Ktor client.
-- **Content-addressed image BLOBs:** `../omnix-core/src/commonMain/sqldelight/org/edranor/omnix/database/Collectibles.sq` already stores `images(hash, image_data BLOB, rights_status)` keyed by SHA-256 `hash` (alongside `image_index` visual search BLOBs).
-- **Multi-database workspace:** `../desktopApp/src/main/kotlin/org/edranor/omnix/AppOrchestrator.kt` manages multiple `.db` files in a workspace directory, including Storefront deletion locks (`inventory_item_storefront`).
-- **Existing embedded HTTP surface:** `../shared/src/jvmMain/kotlin/org/edranor/omnix/feature/api/JvmEmbeddedApiServer.kt` already exposes `/api/status`, `/api/clip-image`, `/api/upload-photo`, `/camera`, `/api/identify-stamp`, `/api/visual-search`, and `/api/sync/*`.
+- **Clean UI/Core boundary:** Only `shared/src/commonMain/kotlin/org/edranor/omnix/core/utils/ImageMemoryCache.kt` and `ImageBitmapUtils.kt` import `androidx.compose` inside non-UI packages; both stay in `:shared`.
+- **Direct `OmnixDatabase` UI leaks eliminated (0 remaining in `shared/src/commonMain/kotlin/`):** The 3 legacy UI leaks (`SettingsScreen.kt`, `StorefrontInventoryPanel.kt`, `SettingsStorefrontTab.kt`) have been refactored off `OmnixDatabase` and now route through repositories / `WarehouseEngine`.
+- **Synchronous repository methods (partially migrated):** `ImageRepository.getImageByOriginalFilename` has been converted to `suspend`, while `getImagesListForReferenceItem`, `insertImage`, and several `ReferenceItemsRepository` sync helpers remain non-`suspend` and would block threads in a future remote Ktor client.
+- **Content-addressed image BLOBs:** `omnix-core/src/commonMain/sqldelight/org/edranor/omnix/database/Collectibles.sq` already stores `images(hash, image_data BLOB, rights_status)` keyed by SHA-256 `hash` (alongside `image_index` visual search BLOBs).
+- **Multi-database workspace:** `desktopApp/src/main/kotlin/org/edranor/omnix/AppOrchestrator.kt` manages multiple `.db` files in a workspace directory, including Storefront deletion locks (`inventory_item_storefront`).
+- **Existing embedded HTTP surface:** `shared/src/jvmMain/kotlin/org/edranor/omnix/feature/api/JvmEmbeddedApiServer.kt` already exposes `/api/status`, `/api/clip-image`, `/api/upload-photo`, `/camera`, `/api/identify-stamp`, `/api/visual-search`, `/api/sync/*`, `/api/open-item`, `/api/active-item/next`, `/api/active-item/prev`, `/api/colnect/lookup`, and `/api/colnect/clip-item`.
 
 ---
 
@@ -51,8 +48,8 @@ flowchart LR
 
 1. **Eliminate UI-to-DB leaks:**
    - Refactor `SettingsScreen.kt`, `StorefrontInventoryPanel.kt`, and `SettingsStorefrontTab.kt` to remove `koinInject<OmnixDatabase>()` and go through `StorefrontRepository` / `WarehouseEngine`.
-2. **Make repository contracts remote-safe (`suspend` / `Flow`):**
-   - Audit all 26 repository interfaces and convert synchronous non-`Flow` methods (e.g., `getImagesListForReferenceItem`, `getImageByOriginalFilename`, `insertImage`, `getReferenceItemByIdSync`, and natural-key/source lookup helpers) to `suspend`, or internalize import-only lookup helpers inside server-side batch commands.
+2. **Make repository contracts remote-safe (`suspend` / `Flow`) — Partially Implemented:**
+   - `ImageRepository.getImageByOriginalFilename` is now `suspend`, while `getImagesListForReferenceItem`, `insertImage`, and several `ReferenceItemsRepository` sync helpers remain non-`suspend`; remaining sync methods should be converted to `suspend` or internalized inside server-side batch commands before enabling Phase 3 remote transport.
 3. **Create `:omnix-core` (KMP: `jvm`, `android`, `iosArm64`, `iosSimulatorArm64` — zero Compose dependencies):**
    - Move `OmnixDatabase` (`.sq` schemas), `DatabaseMigrationManager.kt`, domain models, `domain/query`, `core/eventbus`, `core/serialization`, `importer`/`exporter`, and all 26 repository interfaces + SQLDelight implementations into `:omnix-core`.
    - Keep Compose-dependent `ImageMemoryCache.kt` and `ImageBitmapUtils.kt` in `:shared`.
@@ -69,7 +66,7 @@ flowchart LR
 > - **Compose-free resource loading:** Introduced `BundledResources` (`omnix-core/src/commonMain/kotlin/org/edranor/omnix/core/resources/BundledResources.kt`) with a JVM classpath fallback for headless tests/daemons; `:shared` registers `Res.readBytes` at startup (`App.kt`, `CompanionApp.kt`, `OmnixApplication.kt`, `MainViewController.kt`).
 > - **Headless blob cache:** Split raw byte-array caching into `BlobMemoryCache` in `:omnix-core`, with Compose's `ImageMemoryCache` in `:shared` delegating blob operations to it.
 > - **Workspace port:** `AppOrchestrator` implements `WarehouseWorkspaceService`, providing multi-DB listing, Storefront deletion lock checks, and safe deletion through `WarehouseEngine.workspace`.
-> - **Headless test suite:** `:omnix-core` hosts 158 headless test suites (`commonTest` + `jvmTest`, including `LocalWarehouseEngineTest`), running with zero Compose runtime.
+> - **Headless test suite:** `:omnix-core` hosts 175 headless test suites (`commonTest` + `jvmTest`, including `LocalWarehouseEngineTest`), running with zero Compose runtime.
 
 ---
 
@@ -85,7 +82,7 @@ flowchart LR
    - **Auth & Health:** Bearer token auth (suitable for Tailscale or HTTPS reverse-proxy deployments) and `/api/v1/health` + `/api/v1/capabilities`.
 2. **Create `:omnix-daemon` (JVM executable / Docker-friendly):**
    - Depends on `:omnix-core` and manages a workspace directory of SQLite warehouses (`LocalWarehouseEngine` per open DB, enforcing SQLite WAL mode and single-writer discipline).
-   - **Unify existing `JvmEmbeddedApiServer` routes:** Host `/api/status`, `/api/clip-image`, `/api/upload-photo`, `/camera`, `/api/identify-stamp`, `/api/visual-search`, and `/api/sync/*` inside `:omnix-daemon` so mobile cameras, Chrome Clipper, and mobile sync pair directly with the always-on server (while desktop in Local mode keeps its embedded server unchanged).
+   - **Unify existing `JvmEmbeddedApiServer` routes:** Host `/api/status`, `/api/clip-image`, `/api/upload-photo`, `/camera`, `/api/identify-stamp`, `/api/visual-search`, `/api/sync/*`, `/api/open-item`, `/api/active-item/next`, `/api/active-item/prev`, `/api/colnect/lookup`, and `/api/colnect/clip-item` inside `:omnix-daemon` so mobile cameras, Chrome Clipper, and mobile sync pair directly with the always-on server (while desktop in Local mode keeps its embedded server unchanged).
    - Designed to run co-located with `:backoffice-daemon` on the same host so BackOffice retains fast local SQLite access.
 3. **Verification:** Integration test suite spinning up `:omnix-daemon` against temp warehouse DBs and exercising RPC, warehouse management, SSE events, and migrated `ApiServer` routes.
 
@@ -95,7 +92,7 @@ flowchart LR
 
 **Goal:** Allow Omnix Desktop, Android, and iOS GUIs to operate as thin clients against `:omnix-daemon`.
 
-1. **Implement `RemoteWarehouseEngine` using Ktor Client** (already configured for JVM, Android, and iOS in `../shared/build.gradle.kts`):
+1. **Implement `RemoteWarehouseEngine` using Ktor Client** (already configured for JVM, Android, and iOS in `shared/build.gradle.kts`):
    - Implements `WarehouseEngine` and all 26 repository interfaces over `/api/v1/warehouses/{db}/rpc`.
    - Subscribes to the daemon SSE change-feed (with automatic reconnect + cursor catch-up) to re-emit affected `Flow`s transparently to ViewModels.
    - Delegates batch imports, exports, and visual search directly to the daemon.

@@ -28,7 +28,7 @@ Clean Pre-Sanitized omnix_common_v1 Feeds (PII-free, scoped sections/sets, exact
 
 ---
 
-## Step 1 & Step 2: Extract and Sanitize (`../tools/run_migration_pipeline.sh`)
+## Step 1 & Step 2: Extract and Sanitize (`tools/run_migration_pipeline.sh`)
 
 Run the end-to-end migration and sanitization script from the Omnix repository root (setting `COINS_PROJECT` to your legacy Drupal project directory; defaults to `../coins`):
 
@@ -36,7 +36,7 @@ Run the end-to-end migration and sanitization script from the Omnix repository r
 COINS_PROJECT=/path/to/drupal-project ./tools/run_migration_pipeline.sh
 ```
 
-`../tools/run_migration_pipeline.sh` executes two stages automatically:
+`tools/run_migration_pipeline.sh` executes two stages automatically:
 
 ### 1. Drupal Extraction
 
@@ -53,7 +53,7 @@ Outputs written to `$COINS_PROJECT/export/`:
 
 ### 2. Pre-Import OCF Sanitization
 
-Each of the four category OCF files (`coins_coins.json`, `coins_banknotes.json`, `coins_stamps.json`, `coins_medals_tokens.json`) is cleaned atomically in-place (via temporary file + atomic `os.replace`) by `../tools/clean_migration_json.py` and `tools/coin_sanitizer.py`:
+Each of the four category OCF files (`coins_coins.json`, `coins_banknotes.json`, `coins_stamps.json`, `coins_medals_tokens.json`) is cleaned atomically in-place (via temporary file + atomic `os.replace`) by `tools/clean_migration_json.py` and `tools/coin_sanitizer.py`:
 
 - **Item normalization (`CoinSanitizer.sanitize_batch`):** Resolves real countries and removes legacy pseudo-countries (`COIN SETS / CASED ITEMS`, `BULK LOTS`, `BULK COLLECTIONS`), normalizes denominations, face values, inscriptions, and years, keeps `GB_MONARCH_SECTIONS` scoped to `Great Britain` in `Coins`, maps sets and bulk lots to `Coins`-only specialty sections (`Proof & Mint Sets`, `Bulk Lots & Accumulations`), and clears spurious monarch or specialty section assignments on non-GB or non-Coin items.
 - **Zero-price guard:** Downgrades `FOR_SALE` items with missing or `<= 0` `sell_price` to `OWNED`.
@@ -78,7 +78,7 @@ python3 tools/clean_migration_json.py --input raw.json --output clean.json
 node tools/ocf_to_omnix.js --input clean.json --output native_preview.json
 ```
 
-Or pass explicit file arguments to `../tools/run_migration_pipeline.sh`:
+Or pass explicit file arguments to `tools/run_migration_pipeline.sh`:
 
 ```bash
 ./tools/run_migration_pipeline.sh <input.json> [output.json] [omnix_active.json] [backoffice_orders.json]
@@ -101,7 +101,7 @@ Or pass explicit file arguments to `../tools/run_migration_pipeline.sh`:
    - **Unchecked:** Imports all items (active + sold) into the reference catalog (`reference_item`), while creating physical `inventory_item` records only for active stock (`FOR_SALE`, `OWNED`, etc.).
 5. **Strict validation & 1:1 ingestion pipeline:**
    - **Format detection (`OcfQuickJsImporter.isOcfFormat`, `SelectFileDialog.detectOcfFileFast`):** Requires explicit `"format"` (`"omnix_common_v1"` or `"omnix_catalog_v1"`) and rejects native Omnix archives containing `dbSchemaVersion`.
-   - **Fail-fast OCF validation (`OcfScript.kt` / `../tools/ocf_to_omnix.js`):** Validates header counts, unique trimmed item IDs (`sku`, `source_ref`, `drupal_nid`, `id`, plus `catalog_codes` exception for `src_colnect`), item identifiability, absence of pseudo-countries, valid integer years (`1000..9999`), valid ISO dates (`YYYY-MM-DD`), valid inventory statuses, non-negative prices, `quantity >= 1`, matching categories on `sections`/`sets`, declared section/set references, and valid `member_skus`. Any validation error aborts that file before writing any rows to SQLite and surfaces the error list in `ImportResult.errors`.
+   - **Fail-fast OCF validation (`OcfScript.kt` / `tools/ocf_to_omnix.js`):** Validates header counts, unique trimmed item IDs (`sku`, `source_ref`, `drupal_nid`, `id`, plus `catalog_codes` exception for `src_colnect`), item identifiability, absence of pseudo-countries, valid integer years (`1000..9999`), valid ISO dates (`YYYY-MM-DD`), valid inventory statuses, non-negative prices, `quantity >= 1`, matching categories on `sections`/`sets`, declared section/set references, and valid `member_skus`. Any validation error aborts that file before writing any rows to SQLite and surfaces the error list in `ImportResult.errors`.
    - **1:1 database import (`OmnixJsonImporter.kt`):**
      - Resolves default catalog publishers from `default_catalogs` first (e.g., `SPINK` for Great Britain Coins, `KM` for world Coins, `P` for Banknotes, `SG`/`Sn` for Stamps), without forcing default publishers onto unrecognized categories such as `Medals & Tokens`.
      - Saves `Great Britain` monarch `TEMPORAL` sections with country scope and specialty sections (`Proof & Mint Sets`, `Bulk Lots & Accumulations`) with `All Countries` (`countryId = null`) scope, deduplicated per category.
@@ -109,7 +109,7 @@ Or pass explicit file arguments to `../tools/run_migration_pipeline.sh`:
      - Preserves titles, `additionalText`/notes, and inventory storage locations verbatim. `FOR_SALE` items missing required sale fields or images (when the archive uses images) are held in `FOR_SALE_INVALID` for manual review rather than discarded.
      - Rejects unrecognized `InventoryStatus` values instead of defaulting to `OWNED`, and logs section/set category or membership errors.
 
-*(For ad-hoc post-import cleanup of individual items inside Omnix Desktop, the matching Python sanitizer is also bundled at `../shared/src/commonMain/composeResources/files/plugins/coin_sanitizer.py`.)*
+*(For ad-hoc post-import cleanup of individual items inside Omnix Desktop, the matching Python sanitizer is also bundled at `shared/src/commonMain/composeResources/files/plugins/coin_sanitizer.py`.)*
 
 ---
 
@@ -123,11 +123,11 @@ Or pass explicit file arguments to `../tools/run_migration_pipeline.sh`:
 
 ## Step 5: Optional Post-Import Catalog Enrichment
 
-Enrich imported reference coins with Spink / KM# catalog references, metal composition, weight, diameter, edge, and mintage using `../tools/enrich_catalog.py`:
+Enrich imported reference coins with Spink / KM# catalog references, metal composition, weight, diameter, edge, and mintage using `tools/enrich_catalog.py`:
 
 ```bash
 # Fast offline concordance pass (no external API calls)
 python3 tools/enrich_catalog.py --db ~/Documents/Omnix/Data/Databases/coins.db --offline-only
 ```
 
-Omit `--offline-only` (or add `--dry-run` first) to query and cache remote catalog metadata politely with rate limiting and backoff.
+Omit `--offline-only` (or add `--mode dry-run` first) to query and cache remote catalog metadata politely with rate limiting and backoff.

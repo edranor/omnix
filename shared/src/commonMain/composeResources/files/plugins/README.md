@@ -54,15 +54,17 @@ Plugins can request reports to be generated automatically upon completion by dec
 
 ---
 
-## Bundled Built-in Plugins (1-Click Install)
+## Bundled Built-in Plugins (1-Click Enable)
 
 Omnix comes bundled with core plugins stored in application resources. On application startup, Omnix automatically extracts them to your local `Documents/Omnix/Config/Plugins/` directory without overwriting local modifications.
 
 To activate any of the plugins registered in `manifest.json`:
 1. Open **Settings > Tools & Plugins** (under *Advanced*).
-2. Click **Install Built-in Plugin**.
-3. Click **Install** next to the desired tool:
-   - **Coin Data Sanitizer (`coin_sanitizer_plugin.py` / `coin_sanitizer.py`)**: Standardizes messy titles, corrects denomination typos (e.g. `pennyd` &rarr; `Penny`, `2'6` &rarr; `2/6`), scopes GB monarch/specialty sections, and calculates pre-decimal face values.
+2. Click **Plugin Library**.
+3. Click **Enable** next to the desired tool:
+   - **Coin Data Sanitizer (`coin_sanitizer_plugin.py` / `coin_sanitizer.py`)**: Standardizes messy titles, corrects denomination typos (e.g. `pennyd` &rarr; `Penny`, `2'6` &rarr; `2/6`), scopes GB monarch/specialty sections, and calculates pre-decimal face values. Scoped to `coins`, `medals`, and `tokens`.
+   - **Stamp Data Sanitizer (`stamp_sanitizer_plugin.py` / `stamp_sanitizer.py`, `builtin_stamp_sanitizer`)**: Cleans messy stamp titles into core Subject and Additional Text, strips leaked grades/catalog codes, and normalizes perforations, colors, and pre-decimal face values (`MANUAL` hook, scoped to `stamps`).
+   - **Catalog & Numista Enricher (`enrich_catalog.py`, `builtin_catalog_enricher`)**: Enriches coins with Spink, KM#, and Numista N# catalog codes and technical specifications using offline concordances and the Numista API (`MANUAL` hook, scoped to `coins`, `medals`, and `tokens`).
    - **Event Hook Tester (`event_hook_tester.py`)**: Tests reactive event triggers (`ON_ITEM_UPDATED`) and inspects event metadata and database item records.
    - **Image Feature Indexer (`image_indexer.py`)**: Multi-threaded OpenCV feature extractor computing 64-bit DCT pHash, 64-bit gradient dHash, 64-bin 3D HSV color histograms, and ORB keypoint descriptors stored in SQLite (`image_index`). Automatically triggered on `ON_IMAGE_CHANGED`.
    - **Image Disk Exporter (`image_exporter.py`)**: Exports images stored in the SQLite database to an external folder (default: `~/OmnixImages`) with SHA-256 deduplication and configurable conflict handling (`--conflict=overwrite`, `backup`, or `skip`). Automatically triggered on `ON_IMAGE_CHANGED` (or run manually with `--all`).
@@ -80,13 +82,12 @@ To activate any of the plugins registered in `manifest.json`:
    - **Generic CSV / TSV to OMC Converter (`csv_to_omc.py`, uses `omc_common.py` + `ebay_catalog_common.py`)**: Universal spreadsheet-to-OMC converter (`OMC_EXTRACTOR` hook) with automatic delimiter & header alias detection, explicit column-name overrides, and automatic stamp/coin fallback parsing.
 
 ### Additional Bundled Utility Scripts (Manual Tool Registration)
-The following scripts are also extracted to `Documents/Omnix/Config/Plugins/` for manual configuration under **Settings > Tools > Add Tool**:
+The following scripts are also extracted to `Documents/Omnix/Config/Plugins/` for manual configuration under **Settings > Tools & Plugins > Add Tool**:
 - **`image_search_bridge.py`:** External Python visual search bridge using OpenCV feature extraction.
 - **`british_penny_fix.py`:** Batch standardizer for British Queen Victoria penny denominations and catalog designations.
 - **`pre_decimal_converter.py`:** Standalone normalizer for historical British notation (`2'6s` &rarr; `2/6`, `6p` &rarr; `6d`, `10s` &rarr; `10/-`) and numeric pence (`face_value_num`).
-- **`enrich_catalog.py`:** Standalone catalog metadata & numismatic specification enrichment script.
 
-If you ever wish to revert any bundled scripts to factory defaults, click **Restore Plugin Files** in the same dialog.
+If you ever wish to revert any bundled scripts to factory defaults, click **Restore Default Files** in the **Plugin Library** dialog.
 
 ---
 
@@ -125,7 +126,7 @@ Inside the `samples/` directory and plugins root:
 
 To register your own custom plugin (such as the Node.js sample) manually:
 
-1. **Open Omnix Settings**: Navigate to **Settings > Tools**.
+1. **Open Omnix Settings**: Navigate to **Settings > Tools & Plugins**.
 2. **Add a New Tool**: Click the **Add Tool** button.
 3. **Configure the Tool**:
    - **Name**: Enter a human-readable name for your tool (e.g., `Node.js Sample Plugin`).

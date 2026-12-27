@@ -5,6 +5,24 @@ All notable changes to Omnix will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-27
+
+### Added
+- **Export Copyright & Third-Party Redaction**: Added granular copyright/third-party redaction toggles (`ExportRedactionOptions`) and a one-click **Public Share Preset** in `ExportDialog` for CSV and JSON exports, opaque Omnix UUID variant hierarchy remapping when external source references are excluded, and automatic `_public` / `_redacted` filename cues.
+- **Manual Catalog Item Creation**: Added `Add Catalog Item...` to the Catalog overflow menu (`CreateCatalogItemDialog` / `CreateReferenceItemUseCase`) and made **Title** optional when creating or editing catalog items.
+- **Inline Storage Location Creation**: Added `QuickAddLocationDialog` (`New Location`) directly inside the Inventory Allocation and Bulk Add to Inventory dialogs so new locations can be created without losing form state.
+- **Tutorial Videos**: Added YouTube tutorial video links (Installation, Importing Catalog Data, Importing Images, Backup and Restore, and Inventory I) to `README.md`.
+
+### Changed
+- **Inventory Allocation Layout & Quantity Formatting**: Placed the Quantity field on its own row below Location and the inline Add button in `InventoryLocationQuantitySection`, and formatted integer quantities cleanly without trailing decimals.
+- **AlbumEasy Attribution**: Credited AlbumEasy to Bundu Technology Ltd. in `AboutDialog`, `README.md`, and `docs/ADVANCED_USER_GUIDE.md`.
+- **Documentation Refresh**: Synchronized `README.md`, user/developer/category/migration guides, `SYSTEM_TEST_CHECKLIST.md`, `THIRD_PARTY_LICENSES.md`, and plugin/extension READMEs with the `1.1.0` codebase.
+
+### Fixed
+- **Export Variant Roots & CSV Option Isolation**: Handled self-referential variant root references during export sanitization and isolated the JSON-only `Include Images` toggle from CSV export redaction state and filename cues.
+- **Desktop Modal Image Drag-and-Drop & Scroll Restoration**: Fixed external image drag-and-drop over modal dialogs (`DesktopExternalDropBridge`) and preserved catalog scroll position across navigation.
+- **Native Desktop Directory Picker**: Prevented falling back to a Swing dialog when cancelling the native desktop directory picker and resolved default directory paths against the user's home directory.
+
 ## [1.0.1] - 2026-12-21
 
 ### Added
@@ -23,5 +41,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial stable release of Omnix.
 
+[1.1.0]: https://github.com/edranor/omnix/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/edranor/omnix/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/edranor/omnix/releases/tag/v1.0.0

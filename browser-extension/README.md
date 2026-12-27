@@ -5,7 +5,7 @@ Adds one-click **Edit in Omnix** buttons to any `omnix-storefront` item page and
 ## Prerequisites
 
 1. Run **Omnix Desktop** (`omnix`).
-2. Ensure the **Local API Server** is enabled in Omnix Settings (default port `8765`).
+2. Ensure the **Local API Server** is enabled in **Settings > APIs** (under *Advanced*; default port `8765`).
 
 ## Install (Unpacked)
 
@@ -17,6 +17,7 @@ Adds one-click **Edit in Omnix** buttons to any `omnix-storefront` item page and
 ### Firefox
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on…** and select `browser-extension/manifest.json`.
+   - *Note:* `browser-extension/manifest.json` currently declares `background.service_worker` (Chromium MV3) without `background.scripts`, so loading it as a temporary add-on in Firefox requires a Firefox build with MV3 service worker support (or adding a `background.scripts` entry in `manifest.json`).
 
 ## Usage
 

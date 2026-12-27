@@ -20,13 +20,13 @@ By submitting a Pull Request to this repository, you agree to grant the project 
 3. **Strict Unit Testing Requirement**: Whenever you add a feature or fix a data transformation, parsing, or business logic bug, you MUST write or update a corresponding unit test to lock behavior in place.
 4. Ensure the test suite passes (`./gradlew :omnix-core:jvmTest :shared:jvmTest :desktopApp:test`).
 5. Ensure code styling and static analysis pass (`./gradlew ktlintCheck detekt` or `./gradlew ktlintFormat`).
-6. If you've changed APIs, architecture, or features, update `README.md`, `docs/DEVELOPER_GUIDE.md`, and `docs/USER_GUIDE.md`.
+6. If you've changed APIs, architecture, or features, update `README.md`, `docs/DEVELOPER_GUIDE.md`, `docs/USER_GUIDE.md`, and `docs/ADVANCED_USER_GUIDE.md`.
 7. Issue that pull request.
 
 ## Setting up the Development Environment
 
 Omnix is built with Kotlin Multiplatform.
-- **Android**: Can be run via `./gradlew :androidApp:assembleDebug` or directly in Android Studio.
+- **Android**: Can be run via `./gradlew :androidApp:assembleDebug` (or flavor-specific tasks `./gradlew :androidApp:assembleFullDebug` and `./gradlew :androidApp:assembleCompanionDebug`) or directly in Android Studio.
 - **Desktop**: Can be run via `./gradlew :desktopApp:run` or IntelliJ IDEA.
 - **iOS**: Requires a macOS environment. Open the `iosApp` directory in Xcode.
 - **Running Tests**: Run `./gradlew :omnix-core:jvmTest :shared:jvmTest :desktopApp:test` (or `./gradlew check`).

@@ -19,7 +19,7 @@ This document outlines the architectural patterns, technologies, and structural 
    - [Handling Dynamic Attributes](#handling-dynamic-attributes)
    - [Hybrid Settings Architecture](#hybrid-settings-architecture)
    - [Database Views in SQLDelight](#database-views-in-sqldelight)
-   - [Schema Initialization & System Reports Seeding (`DatabaseMigrationManager`)](#schema-initialization--system-reports-seeding-databasemigrationmanager)
+   - [Schema Initialization & Startup Reconciliation (`DatabaseMigrationManager`)](#schema-initialization--startup-reconciliation-databasemigrationmanager)
 6a. [Reference Data Seeding & Import Overrides](#6a-reference-data-seeding--import-overrides)
 6b. [Per-Category Inventory Schemas](#6b-per-category-inventory-schemas)
    - [Inventory Dynamic Querying](#inventory-dynamic-querying)
@@ -37,13 +37,14 @@ This document outlines the architectural patterns, technologies, and structural 
    - [Data Layer & Relational Financial Fields](#data-layer--relational-financial-fields)
    - [Realized & Unrealized Calculations](#realized--unrealized-calculations)
    - [Storage Location Validation Logic](#storage-location-validation-logic)
-6g. [QuickJS Embedded Importer & OCF Architecture](#6g-quickjs-embedded-importer-architecture)
+6g. [QuickJS Embedded Importer & OCF Architecture](#6g-quickjs-embedded-importer--ocf-architecture)
    - [Component Structure](#component-structure)
    - [The JavaScript Importer Contract](#the-javascript-importer-contract)
    - [Critical Synchronization Requirement](#critical-synchronization-requirement)
    - [Concurrency & Lifecycle](#concurrency--lifecycle)
    - [Reference Data Setup for Colnect Imports](#reference-data-setup-for-colnect-imports)
    - [Pre-Decimal Currency Converter Plugin (`pre_decimal_converter.py`)](#pre-decimal-currency-converter-plugin-pre_decimal_converterpy)
+   - [Export Redaction & Privacy Pipeline (`ExportItemSanitizer`)](#export-redaction--privacy-pipeline-exportitemsanitizer)
 6h. [EZEntry Rapid Intake Subsystem (`ezentry`)](#6h-ezentry-rapid-intake-subsystem-ezentry)
 6i. [Four-App Omnix Commerce Ecosystem & Storefront Selling (`feature/storefront`)](#6i-four-app-omnix-commerce-ecosystem--storefront-selling-featurestorefront)
 7. [UI Best Practices & "God Files"](#7-ui-best-practices--god-files)
@@ -86,7 +87,7 @@ This document outlines the architectural patterns, technologies, and structural 
 15. [Embedded Local API Server & Mobile Camera Bridge](#15-embedded-local-api-server--mobile-camera-bridge)
     - [Architecture & Components](#architecture--components)
     - [REST API Endpoints](#rest-api-endpoints)
-15b. [Peer-to-Peer Mobile Sync Engine (`feature/sync`) & Companion Dual-Shell (`companion`)](#15b-peer-to-peer-mobile-sync-engine-featuresync)
+15b. [Peer-to-Peer Mobile Sync Engine (`feature/sync`) & Companion Dual-Shell (`companion`)](#15b-peer-to-peer-mobile-sync-engine-featuresync--companion-dual-shell-companion)
     - [Architectural Components & Endpoints](#1-architectural-components)
     - [Companion 4-Tab Shell vs. In-App Companion Mode](#companion-4-tab-shell-vs-in-app-companion-mode)
 16. [Build & Packaging Prerequisites](#16-build--packaging-prerequisites)
@@ -109,7 +110,7 @@ Omnix is a modern, cross-platform application built using the latest Kotlin ecos
 * **Koin:** A lightweight dependency injection framework used to wire Repositories and ViewModels.
 * **Coroutines & Flow:** Asynchronous operations and reactive state management (`StateFlow`, `SharedFlow`).
 * **Omnix DSL (ODSL):** The multiplatform report and album domain-specific language engine used for multi-target reporting, album generation, and web publishing.
-* **OpenPDF & Omnix Page DSL:** In-process vector PDF generation engine for album pages, coupled with the typed Omnix Album AST and bidirectional AlbumEasy emitter.
+* **Apache PDFBox & Omnix Page DSL:** In-process vector PDF generation engine for album pages (Apache PDFBox 3.0 on JVM/Desktop), coupled with the typed Omnix Album AST and bidirectional AlbumEasy emitter.
 
 ---
 
@@ -120,7 +121,7 @@ Omnix strictly adheres to **Clean Architecture** principles and enforces a compi
 - **`:omnix-core` (Headless Core — Zero Compose Dependencies):** Owns SQLDelight (`OmnixDatabase` `.sq` schemas and `DatabaseMigrationManager`), the `WarehouseEngine` service port (`LocalWarehouseEngine`), all 26 repository interfaces + SQLDelight implementations, pure domain models, query parsers, importers/exporters, `BundledResources`, and `BlobMemoryCache`.
 - **`:shared` (Compose UI & Presentation):** Depends on `:omnix-core` (`api(project(":omnix-core"))`) and owns Compose UI screens, ViewModels, Koin DI wiring (`AppModule.kt`), `ImageMemoryCache` / `ImageBitmapUtils`, `ComposeBundledResources`, and platform UI bridges. UI screens must never inject `OmnixDatabase` directly.
 
-Within `:omnix-core` and `:shared`, code is modularized by **Feature** (e.g., `catalog`, `inventory`, `referencedata`, `reports`, `settings`, `storefront`, `sync`), and each feature is further divided into strict architectural layers:
+Within `:omnix-core` and `:shared`, code is modularized by **Feature** (e.g., `ai`, `catalog`, `inventory`, `notes`, `referencedata`, `reports`, `settings`, `storefront`, `sync`, `valuation`, plus `api` in `:shared`), and each feature is further divided into strict architectural layers:
 
 ### The Layers (Dependency Rule)
 
@@ -155,7 +156,7 @@ Dependencies always point *inward*. The UI knows about the Presentation layer, t
 ### Repository Interface Abstraction
 
 All 26 repositories registered in `repositoryModule` (`AppModule.kt`) provide modular persistence across catalog, inventory, sets, notes, reporting, scripts, Storefront selling, and reference data:
-1. `ReferenceItemsRepository`, `InventoryRepository`, `ImageRepository`, `TagRepository`, `ThemeRepository`, `VariantsRepository`, `SavedDatasetsRepository`, `CollectibleSetRepository`, `CatalogSectionRepository`, `PublishersRepository`, `ReferenceItemPriceRepository` (`feature.catalog` / `feature.inventory`)
+1. `ReferenceItemsRepository`, `InventoryRepository`, `ImageRepository`, `TagRepository`, `ThemeRepository`, `VariantsRepository`, `SavedDatasetsRepository`, `CollectibleSetRepository`, `CatalogSectionRepository`, `PublishersRepository`, `ValuationRepository` (`org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository`, exposed on `CatalogPort.valuation`) (`feature.catalog` / `feature.inventory` / `feature.valuation`)
 2. `CategoriesRepository`, `CountriesRepository`, `CountryGroupRepository`, `DataSourcesRepository`, `ConditionsRepository`, `CurrenciesRepository`, `CertificationServicesRepository`, `TransformationRulesRepository` (`feature.referencedata` / `feature.catalog`)
 3. `ReportsRepository`, `PageSetRepository` (`feature.reports`)
 4. `ItemNotesRepository` (`feature.notes`)
@@ -176,13 +177,13 @@ To prevent ViewModels from becoming monolithic "God ViewModels", complex busines
 - **`LoadItemVariantsUseCase`**: Orchestrates variant lookups (major, minor, overprints) and manages variant group caching.
 - **`CategorySchemaUseCases`**: Encapsulates schema validation, field discovery, dynamic derived field evaluation, and schema definition persistence.
 - **`GenerateReportUseCase`**: Orchestrates ODSL report rendering, SQL data aggregation, privacy sanitization, single-file exports, and static site generator directory bundle generation.
-- **`GeneratePagePdfUseCase`**: Manages the direct PDF compilation pipeline (`DirectPdfGenerator` via OpenPDF), AST layout computation, and optional AlbumEasy script generation.
+- **`GeneratePagePdfUseCase`**: Manages the direct PDF compilation pipeline (`DirectPdfGenerator` via Apache PDFBox), AST layout computation, and optional AlbumEasy script generation.
 - **`PageElementOperationsUseCase`**: Handles printable page set element sequencing and slot positioning.
 - **`ExecuteToolUseCase` & `UpdateItemDetailsUseCase`**: Handles external tool execution and safe item detail mutations via `ToolUpdateHelper`.
 - **`ItemDetailsAutocompleteUseCase`**: Resolves dictionary providers and query suggestions for countries, publishers, and denominations using `AutocompleteSource`.
 - **`DeleteCatalogItemsUseCase`**: Orchestrates cascaded deletion of catalog reference items and associated inventory/album references.
 - **`SearchUseCases`**: Evaluates query tokens, column aliases, and chip filtering logic.
-- **`TemplateManagementUseCase`**: Manages loading, caching, and fallback resolution for Omnix Page DSL templates (`.omnix`).
+- **`PageTemplateOperationsUseCase`**, **`TemplateManager`**, & **`TemplateManagementViewModel`**: Manage directory resolution, loading, fallback resolution, saving, and external editing for Omnix Page DSL templates (`.omnix`).
 - **`ExportUseCases` & `ImageManagementUseCases`**: Manages catalog snapshots (JSON/CSV) and item image blobs.
 - **`BulkImageImportUseCase`**: High-throughput multi-threaded local image discovery, filename pattern parsing, and database synchronization.
 
@@ -235,18 +236,19 @@ Key multiplatform bridges include:
 
 ## 6. Database Design Philosophy
 
-The local database (`Collectibles.sq`) is the beating heart of Omnix. It uses a **Hybrid Document-Relational Model** to balance strict querying with extreme dynamic flexibility.
+The local database is defined across eight SQLDelight `.sq` schema and query files under `omnix-core/src/commonMain/sqldelight/org/edranor/omnix/database/` (`Collectibles.sq`, `CustomScripts.sq`, `ItemNotes.sq`, `PageSets.sq`, `Storefront.sq`, `Tags.sq`, `Themes.sq`, `Valuation.sq`). Legacy pre-release `.sqm` migrations were removed for the clean v1 release (there are currently 0 `.sqm` files). It uses a **Hybrid Document-Relational Model** to balance strict querying with extreme dynamic flexibility.
 
 ### Separation of Concerns
 
 The database is strictly divided into logical domains:
 
-* **Catalog (Reference Data):** `reference_item`, `category_schema`, `country`, `publisher`, `reference_item_publisher_code`. This is the global encyclopedia of items. Official catalog reference imagery is stored in `reference_item_image` (with `image_hash`, `caption`, `is_primary`, `is_alt_image`, `sort_order`).
-* **Inventory (User Data):** `inventory_item`, `inventory_item_location_quantity`, `location`, `condition_grade`. This tracks what the user physically owns, condition grades, acquisition vendor (`acquired_from`), valuation metrics (`purchase_price`, `current_value`), multi-currency basis, third-party certification, and disposition records (`sold_price`, `sold_date`, `disposition_notes`). Dedicated physical specimen photos are stored in `inventory_item_image` (with `image_hash`, `caption`, `is_primary`, `sort_order`).
-* **Shared Media Storage:** The `images` table (`hash TEXT PRIMARY KEY`, `image_data BLOB`, `created_at`) provides SHA-256 content-addressable binary storage shared by both `reference_item_image` and `inventory_item_image`, preventing duplicate binary image bloat across catalog and inventory entries.
-* **Presentation:** `page_set`, `printable_page`, `page_element`. The visual layout templates used for PDF generation.
-* **Reporting & SSG Publishing:** `report_definition` (`id`, `title`, `description`, `category_id`, `template_content`, `query_criteria`, `output_format`, `execution_mode`, `is_system`, `created_at`, `updated_at`). Stores reporting definitions and SSG export templates.
-* **Market Valuation & Currencies:** `currency_rate` (currency codes, names, symbols, base currency flags, exchange rates), `reference_catalog_baseline` (single source of truth for state-based published catalog prices and set-allocated shares), `reference_market_comp` (logged comparable sales), `valuation_rule`, `metal_spot_rate`, and `inventory_item_valuation_history` (per-specimen appraisal audit trail).
+* **Catalog (Reference Data):** `reference_item`, `category_schema`, `country`, `publisher`, `reference_item_publisher_code` (`Collectibles.sq`), plus extracted tag queries (`Tags.sq`) and thematic hierarchies (`Themes.sq`: `theme`, `reference_item_theme`). This is the global encyclopedia of items. Official catalog reference imagery is stored in `reference_item_image` (with `image_hash`, `caption`, `is_primary`, `is_alt_image`, `sort_order`).
+* **Inventory (User Data):** `inventory_item`, `inventory_lot`, `inventory_item_financial`, `inventory_item_certification`, `inventory_item_location_quantity`, `location`, `condition_grade` (`Collectibles.sq`), item notes (`ItemNotes.sq`: `reference_item_note`, `inventory_item_note`), and storefront listing state (`Storefront.sq`: `inventory_item_storefront`). This tracks what the user physically owns, condition grades, acquisition dates/vendors (`acquisition_date`, `acquired_from`), disposition records (`sold_date`, `sold_to`, `disposition_notes`), financial metrics (`inventory_item_financial`), and third-party certification. Dedicated physical specimen photos are stored in `inventory_item_image` (with `image_hash`, `caption`, `is_primary`, `sort_order`).
+* **Shared Media Storage:** The `images` table (`hash TEXT PRIMARY KEY`, `image_data BLOB`, `rights_status`, `created_at`) provides SHA-256 content-addressable binary storage shared by both `reference_item_image` and `inventory_item_image`, preventing duplicate binary image bloat across catalog and inventory entries.
+* **Presentation:** `page_set`, `printable_page`, `page_element` (`Collectibles.sq` / `PageSets.sq`). The visual layout templates used for PDF generation.
+* **Reporting & SSG Publishing:** `report_definition` (`id`, `code`, `category_id`, `name`, `description`, `report_type`, `execution_mode`, `target_type`, `target_set_id`, `target_page_set_id`, `filter_id`, `query_override`, `sort_query`, `output_format`, `template_content`, `parameters_schema`, `is_system`, `is_favorite`, `sort_order`, `trigger_completion_hooks`, `trigger_delay_seconds`, `allow_plugin_trigger`, `created_at`, `updated_at`) and `report_trigger_event`. Stores reporting definitions, automation triggers, and SSG export templates.
+* **Market Valuation & Currencies:** `currency_rate`, `inventory_item_valuation_history`, and `portfolio_snapshot` (`Collectibles.sq`), paired with `Valuation.sq` (`reference_catalog_baseline`, `reference_market_comp`, `valuation_rule`, `metal_spot_rate`) for state-based published catalog baselines, logged comparable sales, valuation rules, and spot metal pricing.
+* **Custom Importer Scripts:** `custom_script` (`CustomScripts.sq`) stores user-defined QuickJS importer scripts.
 * **Sets & Series Valuation:** `collectible_set`, `collectible_set_item`, `collectible_set_valuation`, `collectible_set_view`. Curates definitive sets, commemorative omnibus series, completeness tracking, and set-level valuations.
 
 ### Handling Dynamic Attributes
@@ -269,32 +271,39 @@ Omnix uses `com.russhwolf.settings` to intentionally split app settings:
 
 ### Database Views in SQLDelight
 
-To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 query patterns, `Collectibles.sq` defines standard SQL views that project rich composite entities directly at the SQLite level:
+To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 query patterns, `Collectibles.sq` defines **12** standard SQL views that project rich composite entities directly at the SQLite level:
 
-1. **`reference_item_view`**: The master projection for catalog reference items. Joins `reference_item` with `category_schema`, `country`, `reference_item_publisher_code`, `publisher`, `reference_item_variant`, and `reference_item_image` (deriving `primary_image_path`). Eliminates separate queries for catalog codes, publisher names, and images.
+1. **`reference_item_view`**: The master projection for catalog reference items. Joins `reference_item` with `category_schema`, `country`, `catalog_section`, `data_source`, `reference_item_publisher_code`, `publisher`, `country_denomination`, `reference_item_variant`, and `reference_item_image` (deriving `primary_image_path` and `alt_image_path`). Eliminates separate queries for catalog codes, publisher names, and images.
 2. **`inventory_item_location_view`**: Projects physical stock locations by joining `inventory_item_location_quantity` with `location`.
-3. **`inventory_item_view`**: The primary inventory browsing projection. Joins `inventory_item` with `condition_grade` and `reference_item_view` (exposing `catalog_code`, `face_value`, `issue_date`, and the `details` JSON blob). Exposes financial and disposition columns (`current_value`, `acquired_from`, `sold_price`, `sold_date`, `disposition_notes`) and calculates:
-   - **`realized_gain_loss`**: Evaluated as `CASE WHEN i.sold_price IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.sold_price - i.purchase_price ELSE NULL END`.
-   - **`unrealized_gain_loss`**: Evaluated as `CASE WHEN i.current_value IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.current_value - i.purchase_price ELSE NULL END`.
+3. **`inventory_item_view`**: The primary inventory browsing projection. Joins `inventory_item` (`i`) with `inventory_lot`, `inventory_item_financial` (`iif`), `inventory_item_certification` (`iic`), `inventory_item_storefront` (`iis`), `condition_grade`, and `reference_item_view` (exposing `catalog_code`, `face_value`, `issue_date`, and the `details` JSON blob). Exposes financial, certification, SKU, and disposition columns and calculates:
+   - **`realized_gain_loss`**: Evaluated as `CASE WHEN iif.sold_price IS NOT NULL THEN iif.sold_price - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0)) ELSE NULL END`.
+   - **`unrealized_gain_loss`**: Evaluated as `CASE WHEN iif.current_value IS NOT NULL THEN iif.current_value - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0)) ELSE NULL END`.
    - **`primary_image_path`**: Prioritizes the copy's own primary photo (`inventory_item_image`), falling back to the catalog reference image (`riv.primary_image_path`).
    - **`inventory_image_path`**: The URI of the copy's primary photo (`db://image/{id}`).
    - **`all_inventory_images_string`**: Concatenation of all image URIs attached to the physical copy (`db://image/{id}|||...`).
    - Aggregated `quantity` (sum across locations), `location` (first location name alphabetically), and a formatted `locations_string` (`location_id::location_name::quantity` joined by `|||`) via correlated subqueries over `inventory_item_location_view`.
-4. **`category_summary_view`**: Pre-aggregates total reference items, inventory items, owned counts (`status = 'OWNED'`), and wanted counts (`status = 'WANTED'`) grouped by category schema. Powers the high-performance reference data dashboard.
-5. **`printable_page_element_view`**: Denormalizes page set elements by joining `page_element` with `reference_item_view`, simplifying the Page Editor UI and Direct PDF generation.
-6. **`report_definition_view`**: Joins `report_definition` with `category_schema` to project report definitions with human-readable category names and system template badges.
-7. **`country_summary_view`**: Computes total reference items, inventory counts, owned items, and wanted items grouped per country.
-8. **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
-9. **`location_view`**: Performs hierarchical self-joins on `location` to resolve parent/grandparent relationships and generate a human-readable `full_path` string (e.g., `"Main Cabinet > Binder 1 > Page 3"`).
-10. **`saved_dataset_view`**: Joins `saved_dataset` with `category_schema` to resolve human-readable category names and codes alongside dataset queries.
-11. **`collectible_set_view`**: Denormalizes collectible sets with category, country, section, and parent set details (`parent_set_id`, `parent_set_name`). Rolls up total member items (`member_items_count`) and owned inventory items (`owned_items_count`) across both the parent set and all of its 1-level child sub-sets via `WHERE csi.set_id = cs.id OR csi.set_id IN (SELECT id FROM collectible_set WHERE parent_set_id = cs.id)`. Left-joins latest set market valuation details (`latest_valuation_price`, `latest_valuation_currency`, `latest_valuation_date`, and `latest_distribution_mode`).
+4. **`inventory_lot_view`**: Aggregates `inventory_lot` with member `inventory_item` and `inventory_item_financial` rows, exposing `items_count`, `owned_count`, `sold_count`, `for_sale_count`, `total_allocated_cost`, `total_realized_proceeds`, and `total_current_value`.
+5. **`category_summary_view`**: Pre-aggregates total reference items, inventory items, owned counts (`status = 'OWNED'`), wanted counts (`status = 'WANTED'`), and financial totals grouped by category schema. Powers the high-performance reference data dashboard.
+6. **`printable_page_element_view`**: Denormalizes page set elements by joining `page_element` with `reference_item_view`, simplifying the Page Editor UI and Direct PDF generation.
+7. **`report_definition_view`**: Joins `report_definition` with `category_schema`, `saved_filter`, `collectible_set`, and `page_set` to project report definitions with human-readable category, filter, set, and page-set names alongside system template badges.
+8. **`country_summary_view`**: Computes total reference items, inventory counts, owned/wanted items, and owned cost/value totals grouped per country.
+9. **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
+10. **`location_view`**: Performs hierarchical self-joins on `location` to resolve parent/grandparent relationships and generate a human-readable `full_path` string (e.g., `"Main Cabinet > Binder 1 > Page 3"`).
+11. **`saved_filter_view`**: Joins `saved_filter` with `category_schema` to resolve human-readable category names and codes alongside saved filter queries.
+12. **`collectible_set_view`**: Denormalizes collectible sets with category, country, section, and parent set details (`parent_set_id`, `parent_set_name`). Rolls up total member items (`member_items_count`) and owned inventory items (`owned_items_count`) across both the parent set and all of its 1-level child sub-sets via `WHERE csi.set_id = cs.id OR csi.set_id IN (SELECT id FROM collectible_set WHERE parent_set_id = cs.id)`. Left-joins latest set market valuation details (`latest_valuation_price`, `latest_valuation_currency`, `latest_valuation_date`, and `latest_distribution_mode`).
 
-### Schema Initialization & System Reports Seeding (`DatabaseMigrationManager`)
+### Schema Initialization & Startup Reconciliation (`DatabaseMigrationManager`)
 
-`DatabaseMigrationManager.migrateIfNeeded(driver)` handles database startup:
-1. **Foreign Keys**: Enforces `PRAGMA foreign_keys = ON;`.
-2. **Clean Initialization**: If `PRAGMA user_version` is 0, executes `OmnixDatabase.Schema.create(driver)` to establish the canonical schema and views, recording the version in `user_version`.
-3. **Built-in System Reports Seeding**: Inspects `report_definition` and ensures built-in system reports from `BuiltInReports.ALL_SYSTEM_REPORTS` are populated idempotently without overwriting user customizations.
+`DatabaseMigrationManager.migrateIfNeeded(driver)` (`omnix-core/src/commonMain/kotlin/org/edranor/omnix/database/DatabaseMigrationManager.kt`) runs on every database open:
+1. **SQLite Pragmas**: Configures `PRAGMA foreign_keys = ON;`, `PRAGMA busy_timeout = 30000;`, `PRAGMA journal_mode = WAL;`, and `PRAGMA synchronous = NORMAL;`.
+2. **Schema Initialization & Migrations (`applySchema`)**: If `PRAGMA user_version` is 0 and no schema exists, executes `OmnixDatabase.Schema.create(driver)` inside a transaction and records `schema.version` in `user_version`. Existing databases on older versions migrate forward inside a transaction with `PRAGMA foreign_key_check;` verification.
+3. **Fallback Country Seeding (`ensureDefaultCountrySeeded`)**: Idempotently inserts the built-in `co_various` (`Various`, code `VAR`, `default_channel = 'DIRECT'`) country record for multi-country or unattributed items.
+4. **Auto-UUID Triggers (`ensureAutoUuidTriggersExist`)**: Ensures `AFTER INSERT` triggers (`trg_<table>_auto_uuid`) exist across 17 core tables to populate UUIDv4 IDs (with table prefixes such as `loc_`, `lot_`, `co_`, `grp_`, `set_`, `page_`, `el_`, `pageset_`) whenever `NEW.id` is null or empty.
+5. **Built-in System Reports Seeding (`ensureSystemReportsSeeded`)**: Upserts built-in templates from `BuiltInReports.ALL_SYSTEM_REPORTS` into `report_definition` while preserving user-customized favorite and trigger flags.
+6. **Default Transformation Rules (`ensureDefaultTransformationRules`)**: Seeds `global_transformation_rules` in `system_settings` from `TransformationRulesManager.DEFAULT_RULES` if absent.
+7. **On-Open Integrity Reconciliation**:
+   - **`cleanupOrphanedInventoryItems(driver)`**: Deletes orphaned `inventory_item` rows whose `reference_item_id` no longer exists in `reference_item` (along with their child financial, location, storefront, image, and certification rows).
+   - **`reconcileForSaleValidation(driver)`**: Demotes invalid `FOR_SALE` rows to `FOR_SALE_INVALID` (missing image, zero/missing price, or incomplete catalog metadata) and heals newly valid `FOR_SALE_INVALID` rows back to `FOR_SALE`, keeping Omnix Desktop aligned with Omnix BackOffice validation rules.
 
 ---
 
@@ -308,7 +317,7 @@ Reference data (locations, categories, countries, denominations, publishers, cat
 
 **Seeding precedence** (`seedLocations()` with no filename): `colnect_reference_data.json` and user `*_reference_data.json` files — combined into one list and de-duplicated by category and trimmed location name (first occurrence wins). Locations are scoped by `category_id` (or global if null). Seeding is idempotent: `InventoryRepository.ensureLocationExists(name, type, parentLocationId, id, categoryId)` resolves by name and category and inserts only when missing.
 
-**Call sites**: `ReferenceDataImporter` is *not* a Koin bean. Seeding locations is invoked selectively during source/category imports (e.g. `ColnectQuickJsImporter` and `OmnixJsonImporter`), keeping fresh databases unpolluted until items and categories are actually imported. `importReferenceData()` operates cleanly through injected repositories (`CategoriesRepository`, `CountriesRepository`, `PublishersRepository`, `InventoryRepository`), adhering to Clean Architecture boundaries without direct database query coupling.
+**Call sites**: `ReferenceDataImporter` is registered as a `factory` in `AppModule.kt` (`appModule`). Seeding locations is invoked selectively during source/category imports (e.g. `ColnectQuickJsImporter` and `OmnixJsonImporter`), keeping fresh databases unpolluted until items and categories are actually imported. `importReferenceData()` operates cleanly through injected repositories (`CategoriesRepository`, `CountriesRepository`, `PublishersRepository`, `InventoryRepository`, `CurrenciesRepository`, `CertificationServicesRepository`, `CountryGroupRepository`), adhering to Clean Architecture boundaries without direct database query coupling.
 
 **Override file format** (`ReferenceDataOverrides` in `ReferenceDataSeed.kt`): all fields optional — `globalDefaultCatalog`, `categories[]` (with optional `locations[]` array per category and `defaultCatalog`), `countries[]` (with per-category `defaultCatalogs`), `denominations[]` (countryName, names, symbol, displayName, isSymbolPrefix, baseMultiplier), `locations[]` (name, type, parentLocationId), `publishers{code:name}`, `catalogAliases{alias:code}`.
 
@@ -416,14 +425,20 @@ Omnix treats collectibles not merely as static catalog entries, but as financial
 `LotValuationEngine` and `Purchase as Lot...` group multiple `inventory_item` records under a shared `inventory_lot` header (`total_cost`, `currency`, acquisition metadata) and compute pro-rata allocated purchase cost across member specimens.
 
 ### Data Layer & Relational Financial Fields
-The `inventory_item` table and `InventoryItemModel` track:
-- `purchase_price` (`REAL`): Acquisition price or maximum target price.
-- `acquisition_date` (`TEXT`): Date of purchase/acquisition.
-- `acquired_from` (`TEXT`): Vendor, dealer, auction house, or seller source.
-- `current_value` (`REAL`): Current market or replacement valuation.
-- `sold_price` (`REAL`): Realized sale price or trade valuation credit.
-- `sold_date` (`TEXT`): Date of sale/disposition (`YYYY-MM-DD`).
-- `disposition_notes` (`TEXT`): Counterparty details, buyer notes, order references.
+Financial and lifecycle metadata are cleanly split across `inventory_item` and its 1:1 extension table `inventory_item_financial` (projected together in `inventory_item_view` and `InventoryItemModel`):
+- **`inventory_item` (Lifecycle & Disposition):**
+  - `acquisition_date` (`TEXT`): Date of purchase/acquisition (`YYYY-MM-DD`).
+  - `acquired_from` (`TEXT`): Vendor, dealer, auction house, or seller source.
+  - `sold_date` (`TEXT`): Date of sale/disposition (`YYYY-MM-DD`).
+  - `sold_to` (`TEXT`): Optional counterparty/buyer reference (stripped during PII-safe exports/imports).
+  - `disposition_notes` (`TEXT`): Counterparty details, order references, or sale notes.
+- **`inventory_item_financial` (Monetary & Valuation):**
+  - `currency` (`TEXT`): Valuation/accounting currency code (defaults to `USD`).
+  - `purchase_price` (`REAL`): Acquisition price or maximum target price.
+  - `original_purchase_price` (`REAL`) & `original_currency` (`TEXT`): Original purchase amount and currency before base conversion.
+  - `cost_additional` (`REAL`): Ancillary acquisition costs (shipping, buyer's premium, grading fees).
+  - `current_value` (`REAL`) & `replacement_value` (`REAL`): Current market and insurance replacement valuations.
+  - `sold_price` (`REAL`): Realized sale price or trade valuation credit.
 
 ### Realized & Unrealized Calculations
 Calculated directly in the SQLite projection `inventory_item_view` and mapped to domain models:
@@ -456,7 +471,7 @@ For the full pre-import Drupal/OCF extraction and sanitization pipeline (`tools/
 QuickJS importer scripts support three tiers of interaction:
 
 #### 1. Lightweight Item Cleansing Hook (`cleanItem`)
-When a user script is selected, `CustomQuickJsImporter` evaluates `ColnectScript.SCRIPT` first, then evaluates the user's custom script. If the user defines `cleanItem(item)`, it overrides the default identity implementation:
+When a user script is selected, `CustomQuickJsImporter` evaluates `OcfScript.SCRIPT` first, then `ColnectScript.SCRIPT`, and then the user's custom script. If the user defines `cleanItem(item)`, it overrides the default identity implementation:
 
 ```javascript
 /**
@@ -476,16 +491,16 @@ function cleanItem(item) {
 - **Zero Boilerplate**: Users only supply this single function; no CSV parsing or schema construction code is required.
 
 #### 2. Full CSV Importer (`processCsvContents`)
-For custom or proprietary spreadsheet schemas, an importer script defines a global JavaScript function `processCsvContents(csvString)`:
+For custom or proprietary spreadsheet schemas, an importer script defines a global JavaScript function `processCsvContents(inputStr)` (see `tools/custom_stamp_csv_importer.js` for a complete reference template). `CustomQuickJsImporter` passes a JSON array string `[{"filename": "...", "content": "..."}]` to `processCsvContents` (falling back to `processColnectCsvContents` if `processCsvContents` is not defined). If the returned JSON string is detected as OCF (`OcfQuickJsImporter.isOcfFormat(jsonContent)`), `CustomQuickJsImporter` automatically pipes it through `processOcfContents(rawOcfStr, { excludeSoldInventory })` before handing the native Omnix JSON to `OmnixJsonImporter`:
+
 ```javascript
-function processCsvContents(csvString) {
-    // 1. Parse CSV string into rows/records
-    // 2. Map source columns into canonical Omnix fields
-    // 3. Return JSON string matching Omnix schema
+function processCsvContents(inputStr) {
+    const files = JSON.parse(inputStr); // [{ filename: "...", content: "..." }]
+    // 1. Parse files[0].content into rows/records
+    // 2. Map source columns into OCF (omnix_common_v1 / omnix_catalog_v1) or native Omnix JSON
     return JSON.stringify({
-        categories: [...],
-        countries: [...],
-        publishers: [...],
+        format: "omnix_catalog_v1",
+        category: "Stamps",
         items: [...]
     });
 }
@@ -495,11 +510,11 @@ function processCsvContents(csvString) {
 When importing via `OmnixJsonImporter`, incoming payloads can contain both catalog master definitions (`item`) and physical inventory specimens (`inventoryItem` and `financial` in `OmnixExportItem`):
 - **Catalog Entities:** Inserts `reference_item`, monarch/period sections (`catalog_section`), and sets (`collectible_set`).
 - **Physical Holdings:** If `inventoryItem` is defined, automatically creates an `inventory_item` record (resolving condition grade via `ConditionsRepository` and linking to `reference_item.id`), along with an `inventory_item_financial` record storing asking price (`current_value` for active stock) or realized sale price (`sold_price` for sold items).
-*Note: For backward compatibility with legacy scripts, Omnix also supports `processColnectCsvContents(csvString)` as an alternative entry point.*
+*Note: `ColnectScript.kt` exposes three entry points: `processColnectCsvContents`, `processCsvContents` (default alias to `processColnectCsvContents`), and `processColnectPageItem` (used by `/api/colnect/clip-item` for single-item clipping from Colnect pages).*
 
 ### Critical Synchronization Requirement
 Whenever changes are made to the Colnect or OCF import parsing or transformation logic, you **MUST** update both standalone and embedded scripts:
-1. **Colnect**: `tools/colnect_to_omnix.js` <-> `omnix-core/src/commonMain/kotlin/org/edranor/omnix/importer/ColnectScript.kt` (both `processColnectCsvContents` and `processCsvContents` entry points; verified by `CustomQuickJsImporterTest.kt`).
+1. **Colnect**: `tools/colnect_to_omnix.js` <-> `omnix-core/src/commonMain/kotlin/org/edranor/omnix/importer/ColnectScript.kt` (covering `processColnectCsvContents`, `processCsvContents`, and `processColnectPageItem`; verified by `CustomQuickJsImporterTest.kt`).
 2. **OCF (`omnix_common_v1` / `omnix_catalog_v1`)**: `tools/ocf_to_omnix.js` <-> `omnix-core/src/commonMain/kotlin/org/edranor/omnix/importer/OcfScript.kt` (verified by `OcfImporterTest.kt`).
 
 ### Concurrency & Lifecycle
@@ -516,6 +531,13 @@ For Colnect imports of British (GB) stamps, face values frequently appear with i
   2. **Numeric Pence Calculation (`face_value_num`)**: Normalizes typography and fractions (`½`, `¼`, `¾`, `1/2`), computing total pence as a floating-point number (12d per shilling, 240d per pound: e.g., `2/6` = 30.0d, `10/-` = 120.0d). This enables correct numeric sorting by face value across all pre-decimal items.
 - **Protocol**: Operates over Omnix's standard two-way JSON stdio pipeline, supporting both single-item processing and high-throughput batch operations (`"action": "UPDATE_ITEMS"` with `bulkUpdates`).
 - **Cross-Platform Alternative (`cleanItem`)**: While `pre_decimal_converter.py` is available on desktop as an external post-import tool, the embedded `cleanItem(item)` JavaScript hook runs directly inside QuickJS during CSV import across all platforms (Desktop, iPadOS, Android) without requiring Python or external processes.
+
+### Export Redaction & Privacy Pipeline (`ExportItemSanitizer`)
+Both `JsonExporter` and `CsvExporter` (`omnix-core/src/commonMain/kotlin/org/edranor/omnix/exporter/`) pass catalog batches through a pure redaction pipeline (`ExportRedactionOptions.kt`) so collectors can produce full-fidelity personal backups (`ExportRedactionOptions.INCLUDE_ALL`) or copyright-/privacy-safe public shares (`ExportRedactionOptions.PUBLIC_SAFE`):
+- **`ExportRedactionOptions`**: Toggles `includeCatalogRefs`, `includeSourceRefs`, `includeDescriptions`, and `includeCatalogValuations` (JSON only), generates machine-readable `excludedFieldLabels(includeImages)` recorded in `ExportHeaderModel.excludedFields`, and suggests `public` / `redacted` filename suffixes via `filenameSuffix(...)`.
+- **`ExportItemSanitizer.sanitizeBatch(...)` & `SanitizedExportBatch`**: Strips disallowed `details` keys and top-level catalog/source fields, returning sanitized items alongside `itemIdRemap`.
+- **Opaque `src_omnix` UUID & Variant-Root Remapping**: When `includeSourceRefs = false`, items with blank or third-party-derived IDs (such as `"colnect"`) receive fresh opaque UUIDs under `dataSourceId = "src_omnix"`. Major, minor, and overprint variant-root links pointing to parents within the exported batch are remapped to the parents' exported opaque IDs, dangling variant links outside the batch are dropped, and `JsonExporter` applies `itemIdRemap` to set memberships (`ExportCollectibleSetMemberModel`) and exported valuations.
+- **Isolated JSON `includeImages` Control**: In `JsonExporter`, `includeImages` operates independently of `ExportRedactionOptions`; disabling it clears `primaryImage`, `altImage`, `images`, and image-related `details` keys without forcing catalog/source redaction, and logs `"images"` in `header.excludedFields`.
 
 ---
 
@@ -550,7 +572,7 @@ Key `feature/storefront` primitives:
 Because Jetpack Compose makes it incredibly easy to nest UI components, files can quickly balloon into 1000+ line "God Files" (e.g., combining a Screen, 4 Dialogs, and a BottomSheet into one file).
 
 * **Rule:** If a component is a distinct structural piece—such as a `Dialog`, `BottomSheet`, a complex settings tab, or a panel section—it **must** be extracted into its own `.kt` file within a dedicated subpackage (e.g. `tabs` or `components`).
-* **Settings Decomposition**: `SettingsScreen.kt` delegates across dedicated composables (`SettingsGeneralTab.kt`, `SettingsFinancialTab.kt`, `SettingsValuationTab.kt`, `SettingsStorefrontTab.kt`, `SettingsLocationsTab.kt`, `SettingsApisTab.kt`, `SettingsReportsTab.kt`, `SettingsReportTriggersTab.kt`, plus `SettingsToolsPanel`, `ImportersSettingsPanel`, and `TransformationRulesSettingsPanel`).
+* **Settings Decomposition**: `SettingsScreen.kt` delegates across dedicated composables (`SettingsGeneralTab.kt`, `SettingsFinancialTab.kt`, `SettingsValuationTab.kt`, `SettingsStorefrontTab.kt`, `SettingsLocationsTab.kt`, `SettingsApisTab.kt`, `SettingsReportsTab.kt`, `SettingsReportTriggersTab.kt`, plus `CustomToolsSettingsPanel.kt`, `CustomScriptsSettingsPanel.kt`, and `TransformationRulesScreen.kt`).
 * **Panel Decomposition**: `ColumnSettingsPanel.kt` delegates to modular subcomponents (`ColumnSettingsPanelHeader.kt`, `CardLayoutOptionsSection.kt`, `TableLayoutOptionsSection.kt`, `GalleryLayoutOptionsSection.kt`, `GalleryCaptionSelector.kt`, `ColumnSettingsFieldsSection.kt`).
 * **Dialog Decomposition**: `SetSelectorChip.kt` delegates heavy modal browsing to the dedicated `SetPickerDialog.kt` component, maintaining clean separation of concerns.
 * This improves readability, encourages reusability, minimizes recomposition scope, and keeps file sizes strictly under 300 lines.
@@ -626,7 +648,7 @@ The plugin must output valid JSON matching this structure:
   "trigger_reports": [
     "WEB_SHOWCASE",
     "Self-Contained Web Showcase",
-    "sys_rep_inventory_json"
+    "sys_rep_inventory_manifest"
   ]
 }
 ```
@@ -637,7 +659,7 @@ The plugin must output valid JSON matching this structure:
 - **`bulkUpdates`**: Dictionary of `{ "<itemId>": { "<field>": "<value>" } }` when `action` is `"UPDATE_ITEMS"`.
 - **`displayMessage`**: User-facing notification or status message.
 - **`errorMessage`**: Error diagnostics if the plugin failed or experienced partial errors.
-- **`trigger_reports`** (or camelCase **`triggerReports`**): Optional array of Report references. Can specify the report's programmatic **`code`** (e.g. `"WEB_SHOWCASE"`, `"INVENTORY_JSON"`), user-facing **`name`** (e.g. `"Self-Contained Web Showcase"`), internal **`id`**, or an object specifying custom parameters: `{"report": "WEB_SHOWCASE", "parameters": {"redact_financials": false}}`. Reports must have **Allow execution from plugins** enabled in their Trigger settings.
+- **`trigger_reports`** (or camelCase **`triggerReports`**): Optional array of Report references. Can specify the report's programmatic **`code`** (e.g. `"WEB_SHOWCASE"`, `"INVENTORY_MANIFEST"`), user-facing **`name`** (e.g. `"Self-Contained Web Showcase"`), internal **`id`**, or an object specifying custom parameters: `{"report": "WEB_SHOWCASE", "parameters": {"redact_financials": false}}`. Reports must have **Allow execution from plugins** enabled in their Trigger settings.
 - **`report_parameters`** (or camelCase **`reportParameters`**): Optional dictionary of parameters applied globally to all triggered reports in `trigger_reports`.
 
 #### Lifecycle Hook Environment Variables & Tokens:
@@ -656,18 +678,24 @@ To eliminate manual setup friction, core plugins are bundled directly inside the
 
 1. **Auto-Extraction:**
    On application startup, `BundledPluginsManager` checks `Documents/Omnix/Config/Plugins/` and extracts any missing plugin files.
-   If a user customizes their scripts, `BundledPluginsManager` will not overwrite them unless explicitly requested via "Restore Plugin Files".
+   If a user customizes their scripts, `BundledPluginsManager` will not overwrite them unless explicitly requested via **"Restore Default Files"**.
 2. **1-Click UI Installation:**
-   In **Settings -> Custom Tools**, users can click **"Install Built-in Plugin"** to instantly register any bundled plugin (e.g. Visual Image Search, Image Feature Indexer, Event Hook Tester, British Penny Fixer) with executable, arguments, and lifecycle hooks pre-configured.
+   In **Settings > Tools & Plugins**, users can click **"Plugin Library"** and click **Enable** on any bundled plugin (e.g. Visual Image Search, Image Feature Indexer, Event Hook Tester, Coin/Stamp Data Sanitizer) with executable, arguments, and lifecycle hooks pre-configured.
 3. **Bundled Core Suite (`manifest.json` vs. Additional Extracted Utilities):**
-   - *Registered for 1-click install via `manifest.json`:*
-     - **`coin_sanitizer_plugin.py` / `coin_sanitizer.py`** (`Coin Data Sanitizer`): Standardizes messy coin titles, denomination typos, GB monarch/specialty sections, and pre-decimal face values (`ON_ITEM_UPDATED`).
-     - **`event_hook_tester.py`** (`Event Hook Tester`): Real-time diagnostic tool for reactive event hooks (`ON_ITEM_UPDATED`).
-     - **`image_indexer.py`** (`Image Feature Indexer`): OpenCV feature extractor computing DCT pHash, dHash, HSV histograms, and ORB descriptors (`ON_IMAGE_CHANGED`).
-     - **`image_exporter.py`** (`Image Disk Exporter`): SHA-256 deduplicated image exporter with conflict policies (`ON_IMAGE_CHANGED`).
-     - **`samples/sample_plugin.py`** (`Sample Python Plugin`): Starter stdin/stdout JSON plugin template (`MANUAL`).
-     - **`react_exporter.js`** (`React TSX Component`): Compiles report ASTs into standalone `.tsx` components (`REPORT_EXPORTER` hook).
-   - *Also extracted to `Documents/Omnix/Config/Plugins/` for manual **Settings > Tools > Add Tool** registration:* `image_search_bridge.py`, `british_penny_fix.py`, `pre_decimal_converter.py`, and `enrich_catalog.py`.
+   - *Registered for 1-click install via `manifest.json` (18 built-in plugins):*
+     - **`builtin_coin_sanitizer`** (`coin_sanitizer_plugin.py` / `coin_sanitizer.py`, `ON_ITEM_UPDATED`): Standardizes messy coin titles, denomination typos, GB monarch/specialty sections, and pre-decimal face values.
+     - **`builtin_stamp_sanitizer`** (`stamp_sanitizer_plugin.py` / `stamp_sanitizer.py`, `MANUAL`): Cleans stamp titles into Subject/Additional Text, strips leaked grades/catalog codes, and normalizes perforations, colors, and pre-decimal face values.
+     - **`builtin_catalog_enricher`** (`enrich_catalog.py`, `MANUAL`): Enriches coins with Spink, KM#, and Numista N# catalog codes and technical specifications via offline concordances and the Numista API.
+     - **`builtin_event_hook_tester`** (`event_hook_tester.py`, `ON_ITEM_UPDATED`): Diagnostic tool for testing reactive event hooks.
+     - **`builtin_image_indexer`** (`image_indexer.py`, `ON_IMAGE_CHANGED`): OpenCV feature extractor computing DCT pHash, dHash, HSV histograms, and ORB descriptors.
+     - **`builtin_image_exporter`** (`image_exporter.py`, `ON_IMAGE_CHANGED`): SHA-256 deduplicated image exporter with conflict policies.
+     - **`builtin_sample_plugin`** (`samples/sample_plugin.py`, `MANUAL`): Starter stdin/stdout JSON plugin template.
+     - **`builtin_react_exporter`** (`react_exporter.js`, `REPORT_EXPORTER`): Compiles report ASTs into standalone `.tsx` components.
+     - **`builtin_sync_listing_valuations`** (`sync_listing_valuations.py`, `MANUAL`): Syncs Storefront asking prices into inventory current valuations while respecting locked items and appending valuation history.
+     - **`builtin_catalog_page_extractor`** (`catalog_page_extractor.py`, `BASELINE_EXTRACTOR`): Cleans photographed catalog pages and extracts state catalog baselines using Vision AI.
+     - **`builtin_ebay_sold_search`** (`ebay_sold_search.py`, `MANUAL`): Builds grouped eBay Sold Boolean OR searches from active Catalog/Inventory results.
+     - **7 OMC Market-Comps Converters (`OMC_EXTRACTOR`):** `builtin_upa_to_omc` (`upa_to_omc.py`), `builtin_ebay_to_omc` (`ebay_to_omc.py`), `builtin_san_to_omc` (`san_to_omc.py`), `builtin_delcampe_to_omc` (`delcampe_to_omc.py`), `builtin_numisbids_to_omc` (`numisbids_to_omc.py`), `builtin_sixbid_to_omc` (`sixbid_to_omc.py`), and `builtin_csv_to_omc` (`csv_to_omc.py`).
+   - *Also extracted to `Documents/Omnix/Config/Plugins/` for manual **Settings > Tools & Plugins > Add Tool** registration:* `image_search_bridge.py`, `british_penny_fix.py`, and `pre_decimal_converter.py`.
 
 ### Catalog Enrichment Engine (`tools/enrich_catalog.py`)
 
@@ -744,7 +772,7 @@ To prevent external tools, background scripts, or custom plugins from becoming o
 
 Omnix databases are configured for concurrent multi-process access to enable external scripts, background indexers, and companion plugins to interact with `omnix.db` simultaneously:
 * **Write-Ahead Logging (`PRAGMA journal_mode = WAL;`)**: Ensures readers never block writers and writers never block readers. Background plugins can stream image blobs or write feature vectors without causing UI stuttering or freezes.
-* **Busy Timeout (`PRAGMA busy_timeout = 5000;`)**: Configured on initialization so that if two processes write at the same millisecond, SQLite automatically waits and retries for up to 5,000 ms rather than failing with `SQLITE_BUSY`.
+* **Busy Timeout (`PRAGMA busy_timeout = 30000;`)**: Configured on initialization in `DatabaseMigrationManager` so that if two processes write at the same millisecond, SQLite automatically waits and retries for up to 30,000 ms rather than failing with `SQLITE_BUSY`.
 * **Clean Driver Teardown**: The active SQLite driver connection (`appOrchestrator.closeDatabase()`) is explicitly closed upon application exit and JVM shutdown to release file handles cleanly.
 
 ### Event-Driven Plugin Hooks (`OmnixEventBus` & `PluginHookCoordinator`)
@@ -752,13 +780,16 @@ Omnix databases are configured for concurrent multi-process access to enable ext
 Omnix supports reactive, lifecycle-driven execution of internal actions and external plugins/tools via a centralized event bus:
 
 * **`OmnixEventBus`** (`org.edranor.omnix.core.events.OmnixEventBus`): Central reactive in-memory event bus providing a `SharedFlow<OmnixEvent>`.
-* **`ToolHook`** (`org.edranor.omnix.core.domain.tools.ToolHook`): Configured per `CustomTool`:
+* **`ToolHook`** (`org.edranor.omnix.core.domain.tools.ToolHook`): Configured per `CustomTool` (9 hook values):
   - `MANUAL`: Default behavior, triggered explicitly by user action via toolbar or context menu.
   - `ON_IMAGE_CHANGED`: Registered to execute automatically in the background when catalog images change.
   - `ON_ITEM_IMPORTED`: Registered to execute when new catalog reference items are created or ingested.
   - `ON_ITEM_UPDATED`: Registered to execute when catalog reference items are modified.
   - `ON_REPORT_COMPLETED`: Registered to execute when reports or static website bundles finish generating.
   - `ON_BACKUP_COMPLETED`: Registered to execute when database backups are written.
+  - `REPORT_EXPORTER`: Invoked as an external report output format exporter plugin.
+  - `BASELINE_EXTRACTOR`: Invoked to extract catalog valuation baselines from a catalog page image via CLI IPC.
+  - `OMC_EXTRACTOR`: Invoked to preprocess auction/marketplace files into an Omnix Market Comps (OMC) JSON feed via CLI IPC.
 * **Data-Driven Hook Registry (`composeResources/files/tools/lifecycle_hooks.json`)**:
   - The available lifecycle hooks, human-readable labels, and explanatory descriptions are loaded dynamically via `LifecycleHookRegistry` (`Res.readBytes("files/tools/lifecycle_hooks.json")`), allowing hook metadata and documentation to remain completely data-driven.
 * **`PluginHookCoordinator`** (`org.edranor.omnix.core.domain.tools.PluginHookCoordinator`):
@@ -840,13 +871,13 @@ Omnix enforces strict static analysis and testing to maintain a pristine, regres
 
 * **Ktlint:** Enforces official Kotlin styling rules. Run `./gradlew ktlintFormat` to automatically fix spacing and style violations, or `./gradlew ktlintCheck` to verify.
 * **Detekt:** Analyzes the code for code smells and complexity. Run `./gradlew detekt`.
-* **Automated Unit Tests:** Extensive automated unit test suites (~1,500 tests) cover domain models, use cases, viewmodels, SQLDelight queries, and serialization. Run all tests via:
+* **Automated Unit Tests:** Extensive automated unit test suites (3,200+ Kotlin tests across 350+ test files) cover domain models, use cases, viewmodels, SQLDelight queries, and serialization. Run all checks via:
   ```bash
   ./gradlew check
   ```
-  Or run target-specific tests:
+  Or run the JVM test suites directly:
   ```bash
-  ./gradlew :shared:jvmTest
+  ./gradlew :omnix-core:jvmTest :shared:jvmTest :desktopApp:test
   ```
 * **Pre-Release System Test Checklist:** Prior to merging major features, tagging release versions, or publishing builds, follow the standardized manual test verification procedures in [SYSTEM_TEST_CHECKLIST.md](SYSTEM_TEST_CHECKLIST.md). It outlines a fast 12-step sequential smoke test (covering data import, images, search, datasets, sets, export, and clean database recreation) and a full release audit.
 
@@ -915,35 +946,37 @@ The catalog card view (`ReferenceItemCard`) provides rich, responsive layout con
 
 ## 13. Templated Reporting Engine & Static Website Creator (`feature/reports`)
 
-Omnix features a unified, template-driven reporting and publishing architecture located under `shared/src/commonMain/kotlin/org/edranor/omnix/feature/reports/`. This system decouples presentation formatting from underlying data structures, allowing both document generation (PDF/HTML/CSV) and full static website publishing via the same pipeline.
+Omnix features a unified, template-driven reporting and publishing architecture split across `:omnix-core` (domain models, ODSL AST builders, text/HTML/CSV/JSON/Markdown emitters, `BuiltInReports`, `StarterReportTemplates`, and `ReportsRepository` / `ReportsRepositoryImpl` under `omnix-core/src/commonMain/kotlin/org/edranor/omnix/feature/reports/`) and `:shared` (`GenerateReportUseCase`, `DirectPdfReportEmitter`, `DirectPdfGenerator`, `ReportsViewModel`, and Compose UI screens/dialogs under `shared/src/commonMain/kotlin/org/edranor/omnix/feature/reports/`). This system decouples presentation formatting from underlying data structures, allowing both document generation (PDF/HTML/CSV) and full static website publishing via the same pipeline.
 
 ### Domain Models (`ReportModels.kt`)
 - **`ReportDefinitionModel`**: Represents templates stored in SQLite (`report_definition` and `report_definition_view`):
-  - `id`: Unique identifier (UUID or deterministic system IDs like `sys_valuation_insurance`).
-  - `title`, `description`, `categoryId`: Metadata and category filtering scope.
+  - `id`: Unique identifier (UUID or deterministic system IDs like `sys_rep_valuation_insurance`).
+  - `code`, `name`, `description`, `categoryId`: Programmatic code, human-readable title, description, and category filtering scope.
   - `templateContent`: Omnix DSL (ODSL) script string.
-  - `queryCriteria`: Optional SQL filter criteria (e.g. `status = 'WANTED'`).
-  - `outputFormat`: `ReportOutputFormat.HTML`, `ReportOutputFormat.CSV`, `ReportOutputFormat.MARKDOWN`, `ReportOutputFormat.JSON`, `ReportOutputFormat.PDF`, `ReportOutputFormat.TEXT`, or `ReportOutputFormat.PLUGIN`.
+  - `filterId` / `datasetId`, `queryOverride`, `sortQuery`: Saved filter reference, optional custom query override (e.g., `status = WANTED`), and default sort order.
+  - `reportType`, `targetType`, `targetSetId`, `targetPageSetId`: Report classification and target scope (`GLOBAL`, `SET`, `ALL_SETS`, `PAGE_SET`).
+  - `outputFormat` & `supportedFormats`: Default `ReportOutputFormat` (`HTML`, `CSV`, `MARKDOWN`, `JSON`, `PDF`, `TEXT`, or `PLUGIN`) and curated supported formats.
   - `parametersSchema`: JSON schema string storing template parameters and curated format configuration. Key properties include `supported_formats` (a JSON array of format keys such as `["PLUGIN:builtin_react_exporter", "HTML", "PDF"]`, where the first item acts as the default format).
   - `executionMode`: `ReportExecutionMode.SINGLE_FILE` vs `ReportExecutionMode.DIRECTORY_BUNDLE`.
   - `isSystem`: Boolean flag protecting built-in factory templates from accidental deletion.
-- **`ReportFormatDescriptor`**: Encapsulates a format representation for UI and execution:
-  - `format`: Target `ReportOutputFormat` (`HTML`, `PDF`, `CSV`, `JSON`, `MARKDOWN`, `TEXT`, or `PLUGIN`).
-  - `pluginId`: Optional plugin identifier when `format == ReportOutputFormat.PLUGIN` (e.g., `builtin_react_exporter`).
-  - `label`: Human-readable format name displayed in selectors.
-  - `isPlugin`: Convenience flag indicating whether emission delegates to an external plugin tool.
-  - `fileExtension`: Resolved file extension (e.g. `.html`, `.pdf`, `.tsx`, `.json`).
-- **`ReportExecutionResult`**: Encapsulates output path, execution mode, item count, execution duration in milliseconds, and preview content.
+- **`ReportFormatDescriptor`**: Encapsulates a selectable format representation for UI and execution:
+  - `id`: Unique format key (e.g., `"HTML"`, `"PDF"`, `"PLUGIN:builtin_react_exporter"`).
+  - `coreFormat`: Non-null `ReportOutputFormat` when backed by a built-in core format.
+  - `pluginTool`: Non-null `CustomTool` when backed by an external plugin exporter (exposing convenience properties `isPlugin` and `pluginId`).
+  - `displayName`: Human-readable format name displayed in selectors.
+  - `extension`: Resolved file extension (e.g., `.html`, `.pdf`, `.tsx`, `.json`).
+  - `description` & `category`: Helper text and `ReportFormatCategory` grouping.
+- **`ReportExecutionResult`**: Encapsulates `report`, `renderedContent`, `outputFormat`, `executionMode`, `generatedFilePath`, `generatedDirectoryPath`, `itemCount`, and `generatedAt` timestamp.
 
 ### Pre-Seeded Built-In Templates (`BuiltInReports.kt`)
-Omnix comes pre-seeded with sixteen production-ready templates written in Omnix DSL (`.omnix`). Template scripts and supporting presentation shells/themes are stored as compile-time assets in `shared/src/commonMain/composeResources/files/reports/` (with user override support in `Documents/Omnix/Config/reports/`):
-1. `VALUATION_INSURANCE_HTML`: Comprehensive valuation schedule with category summaries and replacement cost totals.
-2. `LOCATION_AUDIT_HTML`: Print-ready physical inventory audit sheet with checkboxes and storage location bins.
-3. `WANTLIST_HTML`: Acquisition target sheet filtering items where `status = 'WANTED'`.
-4. `FINANCIAL_PERFORMANCE_HTML`: Capital gains and disposition accounting schedule with percentage return metrics.
-5. `FULL_INVENTORY_CSV`: Strict RFC 4180 CSV export with double-quote escaping.
-6. `WEB_SHOWCASE_HTML`: Self-contained, responsive dark/light grid showcase with client-side search and an interactive lightbox.
-7. `ASTRO_WEB_BUNDLE_MD`: Astro/Hugo static site generator directory bundle producing per-item Markdown files with YAML frontmatter, bundled image binaries, and `site.json`.
+Omnix comes pre-seeded with **15** production-ready templates (`BuiltInReports.ALL_SYSTEM_REPORTS`) written in Omnix DSL (`.omnix`). Template scripts and supporting presentation shells/themes are stored as compile-time assets in `shared/src/commonMain/composeResources/files/reports/` (with user override support in `Documents/Omnix/Config/reports/`):
+1. `WEB_SHOWCASE_HTML`: Self-contained, responsive dark/light grid showcase with client-side search and an interactive lightbox.
+2. `ASTRO_WEB_BUNDLE_MD`: Astro/Hugo static site generator directory bundle producing per-item Markdown files with YAML frontmatter, bundled image binaries, and `site.json`.
+3. `VALUATION_INSURANCE_HTML`: Comprehensive valuation schedule with category summaries and replacement cost totals.
+4. `LOCATION_AUDIT_HTML`: Print-ready physical inventory audit sheet with checkboxes and storage location bins.
+5. `WANTLIST_HTML`: Acquisition target sheet filtering items where `status = WANTED`.
+6. `FINANCIAL_PERFORMANCE_HTML`: Capital gains and disposition accounting schedule with percentage return metrics.
+7. `FULL_INVENTORY_MANIFEST`: Unified complete inventory manifest export supporting CSV, JSON, and plain text output (consolidating and replacing the deprecated `FULL_INVENTORY_CSV` and `FULL_INVENTORY_JSON` definitions).
 8. `INTERACTIVE_DIGITAL_EXHIBIT_HTML`: Compiles digital Page Sets into responsive web exhibits with high-resolution image viewing.
 9. `CERTIFIED_REGISTRY_HTML`: Specialized census registry for third-party graded specimens (PCGS, NGC, PSE, PMG).
 10. `DUPLICATES_TRADERS_HTML`: Surplus copy inventory sheet with condition grades, asking prices, and bourse trade checkboxes.
@@ -951,8 +984,7 @@ Omnix comes pre-seeded with sixteen production-ready templates written in Omnix 
 12. `LOCATION_INDEX_SHEET_HTML`: Compact physical binder insert sheet formatted for standard A4/Letter front sleeve inserts.
 13. `COMPLETION_CHECKLIST_HTML`: Chronological catalog checklist tracking set completion percentage and missing items.
 14. `TAX_DISPOSITION_HTML`: Capital gains compliance and disposition schedule calculating cost basis and net profits.
-15. `INVENTORY_JSON`: Machine-readable structured JSON export of inventory items, financials, and location hierarchies.
-16. `STOCK_BOOK_LABELS_HTML`: Formatted row and pocket labels for physical stockbooks and dealer trays.
+15. `STOCK_BOOK_LABELS_HTML`: Formatted row and pocket labels for physical stockbooks and dealer trays.
 
 ### Starter Boilerplates (`StarterReportTemplates.kt`)
 To assist collectors authoring new reports, Omnix provides format-tailored starter ODSL templates in `StarterReportTemplates`:
@@ -961,21 +993,20 @@ To assist collectors authoring new reports, Omnix provides format-tailored start
 
 ### Domain Use Case (`GenerateReportUseCase.kt`)
 The generation pipeline coordinates data aggregation, query filtering, privacy sanitization, and AST-driven multi-format emission:
-1. **Query Filtering & Resolution**: Evaluates `queryCriteria` against the active dataset or category using `QueryColumnRegistry` (mapping `inventory_status`, `location`, `status`, etc.).
+1. **Query Filtering & Resolution**: Evaluates `filterId` / `queryOverride` and `sortQuery` against the active dataset or category using `QueryColumnRegistry` (mapping `inventory_status`, `location`, `status`, etc.).
 2. **Privacy Filtering & Sanitization**: When generating public web showcases, the use case automatically redacts sensitive collector metadata:
    - Private storage locations are cleared.
    - Acquisition costs (`purchase_price`, `cost_additional`, `total_cost`) are omitted.
    - Acquisition sources (`acquired_from`), seller notes, and serial numbers are stripped.
 3. **AST Construction & Multi-Format Emission**:
    - Parses the ODSL template via `OmnixReportAstBuilder` into a canonical `OmnixReportAst`.
-   - Dispatches to specialized in-process emitters for standard formats: `HtmlReportEmitter`, `CsvReportEmitter`, `MarkdownReportEmitter`, `JsonReportEmitter`, `PdfReportEmitter`, and `TextReportEmitter`.
-   - Dispatches to external plugin exporters via `ReportExporterRunner` when `outputFormat == ReportOutputFormat.PLUGIN`.
+   - Dispatches to specialized in-process emitters for standard formats: `HtmlReportEmitter`, `CsvReportEmitter`, `MarkdownReportEmitter`, `JsonReportEmitter`, `DirectPdfReportEmitter` (backed by `DirectPdfGenerator` / Apache PDFBox), and `TextReportEmitter`.
+   - Dispatches directly to external `REPORT_EXPORTER` plugins when `outputFormat == ReportOutputFormat.PLUGIN`.
    - Employs `ReportPresentationManager` to wrap rendered HTML fragments in customizable presentation shells and themes (`composeResources/files/reports/shells/` and `composeResources/files/themes/`).
-4. **External Plugin Exporter Architecture (`ReportExporterRunner`)**:
+4. **External Plugin Exporter Execution**:
    - External tools registered with `hook = "REPORT_EXPORTER"` (such as the bundled React TSX component generator) serve as report format targets.
-   - The runner executes the external tool process, streaming the serialized AST JSON directly into the process's standard input (`stdin`).
-   - Command-line arguments append `--out <targetFilePath>` so the plugin writes its generated output directly to the destination.
-   - File extensions are resolved dynamically from the tool definition's `outputExtension` (e.g. `.tsx`), with automatic fallback inheritance for bundled plugins.
+   - `GenerateReportUseCase` serializes the AST with `JsonReportEmitter().emit(ast)` and invokes `externalToolsLauncher.executePlugin(...)`, piping the AST JSON into `stdin` and appending `--out <targetFilePath>` if `--out` is not already present in the tool's argument template.
+   - If the plugin writes directly to `--out`, Omnix verifies the output file; otherwise non-status `stdout` content is written to the target path. File extensions are resolved dynamically from the tool definition's `outputExtension` (e.g., `.tsx`), with fallback inheritance for bundled plugins.
 5. **Execution Modes**:
    - **`SINGLE_FILE`**: Writes the rendered content directly to `Documents/Omnix/Data/Generated/<slug>.<ext>`.
    - **`DIRECTORY_BUNDLE`**: Creates a dedicated subfolder (`<slug>_bundle/`), writes individual documents with YAML frontmatter, exports specimen images into `images/`, and writes an aggregated `site.json` manifest.
@@ -1087,15 +1118,22 @@ flowchart TD
 2. **Mobile Camera Web App (`CameraWebPage.kt`)**: Dynamically serves a responsive HTML5 mobile camera interface when users scan a desktop QR code (`MobileCameraDialog.kt` or EZEntry `CameraBridgeQrOverlay`, supporting `?itemId=__ezentry__&mode=clip`). Uses HTML5 `<input type="file" accept="image/*" capture="environment">` over local HTTP without requiring HTTPS certificates or companion app installs.
 3. **`ActiveItemTracker` (`feature/api/ActiveItemTracker.kt`)**: Thread-safe tracker maintaining the currently selected item (`activeItem`) as well as EZEntry specimen photo capture receivers (`hasSpecimenPhotoReceiver()`).
 4. **Multi-Provider Vision AI Identification (`VisionAiService` / `JvmVisionAiService.kt`)**: Unified protocol-based vision layer supporting **Google Gemini** (`generateContent`), **Local Ollama** (`/api/chat`), and **OpenCode Go / OpenAI-Compatible** (`/chat/completions` with `x-opencode-session`). Configured in **Settings > APIs** via the **Active Provider** selector (`Auto`, `Google Gemini`, `Local Ollama`, or `OpenCode Go`) and used by both desktop/mobile Item Image Search and `POST /api/identify-stamp`.
-5. **REST API Endpoints**:
-   - `GET /api/status`: Returns server health, app version, LAN IP, active port, and current active / EZEntry target item metadata.
-   - `GET /camera`: Serves the responsive mobile camera web interface.
-   - `POST /api/clip-image` / `POST /api/upload-photo`: Ingests image data (URL, base64, or multipart), stores it via `ImageRepository` or routes to EZEntry clipboard, and fires refresh events.
-   - `POST /api/visual-search`: Submits an image for native perceptual visual matching against the database.
-   - `POST /api/identify-stamp`: Calls the active `VisionAiService` provider (Google Gemini, Local Ollama, or OpenCode Go) to identify the collectible.
-   - `GET /api/sync/info`: Returns active database size, file name, SHA-256 snapshot hash, and item counts (authenticated by ephemeral QR token or persistent `syncMobileKey`).
-   - `GET /api/sync/download`: Streams an atomic `VACUUM INTO` database snapshot via HTTP `Range` (`206 Partial Content`, `Accept-Ranges`, `X-Omnix-Database-Hash`).
-   - `POST /api/sync/merge-deltas`: Applies batched JSON delta logs uploaded by a mobile client inside an atomic database transaction.
+
+### REST API Endpoints
+
+- `GET /api/status`: Returns server health, app version, LAN IP, active port, and current active / EZEntry target item metadata.
+- `GET /camera`: Serves the responsive mobile camera web interface.
+- `POST /api/clip-image` / `POST /api/upload-photo`: Ingests image data (URL, base64, or multipart), stores it via `ImageRepository` or routes to EZEntry clipboard, and fires refresh events.
+- `POST /api/visual-search`: Submits an image for native perceptual visual matching against the database.
+- `POST /api/identify-stamp`: Calls the active `VisionAiService` provider (Google Gemini, Local Ollama, or OpenCode Go) to identify the collectible.
+- `GET /api/sync/info`: Returns active database size, file name, SHA-256 snapshot hash, and item counts (authenticated by ephemeral QR token or persistent `syncMobileKey`).
+- `GET /api/sync/download`: Streams an atomic `VACUUM INTO` database snapshot via HTTP `Range` (`206 Partial Content`, `Accept-Ranges`, `X-Omnix-Database-Hash`).
+- `POST /api/sync/merge-deltas`: Applies batched JSON delta logs uploaded by a mobile client inside an atomic database transaction.
+- `POST /api/open-item`: Resolves an item by `inventoryItemId`, `referenceItemId`, or Storefront `sku`, focuses the Omnix Desktop window, and opens the item (optionally in edit mode).
+- `POST /api/active-item/next`: Advances the active clip queue to the next item (supporting `skipWithImages` and `requireExternalUrl` options).
+- `POST /api/active-item/prev`: Steps backward to the previous item in the active clip queue.
+- `GET /api/colnect/lookup`: Checks whether a Colnect item ID or page URL already exists in the local catalog and returns matching reference item metadata.
+- `POST /api/colnect/clip-item`: Clips a Colnect item page payload into Omnix (`create`, `update_missing`, or `overwrite` mode) via `ColnectQuickJsImporter` (`processColnectPageItem`), attaches images, and optionally opens the item in the desktop UI.
 
 ---
 
@@ -1214,30 +1252,26 @@ Omnix compiles for macOS on both Apple Silicon (ARM64) and Intel (x86_64).
 * `jpackage` on macOS produces `.dmg` disk images and `.pkg` installers using native system tools (`hdiutil`, `pkgbuild`, `productbuild`). No third-party packaging CLI tools are needed.
 * For external notarization and Gatekeeper compliance, configure your Apple Developer ID Certificate in Keychain and submit via `xcrun notarytool`.
 
-#### 3. Pre-1.0 (Beta) Releases — `packageMacBeta`
-`jpackage` rejects any macOS app version whose first number is `0` (*"The first number in an app-version cannot be zero or negative"*), and it disallows suffixes like `-beta.1`. macOS itself has no such restriction. To ship 0.x betas:
+#### 3. Release & Ad-Hoc / Beta Packaging (`packageDmg` vs. `packageMacBeta`)
+Omnix is now on `1.1.0` (`omnix.version=1.1.0` in `gradle.properties`), so standard `./gradlew :desktopApp:packageDmg` and `./gradlew :desktopApp:packagePkg` carry the real release version directly.
 
-* The `macOS { packageVersion }` in `desktopApp/build.gradle.kts` is a **placeholder** (`1.0.0`) used only to get past jpackage validation.
-* The `packageMacBeta` task builds the `.app` via `createDistributable`, then:
-  1. Rewrites `Info.plist` with `PlistBuddy` — `CFBundleShortVersionString` = `macBetaVersion` (e.g. `0.9.0`), `CFBundleVersion` = `macBetaLabel` (e.g. `0.9.0-beta.1`).
-  2. Re-signs the bundle ad-hoc (`codesign --sign -`), since the plist edit invalidates the signature.
-  3. Builds the DMG with `hdiutil` as `Omnix-<macBetaLabel>.dmg`.
+For `0.x` or suffixed pre-releases, `jpackage` rejects any macOS app version whose major component is `0` (*"The first number in an app-version cannot be zero or negative"*) and disallows suffixes like `-beta.1`. In `desktopApp/build.gradle.kts`, `macOS { packageVersion }` only uses the `1.0.0` placeholder when `omnix.version` starts with `0.`; otherwise it uses `omnix.version` directly.
+
+The `packageMacBeta` task reads `macBetaVersion` (`omnix.version`) and `macBetaLabel` (`omnix.version` + `omnix.versionSuffix`) automatically from `gradle.properties`, builds the `.app` via `createDistributable`, then:
+1. Rewrites `Info.plist` with `PlistBuddy` — `CFBundleShortVersionString` = `macBetaVersion`, `CFBundleVersion` = `macBetaLabel`.
+2. Re-signs the bundle ad-hoc (`codesign --force --deep --sign -`), since the plist edit invalidates the signature.
+3. Builds the DMG with `hdiutil` as `Omnix-<macBetaLabel>.dmg`.
 
 ```bash
 ./gradlew :desktopApp:packageMacBeta
-# -> desktopApp/build/compose/binaries/main/dmg-beta/Omnix-0.9.0-beta.1.dmg
+# -> desktopApp/build/compose/binaries/main/dmg-beta/Omnix-1.1.0.dmg
 ```
 
-**Releasing a new beta:** update `macBetaVersion` and `macBetaLabel` inside the `packageMacBeta` task (and keep them in sync with the Linux/Windows/Android versions).
+**Releasing a new version or beta:** update `omnix.version` (and optional `omnix.versionSuffix`) in `gradle.properties`; all desktop targets and `packageMacBeta` pick up the values automatically.
 
-> [!WARNING]
-> While on 0.x, do **not** distribute output from `packageDmg` / `packagePkg` — those carry the `1.0.0` placeholder version.
-
-**Gatekeeper (no Developer ID):** the DMG is ad-hoc signed and not notarized, so macOS blocks the first launch. Testers can either:
+**Gatekeeper (no Developer ID):** ad-hoc signed / unsigned DMGs are not notarized, so macOS blocks the first launch unless Developer ID signing & notarization properties are configured. Testers can either:
 * Right-click the app → **Open** (or System Settings → Privacy & Security → **Open Anyway**), or
 * Run `xattr -dr com.apple.quarantine /Applications/Omnix.app`.
-
-Once the project reaches 1.0, remove the placeholder override and use `packageDmg` normally.
 
 ---
 

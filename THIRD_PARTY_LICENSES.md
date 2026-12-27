@@ -1,6 +1,31 @@
 # Third-Party Licenses & Notices
 
-Omnix bundles open-source font families in `shared/src/commonMain/composeResources/font/` for cross-platform UI rendering and in-process PDF album page generation. Their respective copyrights and full license texts are reproduced below.
+Omnix uses third-party open-source libraries, builds upon community tools and standards, and bundles open-source font families in `shared/src/commonMain/composeResources/font/` for cross-platform UI rendering and in-process PDF album page generation. Software library notices, third-party attributions, and bundled font copyrights and full license texts are documented below.
+
+## Third-Party Libraries & Software Notices
+
+| Library / Project | Authors / Maintainers | Usage in Omnix | License |
+|---|---|---|---|
+| **Kotlin & Compose Multiplatform** (`kotlin`, `kotlinx-coroutines`, `kotlinx-serialization`, `org.jetbrains.compose.*`) | JetBrains s.r.o. | Core KMP language, coroutines, JSON serialization, and cross-platform UI | Apache License, Version 2.0 |
+| **SQLDelight** (`app.cash.sqldelight:*`) | Cash App / Block, Inc. | Type-safe SQLite schema, views, migrations, and multiplatform drivers | Apache License, Version 2.0 |
+| **Koin** (`io.insert-koin:*`) | Insert-Koin / Kotzilla | Multiplatform dependency injection | Apache License, Version 2.0 |
+| **Apache PDFBox** (`org.apache.pdfbox:pdfbox`) | The Apache Software Foundation | Native in-process PDF album page compiler (`DirectPdfGenerator`) | Apache License, Version 2.0 |
+| **QuickJS / `quickjs-kt`** (`io.github.dokar3:quickjs-kt`) | Fabrice Bellard & Charlie Gordon (QuickJS engine); dokar3 (`quickjs-kt` KMP bindings) | Embedded JavaScript runtime for Colnect, OCF, custom CSV/JSON importers, and exchange-rate parsers | MIT License (QuickJS) / Apache License, Version 2.0 (`quickjs-kt`) |
+| **Ktor Client** (`io.ktor:ktor-client-*`) | JetBrains s.r.o. | Multiplatform HTTP client for sync, Vision AI, Storefront, and external lookups | Apache License, Version 2.0 |
+| **ZXing** (`com.google.zxing:core`) | The ZXing Authors | QR code generation and barcode utilities | Apache License, Version 2.0 |
+| **Multiplatform Settings** (`com.russhwolf:multiplatform-settings*`) | Russell Wolf | Cross-platform persisted preferences and settings | Apache License, Version 2.0 |
+| **Kamel** (`media.kamel:kamel-image`) | Kamel Authors | Cross-platform asynchronous image loading | Apache License, Version 2.0 |
+| **Reorderable** (`sh.calvin.reorderable:reorderable`) | Calvin Liang | Drag-and-drop list and image reordering in Compose | Apache License, Version 2.0 |
+| **SLF4J** (`org.slf4j:slf4j-nop`) | QOS.ch | JVM logging facade binding for Desktop | MIT License |
+| **SQLite JDBC** (`org.xerial:sqlite-jdbc`, via SQLDelight JVM driver) | Taro L. Saito / Xerial (bundling SQLite, Public Domain) | Desktop JVM SQLite database engine | Apache License, Version 2.0 |
+| **AndroidX** (`androidx.core`, `androidx.appcompat`, `androidx.activity`, `androidx.lifecycle`) | The Android Open Source Project (Google) | Android lifecycle, activity, and Compose host integration | Apache License, Version 2.0 |
+
+### Additional Third-Party Attributions
+
+- **AlbumEasy** by **Bundu Technology Ltd.**: Inspired Omnix's digital album page layout syntax and optional `.txt` script export compatibility.
+- **Colnect**: Community-driven collectibles catalog database whose user-exported CSV files and catalog pages can be imported into Omnix.
+
+---
 
 ## Bundled Fonts Summary
 
