@@ -248,4 +248,77 @@ class ExportDialogTest {
 
         composeTestRule.onNodeWithText("Public Share Preset").assertExists()
     }
+
+    @Test
+    fun testExportDialog_hiddenJsonIncludeImagesDoesNotLeakIntoCsv() {
+        val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+        val item =
+            org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                id = "item_csv_leak_1",
+                categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(catId),
+                title = "Penny Black",
+                issueYear = 1840,
+                details = mapOf("Colors" to "Black", "Images" to "10001.jpg"),
+            )
+        repository.insertReferenceItem(item)
+
+        val csvExporter =
+            org.edranor.omnix.exporter.CsvExporter(
+                categoriesRepository = categoriesRepository,
+                countriesRepository = org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                dataSourcesRepository = org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
+                publishersRepository = org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                databaseSettingsRepository = databaseSettingsRepository,
+            )
+        val exportUseCases =
+            org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases(
+                repository = repository,
+                csvExporter = csvExporter,
+                jsonExporter = null,
+            )
+        val vmWithExport =
+            CatalogViewModel(
+                repository = repository,
+                categoriesRepository = categoriesRepository,
+                settingsRepository = settingsRepository,
+                exportUseCases = exportUseCases,
+                searchUseCases = null,
+                imageManagementUseCases = null,
+                coreSchemaManager = CoreSchemaManager(databaseSettingsRepository, settingsRepository),
+            )
+        vmWithExport.setActiveCategory(catId)
+
+        var exportedContent: String? = null
+        var exportedFilename: String? = null
+
+        composeTestRule.setContent {
+            ExportDialog(
+                viewModel = vmWithExport,
+                onDismiss = {},
+                onExportRequested = { content, filename ->
+                    exportedContent = content
+                    exportedFilename = filename
+                },
+            )
+        }
+
+        // Switch to JSON, uncheck ONLY Include Images (via row label), then switch back to CSV and export
+        composeTestRule.onNodeWithText("JSON").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Include Images").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("CSV").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Export (", substring = true).performClick()
+        composeTestRule.waitForIdle()
+
+        val csv = exportedContent
+        val filename = exportedFilename
+        assertTrue(csv != null && csv.contains("10001.jpg"), "Hidden JSON includeImages=false must not strip CSV Images detail")
+        assertTrue(
+            filename != null && !filename.contains("_redacted") && !filename.contains("_public"),
+            "Full CSV export filename must not have redaction suffix, got: $filename",
+        )
+    }
 }

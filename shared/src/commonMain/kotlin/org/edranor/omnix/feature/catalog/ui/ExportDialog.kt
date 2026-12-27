@@ -446,10 +446,21 @@ fun ExportDialog(
                                 modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Row(verticalAlignment = Alignment.Top) {
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .toggleable(
+                                                value = includeImages,
+                                                enabled = !isExporting,
+                                                role = Role.Checkbox,
+                                                onValueChange = { includeImages = it },
+                                            ),
+                                ) {
                                     Checkbox(
                                         checked = includeImages,
-                                        onCheckedChange = { includeImages = it },
+                                        onCheckedChange = null,
                                         enabled = !isExporting,
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -469,10 +480,21 @@ fun ExportDialog(
 
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
-                                Row(verticalAlignment = Alignment.Top) {
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .toggleable(
+                                                value = includeSavedFilters,
+                                                enabled = !isExporting,
+                                                role = Role.Checkbox,
+                                                onValueChange = { includeSavedFilters = it },
+                                            ),
+                                ) {
                                     Checkbox(
                                         checked = includeSavedFilters,
-                                        onCheckedChange = { includeSavedFilters = it },
+                                        onCheckedChange = null,
                                         enabled = !isExporting,
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -492,10 +514,21 @@ fun ExportDialog(
 
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
-                                Row(verticalAlignment = Alignment.Top) {
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .toggleable(
+                                                value = includeRelevantSets,
+                                                enabled = !isExporting,
+                                                role = Role.Checkbox,
+                                                onValueChange = { includeRelevantSets = it },
+                                            ),
+                                ) {
                                     Checkbox(
                                         checked = includeRelevantSets,
-                                        onCheckedChange = { includeRelevantSets = it },
+                                        onCheckedChange = null,
                                         enabled = !isExporting,
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -521,10 +554,21 @@ fun ExportDialog(
 
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
-                                Row(verticalAlignment = Alignment.Top) {
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .toggleable(
+                                                value = includeSectionDefinitions,
+                                                enabled = !isExporting,
+                                                role = Role.Checkbox,
+                                                onValueChange = { includeSectionDefinitions = it },
+                                            ),
+                                ) {
                                     Checkbox(
                                         checked = includeSectionDefinitions,
-                                        onCheckedChange = { includeSectionDefinitions = it },
+                                        onCheckedChange = null,
                                         enabled = !isExporting,
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -850,7 +894,7 @@ fun ExportDialog(
                                             viewModel.exportCsv(
                                                 query = exportQuery,
                                                 redactionOptions = redactionOptions,
-                                                includeImages = includeImages && !isPublicSharePresetActive,
+                                                includeImages = !isPublicSharePresetActive,
                                                 onProgress = progressCallback,
                                             )
                                         }

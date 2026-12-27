@@ -282,4 +282,35 @@ class ExportItemSanitizerTest {
         val details = batch.items.single().details
         assertEquals(mapOf("Colors" to "Black"), details)
     }
+
+    @Test
+    fun testNormalizedSelfReferentialRootPreferredOverEarlierVariant() {
+        // ColnectVariantNormalizer writes minorVariantRootDataSourceItemId = own dataSourceItemId on the root item.
+        val earlierVariant =
+            sampleItem(
+                id = "coin-variant-uuid",
+                sourceRef = "21245_deadbeef",
+                minorRootRef = "21245_a1b2c3d4",
+                majorRootRef = "21245",
+            ).copy(details = mapOf("ColnectGroupId" to "21245"))
+        val normalizedRoot =
+            sampleItem(
+                id = "coin-root-uuid",
+                sourceRef = "21245_a1b2c3d4",
+                minorRootRef = "21245_a1b2c3d4",
+            ).copy(details = mapOf("ColnectGroupId" to "21245"))
+
+        val batch =
+            ExportItemSanitizer.sanitizeBatch(
+                items = listOf(earlierVariant, normalizedRoot),
+                options = ExportRedactionOptions(includeSourceRefs = false),
+                includeImages = true,
+            )
+
+        val sVariant = batch.items[0]
+        val sRoot = batch.items[1]
+        assertEquals("coin-root-uuid", sVariant.majorVariantRootDataSourceItemId)
+        assertEquals("coin-root-uuid", sVariant.minorVariantRootDataSourceItemId)
+        assertEquals("coin-root-uuid", sRoot.minorVariantRootDataSourceItemId)
+    }
 }

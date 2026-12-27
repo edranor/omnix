@@ -287,10 +287,12 @@ object ExportItemSanitizer {
         groupFallbackToExportedId: MutableMap<String, String>,
         groupFallbackIsRoot: MutableMap<String, Boolean>,
     ) {
+        fun isUnsetOrSelf(rootRef: String?): Boolean = rootRef.isNullOrBlank() || (oldRef != null && rootRef.trim() == oldRef)
+
         val isRootCandidate =
-            item.majorVariantRootDataSourceItemId.isNullOrBlank() &&
-                item.minorVariantRootDataSourceItemId.isNullOrBlank() &&
-                item.overprintRootDataSourceItemId.isNullOrBlank()
+            isUnsetOrSelf(item.majorVariantRootDataSourceItemId) &&
+                isUnsetOrSelf(item.minorVariantRootDataSourceItemId) &&
+                isUnsetOrSelf(item.overprintRootDataSourceItemId)
         val bareGroupIds =
             buildList {
                 item.details.entries
