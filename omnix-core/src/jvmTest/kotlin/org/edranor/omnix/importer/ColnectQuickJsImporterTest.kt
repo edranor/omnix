@@ -521,4 +521,52 @@ Name;Country;Series;Catalog Codes;Issued on;Expiry date;Width;Height;Watermark;F
             assertEquals(0, result.importedCount)
             assertTrue(result.errors.isNotEmpty())
         }
+
+    @Test
+    fun testColnectShillingPenceFaceValuesPreserveSlashNotation() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val database = OmnixDatabase(driver)
+            val importer = ColnectQuickJsImporter(createJsonImporter(database, driver))
+
+            val csvContent =
+                """
+                "Stamps on Colnect","List exported on 2026-01-01"
+                Name,Country,Series,"Catalog Codes","Issued on",Emission,Currency,FaceValue,Link
+                "British Ships - QE2","United Kingdom of Great Britain & Northern Ireland","British Ships","Sg:GB 786",1969-01-15,Commemorative,"s - British shilling","1/6","https://colnect.com/en/stamps/stamp/78601"
+                "Concorde","United Kingdom of Great Britain & Northern Ireland","Concorde","Sg:GB 794",1969-03-03,Commemorative,"s - British shilling","1'6","https://colnect.com/en/stamps/stamp/79401"
+                "Coronation 1/3","United Kingdom of Great Britain & Northern Ireland","Coronation","Sg:GB 534",1953-06-03,Commemorative,"s - British shilling","1/3","https://colnect.com/en/stamps/stamp/53401"
+                "Halfpenny Wilding","United Kingdom of Great Britain & Northern Ireland","Wilding","Sg:GB 515",1953-08-31,Definitive,"d - British penny","1/2","https://colnect.com/en/stamps/stamp/51501"
+                "END of Colnect list"
+                """.trimIndent()
+
+            val result = importer.importCsv(csvContent, "gb_qe2_shillings.csv")
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+            assertEquals(4, result.importedCount)
+
+            val items = ReferenceItemsRepository(database, driver).getAllReferenceItems().first()
+            val byRef = items.associateBy { it.dataSourceItemId }
+
+            val gb786 = byRef["78601"]!!
+            assertEquals("1/6", gb786.faceValue, "1/6 under British shilling must not convert to Unicode ⅙")
+            assertEquals("1/6", gb786.displayFaceValue)
+            assertEquals(18.0, gb786.faceValueNum)
+
+            val gb794 = byRef["79401"]!!
+            assertEquals("1/6", gb794.faceValue, "1'6 under British shilling must normalize to 1/6, not ⅙")
+            assertEquals("1/6", gb794.displayFaceValue)
+            assertEquals(18.0, gb794.faceValueNum)
+
+            val gb534 = byRef["53401"]!!
+            assertEquals("1/3", gb534.faceValue, "1/3 under British shilling must not convert to Unicode ⅓")
+            assertEquals("1/3", gb534.displayFaceValue)
+            assertEquals(15.0, gb534.faceValueNum)
+
+            val halfPenny = byRef["51501"]!!
+            assertEquals("½", halfPenny.faceValue, "1/2 under British penny should still convert to Unicode ½")
+            assertEquals("½d", halfPenny.displayFaceValue)
+            assertEquals(0.5, halfPenny.faceValueNum)
+        }
 }

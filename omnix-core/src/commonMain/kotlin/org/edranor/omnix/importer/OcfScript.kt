@@ -93,9 +93,18 @@ object OcfScript {
                 k === 'uid';
         }
 
-        function formatFaceValueUnicode(val) {
+        function isShillingDenomination(denomName) {
+            if (!denomName) return false;
+            var d = String(denomName).trim().toLowerCase();
+            return d === 's' || d.indexOf('shilling') !== -1;
+        }
+
+        function formatFaceValueUnicode(val, denomName) {
             if (!val) return val;
             var s = String(val);
+            if (isShillingDenomination(denomName) && /^£?\d+\/\d+(?:[½¼¾]|\.\d+)?[sSdD]?$/.test(s.trim())) {
+                return s.trim();
+            }
             s = s.replace(/\b(\d+)\s*[-\s]\s*1\/2\b/g, '$1½');
             s = s.replace(/\b(\d+)\s*[-\s]\s*1\/4\b/g, '$1¼');
             s = s.replace(/\b(\d+)\s*[-\s]\s*3\/4\b/g, '$1¾');
@@ -305,9 +314,9 @@ object OcfScript {
             return u;
         }
 
-        function normalizeFaceValueString(rawFv, countryName) {
+        function normalizeFaceValueString(rawFv, countryName, denomName) {
             if (!rawFv) return rawFv;
-            var s = formatFaceValueUnicode(String(rawFv).trim());
+            var s = formatFaceValueUnicode(String(rawFv).trim(), denomName);
             var m = s.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[½¼¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]|[.,]\d+)?|[½¼¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])\s+([A-Za-z][A-Za-z\s']*)$/);
             if (m) {
                 var qty = parseNumericQuantity(m[1]);
@@ -1778,13 +1787,13 @@ object OcfScript {
                 if (isReferenceCatalog) {
                     denomName = rawDenomVal ? sanitizeValue(rawDenomVal) : null;
                     var cleanFvRef = normalizePreDecimalFaceValue(sanitizeValue(rawFvVal || ""));
-                    itemFaceValue = cleanFvRef ? formatFaceValueUnicode(cleanFvRef) : null;
+                    itemFaceValue = cleanFvRef ? formatFaceValueUnicode(cleanFvRef, denomName) : null;
                 } else {
                     denomName = rawDenomVal ? normalizeTitleCase(sanitizeValue(rawDenomVal)) : null;
                     var cleanFv = normalizePreDecimalFaceValue(sanitizeValue(rawFvVal || ""));
-                    itemFaceValue = cleanFv ? normalizeFaceValueString(cleanFv, countryName) : null;
+                    itemFaceValue = cleanFv ? normalizeFaceValueString(cleanFv, countryName, denomName) : null;
                     if (!itemFaceValue && denomName) {
-                        itemFaceValue = normalizeFaceValueString(normalizePreDecimalFaceValue(denomName), countryName);
+                        itemFaceValue = normalizeFaceValueString(normalizePreDecimalFaceValue(denomName), countryName, denomName);
                     }
                 }
 
@@ -2220,13 +2229,13 @@ object OcfScript {
                 var processed = (typeof cleanItem === 'function') ? cleanItem(exportItem) : exportItem;
                 if (processed) {
                     if (processed.item) {
+                        var postDenom = (processed.denomination && (processed.denomination.name || processed.denomination.symbol))
+                            ? (processed.denomination.name || processed.denomination.symbol)
+                            : processed.item.denominationName;
                         if (processed.item.faceValue) {
-                            processed.item.faceValue = formatFaceValueUnicode(processed.item.faceValue);
+                            processed.item.faceValue = formatFaceValueUnicode(processed.item.faceValue, postDenom);
                         }
                         if (!rawInscription) {
-                            var postDenom = (processed.denomination && processed.denomination.name)
-                                ? processed.denomination.name
-                                : processed.item.denominationName;
                             processed.item.faceValueInscription = formatFaceValueInscription(processed.item.faceValue, postDenom, catId);
                         }
                     }

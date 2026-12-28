@@ -84,6 +84,26 @@ class StampSanitizer:
     )
     _FV_APOSTROPHE_RE = re.compile(r"^£?(\d+)['’‘´](\d+(?:[½¼¾]|\.\d+|/\d+)?)[sSdD]?$")
     _FV_SLASH_S_RE = re.compile(r"^£?(\d+)/(\d+(?:[½¼¾]|\.\d+|/\d+)?)[sS]$")
+    _FV_SHILLING_PENCE_RE = re.compile(r"^£?(\d+)/(\d+(?:[½¼¾]|\.\d+)?)[sSdD]?$")
+    _STANDALONE_UNICODE_FRACTION_RE = re.compile(r"^(£?)([½¼¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])([sSdD]?)$")
+    _UNICODE_FRACTION_TO_SLASH: Dict[str, str] = {
+        "½": "1/2",
+        "¼": "1/4",
+        "¾": "3/4",
+        "⅓": "1/3",
+        "⅔": "2/3",
+        "⅕": "1/5",
+        "⅖": "2/5",
+        "⅗": "3/5",
+        "⅘": "4/5",
+        "⅙": "1/6",
+        "⅚": "5/6",
+        "⅛": "1/8",
+        "⅜": "3/8",
+        "⅝": "5/8",
+        "⅞": "7/8",
+    }
+    _FRACTION_DECIMAL: Dict[str, float] = {"½": 0.5, "¼": 0.25, "¾": 0.75}
     _FV_FRACTION_SUBS: Tuple[Tuple[re.Pattern, str], ...] = (
         (re.compile(r"(\d+)\s+1/2(?=\s*(?:d|p|c|s|f|fr|pf|kr|\b))", re.IGNORECASE), r"\1½"),
         (re.compile(r"(\d+)\s+1/4(?=\s*(?:d|p|c|s|f|fr|pf|kr|\b))", re.IGNORECASE), r"\1¼"),
@@ -201,13 +221,66 @@ class StampSanitizer:
         return ", ".join(out)
 
     @classmethod
-    def normalize_face_value(cls, raw_fv: Optional[str]) -> Optional[str]:
-        """Normalizes stamp face values (2'6 -> 2/6, 1/2d -> ½d, 2 1/2d -> 2½d) while preserving NVI/surcharges."""
+    def is_shilling_denomination(
+        cls,
+        denomination_symbol: Optional[str] = None,
+        denomination_name: Optional[str] = None,
+        denomination_display_name: Optional[str] = None,
+    ) -> bool:
+        """Returns True if the denomination represents British/Commonwealth shillings."""
+        if denomination_symbol and str(denomination_symbol).strip().lower() == "s":
+            return True
+        for val in (denomination_name, denomination_display_name):
+            if val and "shilling" in str(val).strip().lower():
+                return True
+        return False
+
+    @classmethod
+    def parse_shilling_pence_to_pence(cls, face_value: Optional[str]) -> Optional[float]:
+        """Parses shilling/pence notation (e.g. '1/6', '2/6½') into numeric pence (e.g. 18.0, 30.5)."""
+        if not face_value:
+            return None
+        m = cls._FV_SHILLING_PENCE_RE.match(str(face_value).strip())
+        if not m:
+            return None
+        shillings = float(m.group(1))
+        pence_str = m.group(2)
+        if pence_str[-1] in cls._FRACTION_DECIMAL:
+            whole = float(pence_str[:-1]) if pence_str[:-1] else 0.0
+            pence = whole + cls._FRACTION_DECIMAL[pence_str[-1]]
+        else:
+            pence = float(pence_str)
+        return (shillings * 12.0) + pence
+
+    @classmethod
+    def normalize_face_value(
+        cls,
+        raw_fv: Optional[str],
+        denomination_symbol: Optional[str] = None,
+        denomination_name: Optional[str] = None,
+        denomination_display_name: Optional[str] = None,
+    ) -> Optional[str]:
+        """Normalizes stamp face values (2'6 -> 2/6, 1/2d -> ½d, 2 1/2d -> 2½d) while preserving NVI/surcharges.
+
+        When the denomination is shillings, repairs mis-converted Unicode vulgar fractions
+        (e.g. '⅙' or '⅙s' -> '1/6', '⅓' -> '1/3') and preserves slash notation like '1/4', '3/4', '1/6'.
+        """
         if raw_fv is None:
             return None
         fv = cls.clean_text_hygiene(str(raw_fv))
         if not fv:
             return None
+
+        is_shilling = cls.is_shilling_denomination(
+            denomination_symbol=denomination_symbol,
+            denomination_name=denomination_name,
+            denomination_display_name=denomination_display_name,
+        )
+        if is_shilling:
+            m_uni = cls._STANDALONE_UNICODE_FRACTION_RE.match(fv)
+            if m_uni:
+                slash = cls._UNICODE_FRACTION_TO_SLASH[m_uni.group(2)]
+                fv = f"{m_uni.group(1)}{slash}{m_uni.group(3)}"
 
         m_apos = cls._FV_APOSTROPHE_RE.match(fv)
         if m_apos:
@@ -216,6 +289,10 @@ class StampSanitizer:
             m_slash_s = cls._FV_SLASH_S_RE.match(fv)
             if m_slash_s:
                 fv = f"{m_slash_s.group(1)}/{m_slash_s.group(2)}"
+
+        if is_shilling and cls._FV_SHILLING_PENCE_RE.match(fv):
+            m_sp = cls._FV_SHILLING_PENCE_RE.match(fv)
+            return f"{m_sp.group(1)}/{m_sp.group(2)}"
 
         # Convert whole+fraction and standalone 1/2, 1/4, 3/4 to unicode fractions
         # (careful NOT to touch shilling/pence like 2/6, 1/3)
@@ -428,14 +505,47 @@ class StampSanitizer:
                 else:
                     changes.append(f"Removed duplicate details['{subj_key}']")
 
-        # 3. Normalize face value
+        # 3. Normalize face value (denomination-aware for pre-decimal shilling/pence)
+        denom_symbol = item.get("denominationSymbol") or item.get("denomination_symbol")
+        denom_name = item.get("denominationName") or item.get("denomination_name")
+        denom_display_name = item.get("denominationDisplayName") or item.get("denomination_display_name")
         orig_fv = item.get("faceValue") if "faceValue" in item else item.get("face_value")
-        norm_fv = cls.normalize_face_value(orig_fv)
+        norm_fv = cls.normalize_face_value(
+            orig_fv,
+            denomination_symbol=denom_symbol,
+            denomination_name=denom_name,
+            denomination_display_name=denom_display_name,
+        )
         if norm_fv and norm_fv != orig_fv:
             cleaned["faceValue"] = norm_fv
             if "face_value" in item:
                 cleaned["face_value"] = norm_fv
             changes.append(f"Normalized face value: '{orig_fv}' -> '{norm_fv}'")
+
+            # If we repaired a shilling/pence face value (e.g. '⅙' -> '1/6'), also repair
+            # faceValueNum and any corrupted faceValueInscription (e.g. '⅙s' -> '1/6').
+            if cls.is_shilling_denomination(denom_symbol, denom_name, denom_display_name):
+                repaired_pence = cls.parse_shilling_pence_to_pence(norm_fv)
+                if repaired_pence is not None:
+                    orig_fv_num = item.get("faceValueNum") if "faceValueNum" in item else item.get("face_value_num")
+                    if orig_fv_num != repaired_pence:
+                        cleaned["faceValueNum"] = repaired_pence
+                        if "face_value_num" in item:
+                            cleaned["face_value_num"] = repaired_pence
+                        changes.append(f"Updated faceValueNum: '{orig_fv_num}' -> '{repaired_pence}'")
+                orig_inscr = (
+                    item.get("faceValueInscription")
+                    if "faceValueInscription" in item
+                    else item.get("face_value_inscription")
+                )
+                if orig_inscr and (
+                    str(orig_inscr).strip() in {str(orig_fv).strip(), f"{str(orig_fv).strip()}s"}
+                    or cls._STANDALONE_UNICODE_FRACTION_RE.match(str(orig_inscr).strip())
+                ):
+                    cleaned["faceValueInscription"] = norm_fv
+                    if "face_value_inscription" in item:
+                        cleaned["face_value_inscription"] = norm_fv
+                    changes.append(f"Updated faceValueInscription: '{orig_inscr}' -> '{norm_fv}'")
         eff_fv = norm_fv or (str(orig_fv).strip() if orig_fv else None)
 
         # 4. Clean existing additionalText

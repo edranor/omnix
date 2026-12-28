@@ -65,9 +65,13 @@ def run_event_hook_mode(item_id: str, db_path: str) -> int:
         has_cat_table = _has_table(conn, "category_schema")
         has_cnt_table = _has_table(conn, "country")
         has_sec_table = _has_table(conn, "catalog_section")
+        has_den_table = _has_table(conn, "denomination")
         has_sec_col = _has_column(conn, "reference_item", "section_id")
+        has_den_col = _has_column(conn, "reference_item", "denomination_id")
         has_subject_col = _has_column(conn, "reference_item", "subject")
         has_add_col = _has_column(conn, "reference_item", "additional_text")
+        has_fv_num_col = _has_column(conn, "reference_item", "face_value_num")
+        has_fv_inscr_col = _has_column(conn, "reference_item", "face_value_inscription")
 
         cat_join = "LEFT JOIN category_schema cat ON r.category_id = cat.id" if has_cat_table else ""
         cat_select = "cat.name AS category_name," if has_cat_table else "NULL AS category_name,"
@@ -75,19 +79,29 @@ def run_event_hook_mode(item_id: str, db_path: str) -> int:
         cnt_select = "cnt.name AS country_name," if has_cnt_table else "NULL AS country_name,"
         sec_join = "LEFT JOIN catalog_section sec ON r.section_id = sec.id" if (has_sec_table and has_sec_col) else ""
         sec_select = "COALESCE(sec.display_name, sec.name) AS section_name," if (has_sec_table and has_sec_col) else "NULL AS section_name,"
+        den_join = "LEFT JOIN denomination den ON r.denomination_id = den.id" if (has_den_table and has_den_col) else ""
+        den_select = (
+            "den.name AS denomination_name, den.symbol AS denomination_symbol, den.display_name AS denomination_display_name,"
+            if (has_den_table and has_den_col)
+            else "NULL AS denomination_name, NULL AS denomination_symbol, NULL AS denomination_display_name,"
+        )
         subj_select = "r.subject," if has_subject_col else "NULL AS subject,"
         add_select = "r.additional_text," if has_add_col else "NULL AS additional_text,"
+        fv_num_select = "r.face_value_num," if has_fv_num_col else "NULL AS face_value_num,"
+        fv_inscr_select = "r.face_value_inscription," if has_fv_inscr_col else "NULL AS face_value_inscription,"
 
         query = f"""
             SELECT r.id, r.category_id, {cat_select}
                    r.country_id, {cnt_select}
                    {sec_select}
+                   {den_select}
                    r.title, {subj_select} r.issue_year,
-                   r.face_value, {add_select} r.details
+                   r.face_value, {fv_num_select} {fv_inscr_select} {add_select} r.details
             FROM reference_item r
             {cat_join}
             {cnt_join}
             {sec_join}
+            {den_join}
             WHERE r.id = ?
         """
         row = conn.execute(query, (item_id,)).fetchone()
@@ -116,8 +130,13 @@ def run_event_hook_mode(item_id: str, db_path: str) -> int:
             "subject": row["subject"],
             "countryName": row["country_name"],
             "sectionName": row["section_name"],
+            "denominationName": row["denomination_name"],
+            "denominationSymbol": row["denomination_symbol"],
+            "denominationDisplayName": row["denomination_display_name"],
             "issueYear": row["issue_year"],
             "faceValue": row["face_value"],
+            "faceValueNum": row["face_value_num"],
+            "faceValueInscription": row["face_value_inscription"],
             "additionalText": row["additional_text"],
             "details": dict(details_dict),
         }
@@ -132,6 +151,8 @@ def run_event_hook_mode(item_id: str, db_path: str) -> int:
         new_subject = cleaned.get("subject")
         new_subject = str(new_subject).strip() if new_subject and str(new_subject).strip() else None
         new_fv = cleaned.get("faceValue") if "faceValue" in cleaned else row["face_value"]
+        new_fv_num = cleaned.get("faceValueNum") if "faceValueNum" in cleaned else row["face_value_num"]
+        new_fv_inscr = cleaned.get("faceValueInscription") if "faceValueInscription" in cleaned else row["face_value_inscription"]
         new_additional = cleaned.get("additionalText") if "additionalText" in cleaned else row["additional_text"]
         new_details = cleaned.get("details") if isinstance(cleaned.get("details"), dict) else dict(details_dict)
 
@@ -144,6 +165,12 @@ def run_event_hook_mode(item_id: str, db_path: str) -> int:
         if has_add_col:
             set_clauses.append("additional_text = ?")
             params.append(new_additional)
+        if has_fv_num_col:
+            set_clauses.append("face_value_num = ?")
+            params.append(new_fv_num)
+        if has_fv_inscr_col:
+            set_clauses.append("face_value_inscription = ?")
+            params.append(new_fv_inscr)
         if _has_column(conn, "reference_item", "updated_at"):
             set_clauses.append("updated_at = CURRENT_TIMESTAMP")
 
@@ -184,6 +211,24 @@ def _build_item_updates(item: dict, cleaned: dict) -> dict:
     orig_fv = item.get("faceValue") if "faceValue" in item else item.get("face_value")
     if clean_fv and clean_fv != orig_fv:
         item_updates["face_value"] = str(clean_fv)
+
+    clean_fv_num = cleaned.get("faceValueNum") if "faceValueNum" in cleaned else cleaned.get("face_value_num")
+    orig_fv_num = item.get("faceValueNum") if "faceValueNum" in item else item.get("face_value_num")
+    if clean_fv_num is not None and clean_fv_num != orig_fv_num:
+        item_updates["face_value_num"] = str(clean_fv_num)
+
+    clean_fv_inscr = (
+        cleaned.get("faceValueInscription")
+        if "faceValueInscription" in cleaned
+        else cleaned.get("face_value_inscription")
+    )
+    orig_fv_inscr = (
+        item.get("faceValueInscription")
+        if "faceValueInscription" in item
+        else item.get("face_value_inscription")
+    )
+    if clean_fv_inscr and clean_fv_inscr != orig_fv_inscr:
+        item_updates["face_value_inscription"] = str(clean_fv_inscr)
 
     orig_additional = item.get("additionalText") if "additionalText" in item else item.get("additional_text")
     clean_additional = cleaned.get("additionalText") if "additionalText" in cleaned else cleaned.get("additional_text")

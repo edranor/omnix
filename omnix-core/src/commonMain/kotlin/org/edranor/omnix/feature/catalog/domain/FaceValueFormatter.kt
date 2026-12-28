@@ -41,6 +41,27 @@ object FaceValueFormatter {
     // Matches whole shillings with suffix s, e.g. 2s, 10s
     private val WHOLE_SHILLING_REGEX = Regex("""^(\d+)[sS]$""")
 
+    /**
+     * Returns true when the given denomination symbol, name, or display name represents shillings.
+     */
+    fun isShillingDenomination(
+        denominationSymbol: String?,
+        denominationName: String? = null,
+        denominationDisplayName: String? = null,
+    ): Boolean =
+        denominationSymbol?.trim()?.equals("s", ignoreCase = true) == true ||
+            denominationName?.contains("shilling", ignoreCase = true) == true ||
+            denominationDisplayName?.contains("shilling", ignoreCase = true) == true
+
+    /**
+     * Returns true when [faceValue] matches pre-decimal shilling/pence notation (e.g. "1/6", "2'6", "2/6s").
+     */
+    fun isShillingPenceNotation(faceValue: String?): Boolean {
+        if (faceValue.isNullOrBlank()) return false
+        val normalized = faceValue.trim().replace(APOSTROPHE_REGEX, "/")
+        return SHILLING_PENCE_REGEX.matches(normalized)
+    }
+
     private val PRE_DECIMAL_DENOM_NAME_REGEX =
         Regex(
             """^(?:Sixpence|Threepence|Penny|Pennies|Halfpenny|Farthing|Shilling|Florin|Crown|Double Florin|Groat|Fourpence)$""",
@@ -177,10 +198,7 @@ object FaceValueFormatter {
         val explicitSuffix = details["_override_currency_suffix"] ?: ""
 
         val sym = denominationSymbol?.trim() ?: denominationDisplayName?.trim() ?: denominationName?.trim() ?: ""
-        val isShilling =
-            denominationSymbol?.trim()?.equals("s", ignoreCase = true) == true ||
-                denominationName?.contains("shilling", ignoreCase = true) == true ||
-                denominationDisplayName?.contains("shilling", ignoreCase = true) == true
+        val isShilling = isShillingDenomination(denominationSymbol, denominationName, denominationDisplayName)
 
         val isPenny =
             denominationSymbol?.trim()?.equals("d", ignoreCase = true) == true ||
@@ -316,9 +334,7 @@ object FaceValueFormatter {
         val clean = faceValue.trim().replace(APOSTROPHE_REGEX, "/")
 
         val isShilling =
-            denominationSymbol?.trim()?.equals("s", ignoreCase = true) == true ||
-                denominationName?.contains("shilling", ignoreCase = true) == true ||
-                denominationDisplayName?.contains("shilling", ignoreCase = true) == true ||
+            isShillingDenomination(denominationSymbol, denominationName, denominationDisplayName) ||
                 baseMultiplier == 12.0
 
         val isPenny =

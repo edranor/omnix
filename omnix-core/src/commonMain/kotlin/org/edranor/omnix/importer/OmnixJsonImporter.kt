@@ -656,8 +656,23 @@ class OmnixJsonImporter(
                         }
 
                         var finalDenominationId: String? = exportItem.item.denominationId?.value
+                        val isShillingDenom =
+                            org.edranor.omnix.feature.catalog.domain.FaceValueFormatter.isShillingDenomination(
+                                denominationSymbol = exportItem.denomination?.symbol ?: exportItem.item.denominationSymbol,
+                                denominationName = exportItem.denomination?.name ?: exportItem.item.denominationName,
+                                denominationDisplayName =
+                                    exportItem.denomination?.displayName ?: exportItem.item.denominationDisplayName,
+                            )
                         var finalFaceValue: String? =
-                            exportItem.item.faceValue?.let { org.edranor.omnix.domain.utils.FractionalMath.replaceFractionsWithUnicode(it) }
+                            exportItem.item.faceValue?.let { rawFv ->
+                                if (isShillingDenom &&
+                                    org.edranor.omnix.feature.catalog.domain.FaceValueFormatter.isShillingPenceNotation(rawFv)
+                                ) {
+                                    rawFv.trim()
+                                } else {
+                                    org.edranor.omnix.domain.utils.FractionalMath.replaceFractionsWithUnicode(rawFv)
+                                }
+                            }
                         var finalFaceValueNum: Double? = exportItem.item.faceValueNum
 
                         exportItem.denomination?.let { denominationModel ->

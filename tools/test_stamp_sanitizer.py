@@ -523,6 +523,154 @@ class TestStampSanitizer(unittest.TestCase):
             details = json.loads(row[3])
             self.assertEqual(details["Perforation"], "Comb 15 × 14")
 
+    def test_shilling_pence_vulgar_fraction_recovery_and_preservation(self):
+        # Corrupted Unicode vulgar fractions under British shilling recover cleanly to slash notation
+        gb794, changes = StampSanitizer.sanitize_item({
+            "id": "gb_794",
+            "title": None,
+            "subject": "Concorde",
+            "issueYear": 1969,
+            "faceValue": "⅙",
+            "faceValueNum": 2.0,
+            "faceValueInscription": "⅙s",
+            "denominationSymbol": "s",
+            "denominationName": "s - British shilling",
+            "details": {},
+        })
+        self.assertEqual(gb794["faceValue"], "1/6")
+        self.assertEqual(gb794["faceValueNum"], 18.0)
+        self.assertEqual(gb794["faceValueInscription"], "1/6")
+        self.assertTrue(changes)
+
+        # Other shilling/pence corrupted fractions also recover accurately
+        for bad_fv, expected_fv, expected_pence in [
+            ("⅙s", "1/6", 18.0),
+            ("⅓", "1/3", 15.0),
+            ("¼", "1/4", 16.0),
+            ("¾", "3/4", 40.0),
+            ("⅚", "5/6", 66.0),
+        ]:
+            cleaned, _ = StampSanitizer.sanitize_item({
+                "id": f"sh_{expected_fv}",
+                "issueYear": 1965,
+                "faceValue": bad_fv,
+                "faceValueNum": 1.0,
+                "denominationSymbol": "s",
+                "denominationName": "s - British shilling",
+                "details": {},
+            })
+            self.assertEqual(cleaned["faceValue"], expected_fv)
+            self.assertEqual(cleaned["faceValueNum"], expected_pence)
+
+        # Valid shilling/pence slash values (1/4, 3/4, 1/2, 1/6, 1/3) must NOT be converted to Unicode fractions
+        for valid_fv in ("1/2", "1/3", "1/4", "1/6", "3/4", "2/6"):
+            out = StampSanitizer.normalize_face_value(
+                valid_fv,
+                denomination_symbol="s",
+                denomination_name="s - British shilling",
+            )
+            self.assertEqual(out, valid_fv)
+
+        # Penny fractions still convert to Unicode fractions as before
+        self.assertEqual(
+            StampSanitizer.normalize_face_value("1/2", denomination_symbol="d", denomination_name="d - British penny"),
+            "½",
+        )
+        self.assertEqual(
+            StampSanitizer.normalize_face_value("2 1/2d", denomination_symbol="d", denomination_name="d - British penny"),
+            "2½d",
+        )
+
+    def test_plugin_ipc_and_hook_repair_shilling_vulgar_fraction(self):
+        plugin_script = PLUGINS_DIR / "stamp_sanitizer_plugin.py"
+
+        # 1. IPC batch mode emits face_value, face_value_num, and face_value_inscription
+        payload = {
+            "items": [
+                {
+                    "id": "gb_786",
+                    "categoryName": "Stamps",
+                    "issueYear": 1969,
+                    "faceValue": "⅙",
+                    "faceValueNum": 2.0,
+                    "faceValueInscription": "⅙s",
+                    "denominationSymbol": "s",
+                    "denominationName": "s - British shilling",
+                    "details": {},
+                }
+            ]
+        }
+        proc = subprocess.run(
+            [sys.executable, str(plugin_script)],
+            input=json.dumps(payload),
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        res = json.loads(proc.stdout)
+        self.assertTrue(res["success"])
+        upd = res["bulkUpdates"]["gb_786"]
+        self.assertEqual(upd["face_value"], "1/6")
+        self.assertEqual(upd["face_value_num"], "18.0")
+        self.assertEqual(upd["face_value_inscription"], "1/6")
+
+        # 2. SQLite event hook mode repairs face_value, face_value_num, and face_value_inscription in DB
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = Path(tmpdir) / "test_shilling.db"
+            conn = sqlite3.connect(str(db_path))
+            conn.execute("CREATE TABLE category_schema (id TEXT PRIMARY KEY, name TEXT)")
+            conn.execute("CREATE TABLE country (id TEXT PRIMARY KEY, name TEXT)")
+            conn.execute("CREATE TABLE denomination (id TEXT PRIMARY KEY, name TEXT, symbol TEXT, display_name TEXT)")
+            conn.execute(
+                """
+                CREATE TABLE reference_item (
+                    id TEXT PRIMARY KEY,
+                    category_id TEXT,
+                    country_id TEXT,
+                    denomination_id TEXT,
+                    title TEXT,
+                    subject TEXT,
+                    issue_year INTEGER,
+                    face_value TEXT,
+                    face_value_num REAL,
+                    face_value_inscription TEXT,
+                    additional_text TEXT,
+                    details TEXT
+                )
+                """
+            )
+            conn.execute("INSERT INTO category_schema VALUES ('cat_stamps', 'Stamps')")
+            conn.execute("INSERT INTO country VALUES ('cnt_gb', 'Great Britain')")
+            conn.execute("INSERT INTO denomination VALUES ('den_s', 's - British shilling', 's', 'shilling')")
+            conn.execute(
+                """
+                INSERT INTO reference_item VALUES (
+                    'gb_794', 'cat_stamps', 'cnt_gb', 'den_s',
+                    NULL, 'Concorde', 1969, '⅙', 2.0, '⅙s', NULL, '{}'
+                )
+                """
+            )
+            conn.commit()
+            conn.close()
+
+            proc2 = subprocess.run(
+                [sys.executable, str(plugin_script), "gb_794", str(db_path)],
+                text=True,
+                capture_output=True,
+                check=True,
+            )
+            res2 = json.loads(proc2.stdout)
+            self.assertTrue(res2["success"])
+
+            conn = sqlite3.connect(str(db_path))
+            row = conn.execute(
+                "SELECT face_value, face_value_num, face_value_inscription FROM reference_item WHERE id = 'gb_794'"
+            ).fetchone()
+            conn.close()
+            self.assertEqual(row[0], "1/6")
+            self.assertEqual(row[1], 18.0)
+            self.assertEqual(row[2], "1/6")
+
 
 if __name__ == "__main__":
     unittest.main()

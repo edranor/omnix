@@ -208,4 +208,25 @@ class ReferenceItemModelFaceValueTest {
         val sovereignWord = createItem(faceValue = "1 Sovereign", symbol = "sovereign", isPrefix = false, denomName = "Sovereign")
         assertEquals("1 Sovereign", sovereignWord.displayFaceValue)
     }
+
+    @Test
+    fun testShillingPenceFormattingAndNumericValue() {
+        // Direct slash / apostrophe inputs under British shilling denomination
+        assertEquals("1/6", createItem(faceValue = "1/6", symbol = "s", denomName = "s - British shilling").displayFaceValue)
+        assertEquals("1/6", createItem(faceValue = "1'6", symbol = "s", denomName = "s - British shilling").displayFaceValue)
+        assertEquals("1/6", createItem(faceValue = "1/6s", symbol = "s", denomName = "s - British shilling").displayFaceValue)
+        assertEquals("1/3", createItem(faceValue = "1/3", symbol = "s", denomName = "s - British shilling").displayFaceValue)
+        assertEquals("1/4", createItem(faceValue = "1/4", symbol = "s", denomName = "s - British shilling").displayFaceValue)
+        assertEquals("5/6", createItem(faceValue = "5/6", symbol = "s", denomName = "s - British shilling").displayFaceValue)
+
+        // Numeric pence values (shillings * 12 + pence)
+        assertEquals(18.0, FaceValueFormatter.parseFaceValueNum("1/6", denominationSymbol = "s", baseMultiplier = 12.0))
+        assertEquals(15.0, FaceValueFormatter.parseFaceValueNum("1/3", denominationSymbol = "s", baseMultiplier = 12.0))
+        assertEquals(16.0, FaceValueFormatter.parseFaceValueNum("1/4", denominationSymbol = "s", baseMultiplier = 12.0))
+        assertEquals(66.0, FaceValueFormatter.parseFaceValueNum("5/6", denominationSymbol = "s", baseMultiplier = 12.0))
+
+        // Fractional pence under penny denomination remains untouched
+        assertEquals("½d", createItem(faceValue = "½", symbol = "d", denomName = "d - British penny").displayFaceValue)
+        assertEquals(0.5, FaceValueFormatter.parseFaceValueNum("½", denominationSymbol = "d", baseMultiplier = 1.0))
+    }
 }
