@@ -145,7 +145,8 @@ The navigation drawer gives you one-click access to all primary sections:
 | **Inventory** | View and manage everything you physically own, track values, check your want list, or bulk-publish for sale. |
 | **EZEntry Quick Add** | Launch the high-speed specimen & reference intake workbench (`Ctrl+E` / `Cmd+E`). |
 | **Companion Mode** | Switch into the streamlined 4-tab mobile/bourse shell directly on your local database. |
-| **Collections (Sets / Page Sets / Page Templates)** | Group series/sets, design printable album pages, and manage `.omnix` templates. |
+| **Organize (Sets / Sections / Themes / Locations)** | Group catalog items into sets, eras/sections, and topical themes, and manage physical storage locations. |
+| **Album Pages (Page Sets / Page Templates)** | Design printable album pages and manage `.omnix` page layout templates. |
 | **Reports** | Run inventory manifests, financial gain/loss summaries, web showcases, and want lists. |
 | **Valuation Assistant** | Research market comps, maintain state catalog baselines, run batch valuation rules, and track portfolio value trends. |
 | **Database** | Import/export data, bulk import images, back up/restore `.db` files, switch/delete databases, or run **Sync to Mobile...** (Desktop) / **Pull from Desktop...** (Mobile). |
@@ -337,7 +338,7 @@ Accurate condition tracking is vital for collectors:
 
 ### Physical Locations & Storage
 Keep track of where your collectibles live:
-- Manage your physical storage hierarchy under **Configuration > Reference Data -> Locations** (or via **Inventory -> Manage Locations** / inline location creation in EZEntry), for example `Living Room Safe > Album 1 > Page 12` or `Bank Vault > Box B`. *(Note: **Settings > Locations** configures filesystem folders on disk for databases, backups, templates, and plugins.)*
+- Manage your physical storage hierarchy under **Organize > Locations** (or via inline location creation in the Inventory Allocation / Bulk Add dialogs and EZEntry), for example `Living Room Safe > Album 1 > Page 12` or `Bank Vault > Box B`. *(Note: **Settings > Locations** configures filesystem folders on disk for databases, backups, templates, and plugins.)*
 - When allocating a single item (**Inventory Allocation** dialog) or multiple items (**Bulk Add to Inventory** dialog), pick an existing location from the dropdown or click the inline **`+` (New Location)** button beside it to create a new storage location on the spot without leaving the dialog. **Quantity** sits cleanly in its own row directly beneath **Location** and displays integer counts.
 - Filter the Inventory screen by location whenever you want to inspect everything stored in a specific album, box, or tray.
 
@@ -363,7 +364,7 @@ Omnix includes an offline-first **Valuation Assistant** that helps you research,
   - **Intact Multiples / Specimen Format**: On the **Valuation** tab of any inventory specimen, choose a **Specimen Format** (`Single`, `Pair`, `Strip`, `Block of 4`, `Plate / Cylinder Block`, `Booklet Pane`, `Full Sheet / Sheetlet`, `Coin Roll`, `Lot / Packet`) with customizable **Units** and **Format Multiplier** (e.g., `4 units × 1.25×` for a plate block). Valuation suggestions, batch rules, and catalog-based replacement values automatically scale by `units × format multiplier` while keeping `quantity` strictly for the number of separate physical blocks/rolls owned.
   - **Low-Value / Key Item Threshold, Bulk Lot Liquidation % & Complete-Set Bonus**: Configure the **Low-Value / Key Item Threshold** (default `5.00` in your base currency; configurable app-wide in **Settings > Valuation**, per database in **Reference Data → Valuation Defaults**, and per category in **Reference Data → Categories**; set to `0.00` to disable). Uncertified items valued below this threshold are treated as common/bulk items: `Bulk Floor` and older (>5y) catalog rules show **Medium confidence** instead of red **Low confidence**, **Research Live Sales** stays collapsed by default, they stay out of **Needs Attention → Low Confidence**, and they receive the optional **Bulk Lot Liquidation %** discount (default `100%` off; e.g., `25%` for common stamp lots) to display a realistic **Est. Lot Sale** figure (`Key + Bulk × Liquidation %`) in the Portfolio Summary without altering individual item prices. For collectible sets that trade at a premium when complete, set **Complete Set Bonus (%)** in the Set editor—when a set reaches 100% ownership, Omnix surfaces a separate **Complete Sets** bonus line item in the Portfolio Summary (automatically deduplicating overlapping sets so no item is double-counted).
   - **Valuation Confidence / Evidence Quality Indicator**: Every valued specimen is automatically classified into **High** (locked appraisals, precious-metal melt floors, recent comparable sales ≤24 months, or recently reviewed manual appraisals), **Medium** (catalog rules backed by editions ≤5 years old, purchase price, face value, pro-rata set allocations, older manual appraisals, or uncertified low-value items below your **Low-Value / Key Item Threshold** valued via bulk floor or older catalog rules), or **Low** (key-value or certified items backed by bulk floor estimates or catalog editions >5 years old, plus stale comparable sales >24 months). Confidence badges appear in the item editor's **Specimen Valuation** panel, aggregate as a **Confidence (H/M/L)** breakdown in the Valuation Assistant summary strip, and are exposed as `valuationConfidence` in reports.
-  - **Demonetized Face Value Guard**: **Face Value Floor** suggestions are automatically suppressed for used/cancelled postage (`Used`, `CTO`, `On Cover`), obsolete/pre-Euro currency codes (such as `DEM`, `FRF`, `ITL`), pre-decimal issues (e.g., pre-1971 `GBP`, `½d`, `2/6`, `10/-`), and any item whose attributes mark it as demonetized or withdrawn (e.g., `demonetized = true` or `valid_postage = false`, such as non-barcoded UK definitives). Explicit `valid_postage = true` or `legal_tender = true` attributes override the heuristic guard when needed.
+  - **Demonetized Face Value Guard**: **Face Value Floor** suggestions are automatically suppressed for used/canceled postage (`Used`, `CTO`, `On Cover`), obsolete/pre-Euro currency codes (such as `DEM`, `FRF`, `ITL`), pre-decimal issues (e.g., pre-1971 `GBP`, `½d`, `2/6`, `10/-`), and any item whose attributes mark it as demonetized or withdrawn (e.g., `demonetized = true` or `valid_postage = false`, such as non-barcoded UK definitives). Explicit `valid_postage = true` or `legal_tender = true` attributes override the heuristic guard when needed.
 
 #### The Three Valuation Surfaces
 1. **Reference Item Market Research (`Catalogs` tab — or inline in `Details` — → Market Data & Comparable Sales):**
@@ -407,7 +408,7 @@ Omnix includes an offline-first **Valuation Assistant** that helps you research,
 A great joy of collecting is completing sets — whether that means all denominations of a commemorative stamp issue or an entire year of circulating coinage.
 
 ### Viewing and Creating Sets
-1. Open the navigation drawer and select **Collections > Sets**.
+1. Open the navigation drawer and select **Organize > Sets**.
 2. Click **New Set**, give it a name (e.g., *1953 Queen Elizabeth II Coronation Issue*), and select its category.
 3. Click **Add Items** to pick the items that comprise the complete set.
 
@@ -477,7 +478,7 @@ When curating dozens or hundreds of items:
 4. Click **Add Items** to link all matching items in a single operation.
 
 ### Managing Themes in Reference Data
-Under **Reference Data > Themes** in the navigation drawer, you can manage your master list of topical themes:
+Under **Organize > Themes** in the navigation drawer, you can manage your master list of topical themes:
 - Add, rename, or re-parent themes in your hierarchy.
 - Provide descriptive scope notes or historical context.
 - Inspect total catalog item associations across the database.
@@ -499,7 +500,7 @@ flowchart LR
 ```
 
 ### Page Sets (Digital Albums)
-1. In the navigation drawer, select **Collections > Page Sets**.
+1. In the navigation drawer, select **Album Pages > Page Sets**.
 2. Click **New Page Set** (e.g., *Great Britain Commemoratives 1970–1979* or *Space Exploration 1960–1969*).
 3. Choose your paper size (e.g. *A4*, *US Letter*, *Custom Scott/Lighthouse Album dimensions*).
 
@@ -604,7 +605,7 @@ From the report execution dialog (`RunReportDialog`), you can:
 - **Show in Folder**: Reveal the generated file or directory bundle in your system's file manager.
 - **Copy Path & Copy Output**: Quickly copy the generated file path or raw report output directly to your clipboard.
 - **Large Report Safety Warning**: Running a report with Global/All Items scope (≥ 100 items) or large match queries (≥ 500 items) prompts a confirmation dialog with estimated item counts, preventing accidental runaway processing.
-- **Cancellation (Stop)**: Reports can be cancelled immediately while running by clicking the **Stop** button.
+- **Cancellation (Stop)**: Reports can be canceled immediately while running by clicking the **Stop** button.
 - All generated reports are saved into your local **Generated Files** folder (`~/Documents/Omnix/Data/Generated/`).
 
 ---

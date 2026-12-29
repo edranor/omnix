@@ -506,9 +506,9 @@ fun EditPageSetDialog(
                         )
 
                         val activeHeaderAlignLabel =
-                            when (headerAlign.uppercase()) {
-                                "L" -> "Left"
-                                "R" -> "Right"
+                            when (headerAlign.trim().uppercase()) {
+                                "L", "LEFT" -> "Left"
+                                "R", "RIGHT" -> "Right"
                                 else -> "Center"
                             }
                         DesktopDropdownField(
@@ -568,9 +568,9 @@ fun EditPageSetDialog(
                         )
 
                         val activeFooterAlignLabel =
-                            when (pageFooterAlign.uppercase()) {
-                                "L" -> "Left"
-                                "R" -> "Right"
+                            when (pageFooterAlign.trim().uppercase()) {
+                                "L", "LEFT" -> "Left"
+                                "R", "RIGHT" -> "Right"
                                 else -> "Center"
                             }
                         DesktopDropdownField(

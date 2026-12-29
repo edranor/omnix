@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Navigation Drawer Reorganization (Organize & Album Pages)**: Split the previous **Collections** menu into **Organize** (**Sets**, **Sections**, **Themes**, and **Locations**) and **Album Pages** (**Page Sets** and **Page Templates**), promoted **Sections**, **Themes**, and **Locations** out of **Configuration → Reference Data** into standalone top-level screens, and auto-expanded the active drawer group when one of its destinations is selected.
+
 ### Fixed
 - **Shilling/Pence Face Value Import & Sanitizer Repair**: Preserved pre-decimal shilling/pence slash notation (e.g., `1/6`, `1/3`, `1/4`, `3/4`) instead of converting it to Unicode vulgar fractions in `OmnixJsonImporter`, `FaceValueFormatter`, and the standalone/embedded OCF importers (`tools/ocf_to_omnix.js`, `OcfScript.kt`), and updated `stamp_sanitizer.py` and `stamp_sanitizer_plugin.py` to repair previously converted shilling Unicode fractions along with `face_value_num` and `face_value_inscription`.
 

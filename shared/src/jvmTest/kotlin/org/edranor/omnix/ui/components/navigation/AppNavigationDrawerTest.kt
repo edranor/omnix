@@ -143,13 +143,94 @@ class AppNavigationDrawerTest {
             }
         }
 
-        // Expand Collections submenu
-        composeTestRule.onNodeWithText("Collections").performClick()
+        // Expand Organize submenu
+        composeTestRule.onNodeWithText("Organize").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Sets").performClick()
         composeTestRule.waitForIdle()
         assertEquals(AppDestination.Sets(), navigatedDestination)
+        assertTrue(drawerState.isClosed)
+    }
+
+    @Test
+    fun testAppNavigationDrawer_sectionsNavigation() {
+        var navigatedDestination: AppDestination? = null
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Catalog,
+                onNavigate = { navigatedDestination = it },
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        composeTestRule.onNodeWithText("Organize").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Sections").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(AppDestination.Sections(), navigatedDestination)
+        assertTrue(drawerState.isClosed)
+    }
+
+    @Test
+    fun testAppNavigationDrawer_themesNavigation() {
+        var navigatedDestination: AppDestination? = null
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Catalog,
+                onNavigate = { navigatedDestination = it },
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        composeTestRule.onNodeWithText("Organize").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Themes").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(AppDestination.Themes(), navigatedDestination)
+        assertTrue(drawerState.isClosed)
+    }
+
+    @Test
+    fun testAppNavigationDrawer_locationsNavigation() {
+        var navigatedDestination: AppDestination? = null
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Catalog,
+                onNavigate = { navigatedDestination = it },
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        composeTestRule.onNodeWithText("Organize").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Locations").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(AppDestination.Locations(), navigatedDestination)
         assertTrue(drawerState.isClosed)
     }
 
@@ -171,8 +252,8 @@ class AppNavigationDrawerTest {
             }
         }
 
-        // Expand Collections submenu
-        composeTestRule.onNodeWithText("Collections").performClick()
+        // Expand Album Pages submenu
+        composeTestRule.onNodeWithText("Album Pages").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Page Sets").performClick()
@@ -199,14 +280,80 @@ class AppNavigationDrawerTest {
             }
         }
 
-        // Expand Collections submenu
-        composeTestRule.onNodeWithText("Collections").performClick()
+        // Expand Album Pages submenu
+        composeTestRule.onNodeWithText("Album Pages").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Page Templates").performClick()
         composeTestRule.waitForIdle()
         assertEquals(AppDestination.Templates(), navigatedDestination)
         assertTrue(drawerState.isClosed)
+    }
+
+    @Test
+    fun testAppNavigationDrawer_autoExpandsOrganizeWhenChildSelected() {
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Themes(returnDestination = AppDestination.Catalog),
+                onNavigate = {},
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        // Organize should already be expanded without clicking it
+        composeTestRule.onNodeWithText("Themes").assertExists()
+        composeTestRule.onNodeWithText("Locations").assertExists()
+    }
+
+    @Test
+    fun testAppNavigationDrawer_autoExpandsAlbumPagesWhenPageSetsHasReturnDestination() {
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.PageSets(returnDestination = AppDestination.Catalog),
+                onNavigate = {},
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        // Album Pages should already be expanded even when PageSets carries a returnDestination
+        composeTestRule.onNodeWithText("Page Sets").assertExists()
+        composeTestRule.onNodeWithText("Page Templates").assertExists()
+    }
+
+    @Test
+    fun testAppNavigationDrawer_autoExpandsConfigurationWhenReferenceDataHasReturnDestination() {
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.ReferenceData(returnDestination = AppDestination.Catalog),
+                onNavigate = {},
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        // Configuration should already be expanded even when ReferenceData carries a returnDestination
+        composeTestRule.onNodeWithText("Reference Data").assertExists()
+        composeTestRule.onNodeWithText("Grading Schemas").assertExists()
     }
 
     @Test

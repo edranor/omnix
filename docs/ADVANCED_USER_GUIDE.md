@@ -92,8 +92,12 @@ Omnix organizes its features into a clean, collapsible side navigation drawer ac
 | **Inventory** | Inventory Screen | Master physical specimen registry, financial valuation, stock lots, and selling queues. |
 | **EZEntry Quick Add** | EZEntry Workbench (`Ctrl+E` / `Cmd+E`) | Rapid shorthand intake, concordance/Numista lookup, 4-channel photo capture, and Storefront Direct preview. |
 | **Companion Mode** | Field / Bourse Shell | 1-tap toggle into the compact 4-tab mobile/bourse shell operating directly on the local SQLite database. |
-| **Collections** | ▾ *Collapsible* | |
+| **Organize** | ▾ *Collapsible* | |
 | ↳ *Sets* | Sets Screen | Curate definitive series, commemorative issues, auto-discovery review queue, completeness-driven valuations, and pro-rata distributions. |
+| ↳ *Sections* | Sections Screen | Define chronological eras, reigns, and nested sub-sections scoped to countries or country groups. |
+| ↳ *Themes* | Themes Screen | Manage hierarchical topical themes for thematic collecting and sidebar completion tracking. |
+| ↳ *Locations* | Locations Screen | Manage physical inventory storage hierarchies (albums, stockbooks, binders, boxes, safes). |
+| **Album Pages** | ▾ *Collapsible* | |
 | ↳ *Page Sets* | Page Sets Screen | Create and curate digital album pages and compile printable vector PDFs via Omnix's native Direct PDF engine. |
 | ↳ *Page Templates* | Templates Screen | Manage Omnix Page DSL (`.omnix`) page layout templates for custom album styling. |
 | **Reports** | Reports Screen | Run valuation, audit, want list, and gain/loss reports, or generate standalone web showcases and SSG directory bundles. |
@@ -111,7 +115,7 @@ Omnix organizes its features into a clean, collapsible side navigation drawer ac
 | *SYNCHRONIZATION* | *Section Header* | |
 | ↳ *Sync to Mobile...* / *Pull from Desktop...* | Wi-Fi Mobile Sync Dialog | Generate QR pairing code / monitor peer-to-peer `VACUUM INTO` snapshot & delta sync (Desktop shows *Sync to Mobile...*; Mobile shows *Pull from Desktop...*). |
 | **Configuration** | ▾ *Collapsible* | |
-| ↳ *Reference Data* | Reference Data Editor | Centrally curate Categories, Countries, Themes, Conditions, Locations, and Catalog Publishers. |
+| ↳ *Reference Data* | Reference Data Editor | Centrally curate Categories, Countries, Country Groups, Conditions, Currencies, Denominations, Certification Services, Data Sources, Publishers, and Valuation Defaults. |
 | ↳ *Grading Schemas* | Grading Editor | Configure per-category condition codes and custom advanced grading fields. |
 | ↳ *Advanced* | ▾ *Collapsible* | |
 | ↳↳ *Import/Export UI Layouts* | Layouts Manager | Share and synchronize layout blueprint JSON files across workspaces. |
@@ -979,7 +983,7 @@ end
 
 ## 8. Templated Reporting System & Static Website Creator
 
-Omnix features an extensible, ODSL-based reporting and static website creator engine. Accessible directly from the top-level **Reports** item in the main navigation drawer (with Page Sets located under **Collections > Page Sets**), this system empowers collectors to generate formatted valuation documents, physical audit checklists, want lists, gain/loss accounting reports, spreadsheet exports, and even publish full static web showcases or Astro/Hugo static site generator bundles.
+Omnix features an extensible, ODSL-based reporting and static website creator engine. Accessible directly from the top-level **Reports** item in the main navigation drawer (with Page Sets located under **Album Pages > Page Sets**), this system empowers collectors to generate formatted valuation documents, physical audit checklists, want lists, gain/loss accounting reports, spreadsheet exports, and even publish full static web showcases or Astro/Hugo static site generator bundles.
 
 ### Built-In System Templates
 Omnix comes pre-seeded with fifteen production-ready templates dynamically loaded from app resources and stored in SQLite (`report_definition` and `report_definition_view`):

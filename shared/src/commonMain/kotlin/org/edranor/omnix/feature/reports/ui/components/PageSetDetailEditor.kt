@@ -1145,17 +1145,23 @@ internal fun PageSetDetailEditor(
                                         placeholder = "Running header above border",
                                     )
 
+                                    val activeHeaderAlignLabel =
+                                        when (headerAlign.trim().uppercase()) {
+                                            "L", "LEFT" -> "Left"
+                                            "R", "RIGHT" -> "Right"
+                                            else -> "Center"
+                                        }
                                     DesktopDropdownField(
                                         label = "Header Align",
-                                        value = headerAlign,
+                                        value = activeHeaderAlignLabel,
                                         expanded = headerAlignDropdownExpanded,
                                         onExpandedChange = { headerAlignDropdownExpanded = it },
                                     ) {
-                                        listOf("Left", "Centre", "Right").forEach { align ->
+                                        listOf("Left" to "L", "Center" to "C", "Right" to "R").forEach { (label, code) ->
                                             DropdownMenuItem(
-                                                text = { Text(align) },
+                                                text = { Text(label) },
                                                 onClick = {
-                                                    headerAlign = align
+                                                    headerAlign = code
                                                     headerAlignDropdownExpanded = false
                                                 },
                                             )
@@ -1169,17 +1175,23 @@ internal fun PageSetDetailEditor(
                                         placeholder = "Running footer below border",
                                     )
 
+                                    val activeFooterAlignLabel =
+                                        when (pageFooterAlign.trim().uppercase()) {
+                                            "L", "LEFT" -> "Left"
+                                            "R", "RIGHT" -> "Right"
+                                            else -> "Center"
+                                        }
                                     DesktopDropdownField(
                                         label = "Footer Align",
-                                        value = pageFooterAlign,
+                                        value = activeFooterAlignLabel,
                                         expanded = pageFooterAlignDropdownExpanded,
                                         onExpandedChange = { pageFooterAlignDropdownExpanded = it },
                                     ) {
-                                        listOf("Left", "Centre", "Right").forEach { align ->
+                                        listOf("Left" to "L", "Center" to "C", "Right" to "R").forEach { (label, code) ->
                                             DropdownMenuItem(
-                                                text = { Text(align) },
+                                                text = { Text(label) },
                                                 onClick = {
-                                                    pageFooterAlign = align
+                                                    pageFooterAlign = code
                                                     pageFooterAlignDropdownExpanded = false
                                                 },
                                             )

@@ -35,12 +35,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AttachMoney
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Checklist
@@ -56,6 +58,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Save
@@ -80,6 +83,7 @@ import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -441,13 +445,17 @@ fun AppNavigationDrawer(
                                 )
                             }
 
-                            var collectionsMenuExpanded by remember { mutableStateOf(false) }
-                            val isCollectionsSelected =
+                            val isOrganizeSelected =
                                 currentDestination is AppDestination.Sets ||
-                                    currentDestination == AppDestination.PageSets ||
-                                    currentDestination is AppDestination.Templates ||
-                                    currentDestination is AppDestination.PageSetEditor ||
-                                    currentDestination is AppDestination.PageEditor
+                                    currentDestination is AppDestination.Sections ||
+                                    currentDestination is AppDestination.Themes ||
+                                    currentDestination is AppDestination.Locations
+                            var organizeMenuExpanded by remember { mutableStateOf(isOrganizeSelected) }
+                            LaunchedEffect(isOrganizeSelected) {
+                                if (isOrganizeSelected) {
+                                    organizeMenuExpanded = true
+                                }
+                            }
                             NavigationDrawerItem(
                                 icon = {
                                     Icon(
@@ -458,26 +466,26 @@ fun AppNavigationDrawer(
                                 },
                                 label = {
                                     Text(
-                                        text = "Collections",
+                                        text = "Organize",
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (isCollectionsSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        fontWeight = if (isOrganizeSelected) FontWeight.SemiBold else FontWeight.Normal,
                                     )
                                 },
-                                selected = isCollectionsSelected,
-                                onClick = { collectionsMenuExpanded = !collectionsMenuExpanded },
+                                selected = isOrganizeSelected,
+                                onClick = { organizeMenuExpanded = !organizeMenuExpanded },
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
                                 badge = {
                                     Icon(
-                                        imageVector = if (collectionsMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                        imageVector = if (organizeMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 },
                             )
-                            if (collectionsMenuExpanded) {
+                            if (organizeMenuExpanded) {
                                 NavigationDrawerItem(
                                     icon = {
                                         Icon(
@@ -509,8 +517,126 @@ fun AppNavigationDrawer(
                                         )
                                     },
                                 )
+                                NavigationDrawerItem(
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Layers,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "Sections",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (currentDestination is AppDestination.Sections) FontWeight.SemiBold else FontWeight.Normal,
+                                        )
+                                    },
+                                    selected = currentDestination is AppDestination.Sections,
+                                    onClick = {
+                                        closeDrawerAnd {
+                                            onNavigate(AppDestination.Sections())
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
+                                    colors = itemColors,
+                                )
+                                NavigationDrawerItem(
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.Label,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "Themes",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (currentDestination is AppDestination.Themes) FontWeight.SemiBold else FontWeight.Normal,
+                                        )
+                                    },
+                                    selected = currentDestination is AppDestination.Themes,
+                                    onClick = {
+                                        closeDrawerAnd {
+                                            onNavigate(AppDestination.Themes())
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
+                                    colors = itemColors,
+                                )
+                                NavigationDrawerItem(
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Inventory2,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "Locations",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (currentDestination is AppDestination.Locations) FontWeight.SemiBold else FontWeight.Normal,
+                                        )
+                                    },
+                                    selected = currentDestination is AppDestination.Locations,
+                                    onClick = {
+                                        closeDrawerAnd {
+                                            onNavigate(AppDestination.Locations())
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
+                                    colors = itemColors,
+                                )
+                            }
+
+                            val isAlbumPagesSelected =
+                                currentDestination is AppDestination.PageSets ||
+                                    currentDestination is AppDestination.Templates ||
+                                    currentDestination is AppDestination.PageSetEditor ||
+                                    currentDestination is AppDestination.PageEditor
+                            var albumPagesMenuExpanded by remember { mutableStateOf(isAlbumPagesSelected) }
+                            LaunchedEffect(isAlbumPagesSelected) {
+                                if (isAlbumPagesSelected) {
+                                    albumPagesMenuExpanded = true
+                                }
+                            }
+                            NavigationDrawerItem(
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Book,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = "Album Pages",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (isAlbumPagesSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                },
+                                selected = isAlbumPagesSelected,
+                                onClick = { albumPagesMenuExpanded = !albumPagesMenuExpanded },
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
+                                colors = itemColors,
+                                badge = {
+                                    Icon(
+                                        imageVector = if (albumPagesMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                },
+                            )
+                            if (albumPagesMenuExpanded) {
                                 val isPageSetsSelected =
-                                    currentDestination == AppDestination.PageSets ||
+                                    currentDestination is AppDestination.PageSets ||
                                         currentDestination is AppDestination.PageSetEditor ||
                                         currentDestination is AppDestination.PageEditor
                                 NavigationDrawerItem(
@@ -832,12 +958,17 @@ fun AppNavigationDrawer(
                                 }
                             }
 
-                            var configurationMenuExpanded by remember { mutableStateOf(false) }
                             val isConfigurationSelected =
-                                currentDestination == AppDestination.ReferenceData ||
-                                    currentDestination == AppDestination.DefaultGrading ||
+                                currentDestination is AppDestination.ReferenceData ||
+                                    currentDestination is AppDestination.DefaultGrading ||
                                     currentDestination == AppDestination.BlueprintManager ||
                                     currentDestination is AppDestination.TransformationRules
+                            var configurationMenuExpanded by remember { mutableStateOf(isConfigurationSelected) }
+                            LaunchedEffect(isConfigurationSelected) {
+                                if (isConfigurationSelected) {
+                                    configurationMenuExpanded = true
+                                }
+                            }
                             NavigationDrawerItem(
                                 icon = {
                                     Icon(
@@ -880,10 +1011,10 @@ fun AppNavigationDrawer(
                                         Text(
                                             text = "Reference Data",
                                             style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (currentDestination == AppDestination.ReferenceData) FontWeight.SemiBold else FontWeight.Normal,
+                                            fontWeight = if (currentDestination is AppDestination.ReferenceData) FontWeight.SemiBold else FontWeight.Normal,
                                         )
                                     },
-                                    selected = currentDestination == AppDestination.ReferenceData,
+                                    selected = currentDestination is AppDestination.ReferenceData,
                                     onClick = {
                                         closeDrawerAnd {
                                             onNavigate(AppDestination.ReferenceData())
@@ -905,10 +1036,10 @@ fun AppNavigationDrawer(
                                         Text(
                                             text = "Grading Schemas",
                                             style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (currentDestination == AppDestination.DefaultGrading) FontWeight.SemiBold else FontWeight.Normal,
+                                            fontWeight = if (currentDestination is AppDestination.DefaultGrading) FontWeight.SemiBold else FontWeight.Normal,
                                         )
                                     },
-                                    selected = currentDestination == AppDestination.DefaultGrading,
+                                    selected = currentDestination is AppDestination.DefaultGrading,
                                     onClick = {
                                         closeDrawerAnd {
                                             onNavigate(AppDestination.DefaultGrading())
@@ -923,10 +1054,15 @@ fun AppNavigationDrawer(
                                     modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                                     color = hairlineColor,
                                 )
-                                var advancedMenuExpanded by remember { mutableStateOf(false) }
                                 val isAdvancedSelected =
                                     currentDestination == AppDestination.BlueprintManager ||
                                         currentDestination is AppDestination.TransformationRules
+                                var advancedMenuExpanded by remember { mutableStateOf(isAdvancedSelected) }
+                                LaunchedEffect(isAdvancedSelected) {
+                                    if (isAdvancedSelected) {
+                                        advancedMenuExpanded = true
+                                    }
+                                }
                                 NavigationDrawerItem(
                                     icon = {
                                         Icon(
@@ -1068,10 +1204,10 @@ fun AppNavigationDrawer(
                                     Text(
                                         text = "Settings",
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (currentDestination == AppDestination.Settings) FontWeight.SemiBold else FontWeight.Normal,
+                                        fontWeight = if (currentDestination is AppDestination.Settings) FontWeight.SemiBold else FontWeight.Normal,
                                     )
                                 },
-                                selected = currentDestination == AppDestination.Settings,
+                                selected = currentDestination is AppDestination.Settings,
                                 onClick = {
                                     closeDrawerAnd {
                                         onNavigate(AppDestination.Settings())

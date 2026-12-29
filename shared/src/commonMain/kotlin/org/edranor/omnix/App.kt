@@ -449,6 +449,45 @@ fun App(
                                     },
                                 )
                             }
+                            is AppDestination.Sections -> {
+                                org.edranor.omnix.feature.referencedata.ui.SectionsScreen(
+                                    onOpenDrawer = {
+                                        scope.launch {
+                                            if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                        }
+                                    },
+                                    onBack = {
+                                        navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
+                                    },
+                                    backLabel = "Back",
+                                )
+                            }
+                            is AppDestination.Themes -> {
+                                org.edranor.omnix.feature.referencedata.ui.ThemesScreen(
+                                    onOpenDrawer = {
+                                        scope.launch {
+                                            if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                        }
+                                    },
+                                    onBack = {
+                                        navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
+                                    },
+                                    backLabel = "Back",
+                                )
+                            }
+                            is AppDestination.Locations -> {
+                                org.edranor.omnix.feature.referencedata.ui.LocationsScreen(
+                                    onOpenDrawer = {
+                                        scope.launch {
+                                            if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                        }
+                                    },
+                                    onBack = {
+                                        navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
+                                    },
+                                    backLabel = "Back",
+                                )
+                            }
                             is AppDestination.ReferenceData -> {
                                 ReferenceDataScreen(
                                     onOpenDrawer = {

@@ -82,7 +82,7 @@ While Omnix includes an extensive test suite (~3,370 automated tests: 3,200+ Kot
   6. Click the quick-export download button on the image.
   7. Close the lightbox with the close button, clicking outside, or pressing <kbd>Esc</kbd>.
 - **Expected Results**:
-  - [ ] Header thumbnail and `Images` tab card display a visible image (not a grey or broken placeholder).
+  - [ ] Header thumbnail and `Images` tab card display a visible image (not a gray or broken placeholder).
   - [ ] Lightbox opens displaying the enlarged, high-resolution fitted view.
   - [ ] Multi-image pager navigation operates smoothly when multiple images exist.
   - [ ] Quick-export saves an image file to disk; opening the exported file confirms it is a valid picture.

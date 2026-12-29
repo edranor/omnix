@@ -2762,4 +2762,40 @@ class PageVisualPreviewTest {
             ),
         )
     }
+
+    @Test
+    fun testResolveRunningBandTextAlign_supportsShortAndFullCodes() {
+        assertEquals(
+            androidx.compose.ui.text.style.TextAlign.Start,
+            org.edranor.omnix.feature.reports.ui.components.resolveRunningBandTextAlign("L"),
+        )
+        assertEquals(
+            androidx.compose.ui.text.style.TextAlign.Start,
+            org.edranor.omnix.feature.reports.ui.components.resolveRunningBandTextAlign("Left"),
+        )
+        assertEquals(
+            androidx.compose.ui.text.style.TextAlign.Start,
+            org.edranor.omnix.feature.reports.ui.components.resolveRunningBandTextAlign("left"),
+        )
+        assertEquals(
+            androidx.compose.ui.text.style.TextAlign.End,
+            org.edranor.omnix.feature.reports.ui.components.resolveRunningBandTextAlign("R"),
+        )
+        assertEquals(
+            androidx.compose.ui.text.style.TextAlign.End,
+            org.edranor.omnix.feature.reports.ui.components.resolveRunningBandTextAlign("Right"),
+        )
+        assertEquals(
+            androidx.compose.ui.text.style.TextAlign.Center,
+            org.edranor.omnix.feature.reports.ui.components.resolveRunningBandTextAlign("C"),
+        )
+        assertEquals(
+            androidx.compose.ui.text.style.TextAlign.Center,
+            org.edranor.omnix.feature.reports.ui.components.resolveRunningBandTextAlign("Center"),
+        )
+        assertEquals(
+            androidx.compose.ui.text.style.TextAlign.Center,
+            org.edranor.omnix.feature.reports.ui.components.resolveRunningBandTextAlign("Centre"),
+        )
+    }
 }

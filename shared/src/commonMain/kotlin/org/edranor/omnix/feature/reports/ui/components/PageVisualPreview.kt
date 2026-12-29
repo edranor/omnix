@@ -1329,12 +1329,7 @@ fun PageVisualPreview(
                                     .width((usableWidth * scale).dp)
                                     .heightIn(min = (albumHeaderHeightMm * scale).dp),
                         ) {
-                            val textAlign =
-                                when (ah.alignment.uppercase()) {
-                                    "L" -> TextAlign.Start
-                                    "R" -> TextAlign.End
-                                    else -> TextAlign.Center
-                                }
+                            val textAlign = resolveRunningBandTextAlign(ah.alignment)
                             Text(
                                 text = ah.text,
                                 fontSize = (albumHeaderFontMm * scale).sp,
@@ -1395,12 +1390,7 @@ fun PageVisualPreview(
                                     .width((usableWidth * scale).dp)
                                     .heightIn(min = (footerHeightMm * scale).dp),
                         ) {
-                            val textAlign =
-                                when (pf.alignment.uppercase()) {
-                                    "L" -> TextAlign.Start
-                                    "R" -> TextAlign.End
-                                    else -> TextAlign.Center
-                                }
+                            val textAlign = resolveRunningBandTextAlign(pf.alignment)
                             Text(
                                 text = pf.text,
                                 fontSize = (footerFontMm * scale).sp,
@@ -1448,12 +1438,7 @@ fun PageVisualPreview(
                                         .width((usableWidth * scale).dp)
                                         .heightIn(min = (titleHeightMm * scale).dp),
                             ) {
-                                val textAlign =
-                                    when (pt.alignment.uppercase()) {
-                                        "L" -> TextAlign.Start
-                                        "R" -> TextAlign.End
-                                        else -> TextAlign.Center
-                                    }
+                                val textAlign = resolveRunningBandTextAlign(pt.alignment)
                                 Text(
                                     text = pt.text,
                                     fontSize = (titleFontMm * scale).sp,
@@ -1491,12 +1476,7 @@ fun PageVisualPreview(
                                         .width((usableWidth * scale).dp)
                                         .heightIn(min = (subHeightMm * scale).dp),
                             ) {
-                                val textAlign =
-                                    when (ps.alignment.uppercase()) {
-                                        "L" -> TextAlign.Start
-                                        "R" -> TextAlign.End
-                                        else -> TextAlign.Center
-                                    }
+                                val textAlign = resolveRunningBandTextAlign(ps.alignment)
                                 Text(
                                     text = ps.text,
                                     fontSize = (subFontMm * scale).sp,
@@ -1528,12 +1508,7 @@ fun PageVisualPreview(
                                         .width((usableWidth * scale).dp)
                                         .heightIn(min = (secHeightMm * scale).dp),
                             ) {
-                                val textAlign =
-                                    when (pst.alignment.uppercase()) {
-                                        "L" -> TextAlign.Start
-                                        "R" -> TextAlign.End
-                                        else -> TextAlign.Center
-                                    }
+                                val textAlign = resolveRunningBandTextAlign(pst.alignment)
                                 Text(
                                     text = pst.text,
                                     fontSize = (secFontMm * scale).sp,
@@ -3598,6 +3573,17 @@ internal fun createMonochromeColorMatrix(): ColorMatrix {
 internal fun createMonochromeColorFilter(): ColorFilter {
     return ColorFilter.colorMatrix(createMonochromeColorMatrix())
 }
+
+/**
+ * Resolves the [TextAlign] for a page header, footer, title, subtitle, or section title
+ * from either short codes (`"L"`, `"C"`, `"R"`) or full names (`"left"`, `"center"`, `"centre"`, `"right"`).
+ */
+internal fun resolveRunningBandTextAlign(alignment: String): TextAlign =
+    when (alignment.trim().uppercase()) {
+        "L", "LEFT" -> TextAlign.Start
+        "R", "RIGHT" -> TextAlign.End
+        else -> TextAlign.Center
+    }
 
 /**
  * Resolves the box and text alignment for a [PageElementType.TEXT] or [PageElementType.PARAGRAPH]

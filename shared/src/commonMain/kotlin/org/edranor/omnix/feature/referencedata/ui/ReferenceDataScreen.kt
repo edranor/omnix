@@ -33,11 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Numbers
@@ -83,8 +80,6 @@ import org.edranor.omnix.feature.referencedata.presentation.CountryGroupsViewMod
 import org.edranor.omnix.feature.referencedata.presentation.CurrenciesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DenominationsViewModel
-import org.edranor.omnix.feature.referencedata.presentation.SectionsViewModel
-import org.edranor.omnix.feature.referencedata.presentation.ThemesViewModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.jetbrains.compose.resources.stringResource
@@ -105,10 +100,7 @@ enum class ReferenceDataTable(val title: String, val icon: ImageVector) {
     CURRENCIES("Currencies", Icons.Outlined.Payments),
     DATA_SOURCES("Data Sources", Icons.Outlined.Storage),
     DENOMINATIONS("Denominations", Icons.Outlined.Numbers),
-    LOCATIONS("Locations", Icons.Outlined.Inventory2),
     PUBLISHERS("Publishers", Icons.Outlined.AutoStories),
-    SECTIONS("Sections", Icons.Outlined.CollectionsBookmark),
-    THEMES("Themes", Icons.AutoMirrored.Outlined.Label),
     VALUATION_DEFAULTS("Valuation Defaults", Icons.Outlined.Tune),
     ;
 
@@ -580,83 +572,6 @@ fun ReferenceDataScreen(
                             onClearRatesUpdateMessage = { vm.processIntent(CurrenciesViewModel.Intent.ClearRatesUpdateMessage) },
                         )
                     }
-                    ReferenceDataTable.LOCATIONS -> {
-                        val vm: org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel = koinViewModel()
-                        val state by vm.state.collectAsState()
-                        val locations = state.locations
-                        org.edranor.omnix.feature.inventory.ui.LocationEditor(
-                            locations = locations,
-                            availableCategories = state.categories,
-                            onAdd = {
-                                    name,
-                                    type,
-                                    parentId,
-                                    categoryId,
-                                ->
-                                vm.processIntent(
-                                    org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel.Intent.AddLocation(
-                                        name,
-                                        type,
-                                        parentId,
-                                        categoryId,
-                                    ),
-                                )
-                            },
-                            onEdit = {
-                                    id,
-                                    name,
-                                    type,
-                                    parentId,
-                                    categoryId,
-                                ->
-                                vm.processIntent(
-                                    org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel.Intent.UpdateLocation(
-                                        id,
-                                        name,
-                                        type,
-                                        parentId,
-                                        categoryId,
-                                    ),
-                                )
-                            },
-                            onDelete = {
-                                    id ->
-                                vm.processIntent(
-                                    org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel.Intent.DeleteLocation(id),
-                                )
-                            },
-                        )
-                    }
-                    ReferenceDataTable.SECTIONS -> {
-                        val vm: SectionsViewModel = koinViewModel()
-                        val state by vm.state.collectAsState()
-                        val sections by vm.sections.collectAsState(initial = emptyList())
-                        val categories by vm.categories.collectAsState(initial = emptyList())
-                        val countries by vm.countries.collectAsState(initial = emptyList())
-                        val countryGroups by vm.countryGroups.collectAsState(initial = emptyList())
-
-                        SectionEditor(
-                            sections = sections,
-                            categories = categories,
-                            countries = countries,
-                            countryGroups = countryGroups,
-                            editingSection = state.editingSection,
-                            deletingSection = state.deletingSection,
-                            isAdding = state.isAddingSection,
-                            appError = state.appError,
-                            selectedCategoryId = state.selectedCategoryId,
-                            selectedCountryId = state.selectedCountryId,
-                            onSelectCategory = { vm.processIntent(SectionsViewModel.Intent.SelectCategory(it)) },
-                            onSelectCountry = { vm.processIntent(SectionsViewModel.Intent.SelectCountry(it)) },
-                            onSetAdding = { vm.processIntent(SectionsViewModel.Intent.SetAddingSection(it)) },
-                            onSetEditing = { vm.processIntent(SectionsViewModel.Intent.SetEditingSection(it)) },
-                            onAttemptDelete = { vm.processIntent(SectionsViewModel.Intent.AttemptDeleteSection(it)) },
-                            onConfirmDelete = { vm.processIntent(SectionsViewModel.Intent.ConfirmDeleteSection) },
-                            onCancelDelete = { vm.processIntent(SectionsViewModel.Intent.CancelDeleteSection) },
-                            onSave = { vm.processIntent(SectionsViewModel.Intent.SaveSection(it)) },
-                            onClearError = { vm.processIntent(SectionsViewModel.Intent.ClearError) },
-                        )
-                    }
                     ReferenceDataTable.COUNTRY_GROUPS -> {
                         val vm: CountryGroupsViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
@@ -677,26 +592,6 @@ fun ReferenceDataScreen(
                             onCancelDelete = { vm.processIntent(CountryGroupsViewModel.Intent.CancelDeleteGroup) },
                             onSave = { vm.processIntent(CountryGroupsViewModel.Intent.SaveGroup(it)) },
                             onClearError = { vm.processIntent(CountryGroupsViewModel.Intent.ClearError) },
-                        )
-                    }
-                    ReferenceDataTable.THEMES -> {
-                        val vm: ThemesViewModel = koinViewModel()
-                        val state by vm.state.collectAsState()
-                        val themes by vm.themes.collectAsState(initial = emptyList())
-
-                        ThemeEditor(
-                            themes = themes,
-                            editingTheme = state.editingTheme,
-                            deletingTheme = state.deletingTheme,
-                            isAdding = state.isAddingTheme,
-                            appError = state.appError,
-                            onSetAdding = { vm.processIntent(ThemesViewModel.Intent.SetAddingTheme(it)) },
-                            onSetEditing = { vm.processIntent(ThemesViewModel.Intent.SetEditingTheme(it)) },
-                            onAttemptDelete = { vm.processIntent(ThemesViewModel.Intent.AttemptDeleteTheme(it)) },
-                            onConfirmDelete = { vm.processIntent(ThemesViewModel.Intent.ConfirmDeleteTheme) },
-                            onCancelDelete = { vm.processIntent(ThemesViewModel.Intent.CancelDeleteTheme) },
-                            onSave = { vm.processIntent(ThemesViewModel.Intent.SaveTheme(it)) },
-                            onClearError = { vm.processIntent(ThemesViewModel.Intent.ClearError) },
                         )
                     }
                     ReferenceDataTable.VALUATION_DEFAULTS -> {

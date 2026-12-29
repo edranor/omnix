@@ -432,4 +432,30 @@ class NavigationStackTest {
         assertEquals("inv-123", returnedToInv.initialInventoryItemIdToEdit)
         assertEquals(2, returnedToInv.initialAllocationTabIndex)
     }
+
+    @Test
+    fun testOrganizeDestinationsNavigateAndPopCleanly() {
+        val nav = NavigationStack(AppDestination.Catalog)
+
+        nav.navigateTo(AppDestination.Sections())
+        assertEquals(AppDestination.Sections, nav.currentDestination)
+        assertEquals(AppDestination.Sections(), nav.currentDestination)
+
+        nav.navigateTo(AppDestination.Themes())
+        assertEquals(AppDestination.Themes, nav.currentDestination)
+        assertEquals(AppDestination.Themes(), nav.currentDestination)
+
+        nav.navigateTo(AppDestination.Locations())
+        assertEquals(AppDestination.Locations, nav.currentDestination)
+        assertEquals(AppDestination.Locations(), nav.currentDestination)
+
+        assertTrue(nav.popBack(fallback = AppDestination.Catalog))
+        assertEquals(AppDestination.Themes, nav.currentDestination)
+
+        assertTrue(nav.popBack(fallback = AppDestination.Catalog))
+        assertEquals(AppDestination.Sections, nav.currentDestination)
+
+        assertTrue(nav.popBack(fallback = AppDestination.Catalog))
+        assertEquals(AppDestination.Catalog, nav.currentDestination)
+    }
 }

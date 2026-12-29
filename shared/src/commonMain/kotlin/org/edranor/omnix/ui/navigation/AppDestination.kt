@@ -147,6 +147,69 @@ sealed class AppDestination {
     }
 
     /**
+     * Destination for managing catalog sections (geographic eras, reigns, and sub-sections).
+     *
+     * @property returnDestination Optional destination to navigate back to upon returning from sections.
+     */
+    open class Sections(
+        open val returnDestination: AppDestination? = null,
+    ) : AppDestination() {
+        companion object : Sections(null)
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Sections) return false
+            return returnDestination == other.returnDestination
+        }
+
+        override fun hashCode(): Int = returnDestination?.hashCode() ?: 0
+
+        override fun toString(): String = "Sections(returnDestination=$returnDestination)"
+    }
+
+    /**
+     * Destination for managing topical themes and nested theme hierarchies.
+     *
+     * @property returnDestination Optional destination to navigate back to upon returning from themes.
+     */
+    open class Themes(
+        open val returnDestination: AppDestination? = null,
+    ) : AppDestination() {
+        companion object : Themes(null)
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Themes) return false
+            return returnDestination == other.returnDestination
+        }
+
+        override fun hashCode(): Int = returnDestination?.hashCode() ?: 0
+
+        override fun toString(): String = "Themes(returnDestination=$returnDestination)"
+    }
+
+    /**
+     * Destination for managing physical inventory storage locations (albums, stockbooks, boxes, safes).
+     *
+     * @property returnDestination Optional destination to navigate back to upon returning from locations.
+     */
+    open class Locations(
+        open val returnDestination: AppDestination? = null,
+    ) : AppDestination() {
+        companion object : Locations(null)
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Locations) return false
+            return returnDestination == other.returnDestination
+        }
+
+        override fun hashCode(): Int = returnDestination?.hashCode() ?: 0
+
+        override fun toString(): String = "Locations(returnDestination=$returnDestination)"
+    }
+
+    /**
      * Destination for the global reference data management screen.
      *
      * @property returnDestination Optional destination to navigate back to upon returning from reference data.

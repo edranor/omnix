@@ -368,7 +368,7 @@ fun VariantRow(
                                 variant.issueDate?.let { add("Issued: $it") }
                                 variant.faceValue?.let { add("Face Value: $it") }
                                 variant.details["Watermark"]?.takeIf { it.isNotBlank() }?.let { add("Wmk: $it") }
-                                variant.details["Colors"]?.takeIf { it.isNotBlank() }?.let { add("Colour: $it") }
+                                variant.details["Colors"]?.takeIf { it.isNotBlank() }?.let { add("Color: $it") }
                                 variant.details["Perforation"]?.takeIf { it.isNotBlank() }?.let { add("Perf: $it") }
                             }
                         }
