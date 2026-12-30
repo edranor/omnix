@@ -5,12 +5,15 @@ All notable changes to Omnix will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-30
 
 ### Changed
 - **Navigation Drawer Reorganization (Organize & Album Pages)**: Split the previous **Collections** menu into **Organize** (**Sets**, **Sections**, **Themes**, and **Locations**) and **Album Pages** (**Page Sets** and **Page Templates**), promoted **Sections**, **Themes**, and **Locations** out of **Configuration → Reference Data** into standalone top-level screens, and auto-expanded the active drawer group when one of its destinations is selected.
+- **US English Copy & Page Alignment Consistency**: Standardized base UI strings and documentation to US English, aligned `PageSetDetailEditor` and `EditPageSetDialog` alignment codes to `L`/`C`/`R`, and preserved backward compatibility for legacy full alignment names in `PageVisualPreview`.
 
 ### Fixed
+- **Reference Data Editor Reset on Navigation**: Cleared active add/edit states in `ReferenceDataScreen` when switching tables, re-selecting the active table, or leaving Reference Data so stale forms no longer persist.
+- **Thematic Sidebar Total Count Refresh**: Recomputed the Catalog thematic sidebar total count (`CatalogViewModel`) whenever `thematicMetrics` changes so the displayed total stays in sync with updated theme assignments.
 - **Shilling/Pence Face Value Import & Sanitizer Repair**: Preserved pre-decimal shilling/pence slash notation (e.g., `1/6`, `1/3`, `1/4`, `3/4`) instead of converting it to Unicode vulgar fractions in `OmnixJsonImporter`, `FaceValueFormatter`, and the standalone/embedded OCF importers (`tools/ocf_to_omnix.js`, `OcfScript.kt`), and updated `stamp_sanitizer.py` and `stamp_sanitizer_plugin.py` to repair previously converted shilling Unicode fractions along with `face_value_num` and `face_value_inscription`.
 
 ## [1.1.0] - 2026-12-27
@@ -49,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial stable release of Omnix.
 
-[Unreleased]: https://github.com/edranor/omnix/compare/v1.1.0...HEAD
+[1.2.0]: https://github.com/edranor/omnix/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/edranor/omnix/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/edranor/omnix/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/edranor/omnix/releases/tag/v1.0.0
