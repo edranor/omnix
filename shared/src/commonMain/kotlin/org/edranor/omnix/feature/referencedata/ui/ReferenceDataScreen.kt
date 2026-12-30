@@ -57,6 +57,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -128,6 +129,7 @@ fun ReferenceDataScreen(
 ) {
     val tables = ReferenceDataTable.sortedTables
     var selectedTable by remember { mutableStateOf(tables.first()) }
+    var tableResetKey by remember { mutableStateOf(0) }
     var pendingEditCategory by remember {
         mutableStateOf<org.edranor.omnix.feature.referencedata.domain.CategoryModel?>(null)
     }
@@ -249,7 +251,13 @@ fun ReferenceDataScreen(
                                 )
                             },
                             selected = selected,
-                            onClick = { selectedTable = table },
+                            onClick = {
+                                if (selectedTable == table) {
+                                    tableResetKey++
+                                } else {
+                                    selectedTable = table
+                                }
+                            },
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.height(44.dp),
                             colors =
@@ -279,6 +287,13 @@ fun ReferenceDataScreen(
                         val state by vm.state.collectAsState()
                         val catalogs by vm.catalogs.collectAsState(initial = emptyList())
 
+                        DisposableEffect(tableResetKey) {
+                            onDispose {
+                                vm.processIntent(PublishersViewModel.Intent.SetAddingPublisher(false))
+                                vm.processIntent(PublishersViewModel.Intent.SetEditingPublisher(null))
+                            }
+                        }
+
                         CatalogEditor(
                             catalogs = catalogs,
                             editingCatalog = state.editingCatalog,
@@ -302,6 +317,13 @@ fun ReferenceDataScreen(
                         val vm: DataSourcesViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
                         val dataSources = state.dataSources
+
+                        DisposableEffect(tableResetKey) {
+                            onDispose {
+                                vm.processIntent(DataSourcesViewModel.Intent.SetAddingDataSource(false))
+                                vm.processIntent(DataSourcesViewModel.Intent.SetEditingDataSource(null))
+                            }
+                        }
 
                         DataSourceEditor(
                             dataSources = dataSources,
@@ -329,6 +351,13 @@ fun ReferenceDataScreen(
                         val countryDefaultCatalogs = state.editingCountry?.let { vm.getCountryDefaultPublishers(it.id) } ?: emptyMap()
                         val countryDefaultCatalogYears =
                             state.editingCountry?.let { vm.getCountryDefaultPublisherYears(it.id) } ?: emptyMap()
+
+                        DisposableEffect(tableResetKey) {
+                            onDispose {
+                                vm.processIntent(CountriesViewModel.Intent.SetAddingCountry(false))
+                                vm.processIntent(CountriesViewModel.Intent.SetEditingCountry(null))
+                            }
+                        }
 
                         CountryEditor(
                             countries = countries,
@@ -385,6 +414,13 @@ fun ReferenceDataScreen(
                             }
                         }
 
+                        DisposableEffect(tableResetKey) {
+                            onDispose {
+                                vm.processIntent(CategoriesViewModel.Intent.SetAddingCategory(false))
+                                vm.processIntent(CategoriesViewModel.Intent.SetEditingCategory(null))
+                            }
+                        }
+
                         CategoryEditor(
                             categories = categories,
                             catalogs = catalogs,
@@ -435,6 +471,15 @@ fun ReferenceDataScreen(
                         val countries by vm.countries.collectAsState(initial = emptyList())
                         val categories by vm.categories.collectAsState(initial = emptyList())
                         val state by vm.state.collectAsState()
+
+                        DisposableEffect(tableResetKey) {
+                            onDispose {
+                                vm.processIntent(DenominationsViewModel.Intent.SetAddingDenomination(false))
+                                vm.processIntent(DenominationsViewModel.Intent.SetEditingDenomination(null))
+                                vm.processIntent(DenominationsViewModel.Intent.SetEditingSymbolDenomination(null))
+                            }
+                        }
+
                         DenominationEditor(
                             denominations = denominations,
                             countries = countries,
@@ -497,6 +542,13 @@ fun ReferenceDataScreen(
                         val conditions by vm.conditions.collectAsState(initial = emptyList())
                         val categories by vm.categories.collectAsState(initial = emptyList())
 
+                        DisposableEffect(tableResetKey) {
+                            onDispose {
+                                vm.processIntent(ConditionsViewModel.Intent.SetAddingCondition(false))
+                                vm.processIntent(ConditionsViewModel.Intent.SetEditingCondition(null))
+                            }
+                        }
+
                         ConditionEditor(
                             conditions = conditions,
                             categories = categories,
@@ -520,6 +572,13 @@ fun ReferenceDataScreen(
                         val state by vm.state.collectAsState()
                         val services by vm.services.collectAsState(initial = emptyList())
                         val categories by vm.categories.collectAsState()
+
+                        DisposableEffect(tableResetKey) {
+                            onDispose {
+                                vm.processIntent(CertificationServicesViewModel.Intent.SetAddingService(false))
+                                vm.processIntent(CertificationServicesViewModel.Intent.SetEditingService(null))
+                            }
+                        }
 
                         CertificationServiceEditor(
                             services = services,
@@ -551,6 +610,14 @@ fun ReferenceDataScreen(
                         val vm: CurrenciesViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
                         val currencies by vm.currencies.collectAsState(initial = emptyList())
+
+                        DisposableEffect(tableResetKey) {
+                            onDispose {
+                                vm.processIntent(CurrenciesViewModel.Intent.SetAddingCurrency(false))
+                                vm.processIntent(CurrenciesViewModel.Intent.SetEditingCurrency(null))
+                            }
+                        }
+
                         CurrencyEditor(
                             currencies = currencies,
                             editingCurrency = state.editingCurrency,
@@ -577,6 +644,13 @@ fun ReferenceDataScreen(
                         val state by vm.state.collectAsState()
                         val groups by vm.groups.collectAsState(initial = emptyList())
                         val countries by vm.countries.collectAsState(initial = emptyList())
+
+                        DisposableEffect(tableResetKey) {
+                            onDispose {
+                                vm.processIntent(CountryGroupsViewModel.Intent.SetAddingGroup(false))
+                                vm.processIntent(CountryGroupsViewModel.Intent.SetEditingGroup(null))
+                            }
+                        }
 
                         CountryGroupsEditor(
                             groups = groups,

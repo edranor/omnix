@@ -2343,4 +2343,60 @@ class CatalogViewModelTest {
             val items = vm.state.value.items.orEmpty()
             assertTrue(items.any { it.id == createdId && it.title == "Manual Penny Black" })
         }
+
+    @Test
+    fun testThematicTotalItemsUpdatesWhenItemsAssignedToThemes() =
+        runTest(testDispatcher) {
+            val themeRepo = org.edranor.omnix.feature.catalog.data.ThemeRepositoryImpl(database, testDispatcher)
+            categoriesRepository.addCategory(
+                code = "stamps",
+                name = "Stamps",
+                schemaDefinition = "[]",
+                defaultCatalogId = null,
+            )
+            val category = categoriesRepository.getAllCategories().first().find { it.code == "stamps" }!!
+
+            listOf("ref_t1", "ref_t2", "ref_t3").forEach { id ->
+                repository.insertReferenceItem(
+                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                        id = id,
+                        categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(category.id),
+                        title = "Stamp $id",
+                    ),
+                )
+            }
+
+            val vm =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    themeRepository = themeRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            vm.setActiveCategory(category.id)
+            advanceUntilIdle()
+
+            assertEquals(0L, vm.state.value.thematicTotalItems)
+
+            themeRepo.insertTheme(
+                org.edranor.omnix.feature.catalog.domain.ThemeModel(
+                    id = "th_royalty",
+                    name = "Royalty",
+                ),
+            )
+            themeRepo.addItemsToTheme("th_royalty", listOf("ref_t1", "ref_t2"))
+            advanceUntilIdle()
+
+            assertEquals(2L, vm.state.value.thematicTotalItems)
+
+            themeRepo.removeItemFromTheme("th_royalty", "ref_t1")
+            advanceUntilIdle()
+
+            assertEquals(1L, vm.state.value.thematicTotalItems)
+        }
 }

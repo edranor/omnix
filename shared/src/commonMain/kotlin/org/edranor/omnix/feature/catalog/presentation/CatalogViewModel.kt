@@ -298,7 +298,8 @@ class CatalogViewModel(
                 combine(
                     _state.map { it.activeCategoryId }.distinctUntilChanged(),
                     refreshTrigger,
-                ) { catId, _ -> catId }
+                    _state.map { it.thematicMetrics }.distinctUntilChanged(),
+                ) { catId, _, _ -> catId }
                     .flatMapLatest { catId ->
                         repository.searchReferenceItemsCount("theme IS NOT NULL", catId)
                     }.collect { count ->
