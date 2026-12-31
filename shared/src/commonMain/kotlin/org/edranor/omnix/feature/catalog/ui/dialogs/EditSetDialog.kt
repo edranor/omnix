@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -290,89 +291,132 @@ internal fun EditSetDialog(
                         }
                     }
 
-                    // Row 3: Catalog Section + Parent Set
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        // Section selector
-                        val selectedSection = availableSectionsForSet.firstOrNull { it.id == selectedSectionId }
-                        val sectionDisplayTitle =
+                    // Row 3: Catalog Section (full width)
+                    val orderedSectionsForSet =
+                        remember(availableSectionsForSet) {
+                            org.edranor.omnix.feature.catalog.domain.SectionDateUtils.buildHierarchicalSectionList(
+                                availableSectionsForSet,
+                            )
+                        }
+
+                    fun formatSetSectionLabel(sec: CatalogSectionModel): String {
+                        val prefix = if (!sec.parentSectionId.isNullOrBlank()) "↳ " else ""
+                        val scopeLabel =
                             when {
-                                selectedCountryId.isBlank() -> "Select Country first"
-                                selectedSectionId == null -> "Auto-resolve by year"
-                                selectedSection != null -> selectedSection.name
-                                else -> "Auto-resolve by year"
+                                sec.appliesToAllCountries -> "All Countries"
+                                sec.effectiveCountryGroupId != null -> {
+                                    val g = countryGroups.find { it.id == sec.effectiveCountryGroupId }
+                                    g?.displayName?.takeIf { it.isNotBlank() } ?: g?.name ?: "Country Group"
+                                }
+                                !sec.countryId.isNullOrBlank() -> {
+                                    countries.find { it.id == sec.countryId }?.effectiveDisplayName ?: "Country"
+                                }
+                                else -> "Unassigned"
                             }
-                        DesktopDropdownField(
-                            label = "Catalog Section",
-                            value = sectionDisplayTitle,
-                            expanded = sectionDropdownExpanded,
-                            onExpandedChange = {
-                                if (selectedCountryId.isNotBlank()) sectionDropdownExpanded = it
+                        val range =
+                            when {
+                                sec.startYear != null && sec.endYear != null -> "${sec.startYear}–${sec.endYear}"
+                                sec.startYear != null -> "From ${sec.startYear}"
+                                else -> null
+                            }
+                        val details = listOfNotNull(scopeLabel, range).joinToString(", ")
+                        return "$prefix${sec.name} ($details)"
+                    }
+
+                    val selectedSection = orderedSectionsForSet.firstOrNull { it.id == selectedSectionId }
+                    val sectionDisplayTitle =
+                        when {
+                            selectedCountryId.isBlank() -> "Select Country first"
+                            selectedSectionId == null -> "Auto-resolve by year"
+                            selectedSection != null -> formatSetSectionLabel(selectedSection)
+                            else -> "Auto-resolve by year"
+                        }
+                    DesktopDropdownField(
+                        label = "Catalog Section",
+                        value = sectionDisplayTitle,
+                        expanded = sectionDropdownExpanded,
+                        onExpandedChange = {
+                            if (selectedCountryId.isNotBlank()) sectionDropdownExpanded = it
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Auto-resolve by year",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             },
-                            modifier = Modifier.weight(1f),
-                        ) {
+                            onClick = {
+                                selectedSectionId = null
+                                sectionDropdownExpanded = false
+                            },
+                        )
+                        orderedSectionsForSet.forEach { sec ->
                             DropdownMenuItem(
-                                text = { Text("Auto-resolve by year") },
+                                text = {
+                                    Text(
+                                        text = formatSetSectionLabel(sec),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
                                 onClick = {
-                                    selectedSectionId = null
+                                    selectedSectionId = sec.id
                                     sectionDropdownExpanded = false
                                 },
                             )
-                            availableSectionsForSet.forEach { sec ->
-                                val range =
-                                    when {
-                                        sec.startYear != null && sec.endYear != null -> " (${sec.startYear} - ${sec.endYear})"
-                                        sec.startYear != null -> " (From ${sec.startYear})"
-                                        else -> ""
-                                    }
-                                DropdownMenuItem(
-                                    text = { Text("${sec.name}$range") },
-                                    onClick = {
-                                        selectedSectionId = sec.id
-                                        sectionDropdownExpanded = false
-                                    },
-                                )
-                            }
                         }
+                    }
 
-                        // Parent Set selector
-                        val selectedParentSet =
-                            candidateParentSets.firstOrNull { it.id == selectedParentSetId }
-                                ?: allSets.firstOrNull { it.id == selectedParentSetId }
-                        val parentSetDisplayTitle = selectedParentSet?.name ?: "None (Top-Level Set)"
+                    // Row 4: Parent Set (full width)
+                    val selectedParentSet =
+                        candidateParentSets.firstOrNull { it.id == selectedParentSetId }
+                            ?: allSets.firstOrNull { it.id == selectedParentSetId }
+                    val parentSetDisplayTitle = selectedParentSet?.name ?: "None (Top-Level Set)"
 
-                        DesktopDropdownField(
-                            label = "Parent Set (Optional)",
-                            value = parentSetDisplayTitle,
-                            expanded = parentSetDropdownExpanded,
-                            onExpandedChange = { parentSetDropdownExpanded = it },
-                            modifier = Modifier.weight(1f),
-                        ) {
+                    DesktopDropdownField(
+                        label = "Parent Set (Optional)",
+                        value = parentSetDisplayTitle,
+                        expanded = parentSetDropdownExpanded,
+                        onExpandedChange = { parentSetDropdownExpanded = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "None (Top-Level Set)",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            onClick = {
+                                selectedParentSetId = null
+                                parentSetDropdownExpanded = false
+                            },
+                        )
+                        candidateParentSets.forEach { parentCandidate ->
                             DropdownMenuItem(
-                                text = { Text("None (Top-Level Set)") },
+                                text = {
+                                    Text(
+                                        text = parentCandidate.name,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
                                 onClick = {
-                                    selectedParentSetId = null
+                                    selectedParentSetId = parentCandidate.id
+                                    val parentCountryId = parentCandidate.countryId
+                                    if (selectedCountryId.isBlank() && !parentCountryId.isNullOrBlank()) {
+                                        selectedCountryId = parentCountryId
+                                    }
+                                    if (selectedSectionId == null && !parentCandidate.sectionId.isNullOrBlank()) {
+                                        selectedSectionId = parentCandidate.sectionId
+                                    }
                                     parentSetDropdownExpanded = false
                                 },
                             )
-                            candidateParentSets.forEach { parentCandidate ->
-                                DropdownMenuItem(
-                                    text = { Text(parentCandidate.name) },
-                                    onClick = {
-                                        selectedParentSetId = parentCandidate.id
-                                        val parentCountryId = parentCandidate.countryId
-                                        if (selectedCountryId.isBlank() && !parentCountryId.isNullOrBlank()) {
-                                            selectedCountryId = parentCountryId
-                                        }
-                                        if (selectedSectionId == null && !parentCandidate.sectionId.isNullOrBlank()) {
-                                            selectedSectionId = parentCandidate.sectionId
-                                        }
-                                        parentSetDropdownExpanded = false
-                                    },
-                                )
-                            }
                         }
                     }
 
