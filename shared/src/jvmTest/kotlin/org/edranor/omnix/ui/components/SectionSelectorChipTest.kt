@@ -367,11 +367,11 @@ class SectionSelectorChipTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Section Name *").performTextInput("Invalid Range")
-        composeTestRule.onNodeWithText("Start Year").performTextInput("2000")
-        composeTestRule.onNodeWithText("End Year").performTextInput("1900")
+        composeTestRule.onNodeWithText("Start Date (Optional)").performTextInput("2000")
+        composeTestRule.onNodeWithText("End Date (Optional)").performTextInput("1900")
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Must be >= start year").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Must be >= start date").assertIsDisplayed()
         composeTestRule.onNodeWithText("Create Section").assertIsNotEnabled()
         assertNull(savedSection)
     }
@@ -398,8 +398,8 @@ class SectionSelectorChipTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Section Name *").performTextInput("Roman Republic")
-        composeTestRule.onNodeWithText("Start Year").performTextInput("-509")
-        composeTestRule.onNodeWithText("End Year").performTextInput("-27")
+        composeTestRule.onNodeWithText("Start Date (Optional)").performTextInput("-509")
+        composeTestRule.onNodeWithText("End Date (Optional)").performTextInput("-27")
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Create Section").assertIsEnabled()
