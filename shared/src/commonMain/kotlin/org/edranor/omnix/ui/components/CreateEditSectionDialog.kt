@@ -35,6 +35,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
@@ -96,7 +98,9 @@ fun CreateEditSectionInspectorPane(
 ) {
     val availableCountryGroups = countryGroups
     val availableCountries = countries
-    val isCreateMode = initialSection == null
+    var isCreatingCountryOverride by remember(initialSection) { mutableStateOf(false) }
+    var overrideSourceGroupId by remember(initialSection) { mutableStateOf<String?>(null) }
+    val isCreateMode = initialSection == null || isCreatingCountryOverride
 
     val targetCatId = initialSection?.categoryId?.takeIf { it.isNotBlank() } ?: categoryId
 
@@ -192,7 +196,7 @@ fun CreateEditSectionInspectorPane(
 
     val draftScopeModel =
         CatalogSectionModel(
-            id = initialSection?.id ?: "",
+            id = if (isCreateMode) "" else initialSection.id,
             categoryId = targetCatId,
             countryId = if (scopeMode == SectionScopeMode.SPECIFIC_COUNTRIES && selectedCountryIds.size == 1) selectedCountryIds.first() else null,
             countryGroupId = if (scopeMode == SectionScopeMode.COUNTRY_GROUP) selectedGroupId else null,
@@ -202,13 +206,14 @@ fun CreateEditSectionInspectorPane(
 
     val isMultiCountrySelected = scopeMode == SectionScopeMode.SPECIFIC_COUNTRIES && selectedCountryIds.size > 1
     val hasChildSections =
-        remember(availableSections, initialSection) {
-            initialSection != null && availableSections.any { it.parentSectionId == initialSection.id }
+        remember(availableSections, initialSection, isCreateMode) {
+            !isCreateMode && availableSections.any { it.parentSectionId == initialSection.id }
         }
     val candidateParentSections =
         remember(
             availableSections,
             initialSection,
+            isCreateMode,
             hasChildSections,
             targetCatId,
             scopeMode,
@@ -219,9 +224,10 @@ fun CreateEditSectionInspectorPane(
             if (hasChildSections) {
                 emptyList()
             } else {
+                val excludedId = if (isCreateMode) null else initialSection.id
                 availableSections
                     .filter { sec ->
-                        sec.id != initialSection?.id &&
+                        sec.id != excludedId &&
                             sec.parentSectionId.isNullOrBlank() &&
                             (targetCatId.isBlank() || sec.categoryId.isBlank() || sec.categoryId == targetCatId) &&
                             if (isMultiCountrySelected) {
@@ -299,7 +305,7 @@ fun CreateEditSectionInspectorPane(
             }
         val baseModel =
             CatalogSectionModel(
-                id = initialSection?.id ?: "",
+                id = if (isCreateMode) "" else initialSection.id,
                 categoryId = targetCategoryId,
                 countryId = null,
                 countryGroupId = null,
@@ -323,7 +329,7 @@ fun CreateEditSectionInspectorPane(
                 appliesToAllCountries = false,
                 countryIds = emptyList(),
                 countryGroupIds = emptyList(),
-                createdAt = initialSection?.createdAt,
+                createdAt = if (isCreateMode) null else initialSection.createdAt,
             )
 
         when (scopeMode) {
@@ -375,9 +381,29 @@ fun CreateEditSectionInspectorPane(
             isEffStartDateValid && isEffEndDateValid && isEffDateRangeValid &&
             isScopeValid
 
+    val startCountryOverrideAction: () -> Unit = {
+        val sourceGroupId = selectedGroupId?.takeIf { it.isNotBlank() } ?: initialSection?.effectiveCountryGroupId
+        val sourceGroupMembers =
+            sourceGroupId?.let { gId ->
+                availableCountryGroups.find { it.id == gId }?.memberCountryIds?.toSet()
+            }
+        val preselectedCountry =
+            countryId.takeIf { cId ->
+                cId.isNotBlank() && (sourceGroupMembers == null || cId in sourceGroupMembers)
+            }
+        overrideSourceGroupId = sourceGroupId
+        isCreatingCountryOverride = true
+        scopeMode = SectionScopeMode.SPECIFIC_COUNTRIES
+        selectedGroupId = null
+        selectedCountryIds = listOfNotNull(preselectedCountry).toSet()
+        showCountryPicker = true
+        countryFilterText = ""
+    }
+
     val saveButtonText =
         when {
             !isCreateMode -> "Save Changes"
+            isCreatingCountryOverride && scopeMode == SectionScopeMode.SPECIFIC_COUNTRIES && !isMultiCountrySelected -> "Create Override"
             isMultiCountrySelected && !willCreateInlineGroup -> "Create ${selectedCountryIds.size} Sections"
             else -> "Create Section"
         }
@@ -385,8 +411,18 @@ fun CreateEditSectionInspectorPane(
     Column(modifier = modifier.fillMaxSize()) {
         DesktopInspectorHeader(
             parentTitle = "Sections",
-            title = if (initialSection == null) "New Section" else initialSection.name,
-            subtitle = "Category: $effectiveCategoryName",
+            title =
+                when {
+                    isCreatingCountryOverride -> "New Country Override"
+                    initialSection == null -> "New Section"
+                    else -> initialSection.name
+                },
+            subtitle =
+                if (isCreatingCountryOverride && initialSection != null) {
+                    "Overriding: ${initialSection.name} ($effectiveCategoryName)"
+                } else {
+                    "Category: $effectiveCategoryName"
+                },
             onClose = onDismissRequest,
         )
 
@@ -424,7 +460,7 @@ fun CreateEditSectionInspectorPane(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 DesktopFormField(
-                    label = "Display Name (Short Name)",
+                    label = "Display Name (Optional)",
                     value = displayName,
                     onValueChange = { displayName = it },
                     placeholder = "e.g. QEII",
@@ -454,7 +490,7 @@ fun CreateEditSectionInspectorPane(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 DesktopFormField(
-                    label = "Start Year",
+                    label = "Start Date (Optional)",
                     value = startDateText,
                     onValueChange = { startDateText = it },
                     placeholder = "YYYY or YYYY-MM-DD",
@@ -463,7 +499,7 @@ fun CreateEditSectionInspectorPane(
                     modifier = Modifier.weight(1f),
                 )
                 DesktopFormField(
-                    label = "End Year",
+                    label = "End Date (Optional)",
                     value = endDateText,
                     onValueChange = { endDateText = it },
                     placeholder = "YYYY or YYYY-MM-DD",
@@ -471,7 +507,7 @@ fun CreateEditSectionInspectorPane(
                     errorMessage =
                         when {
                             !isEndDateValid -> "Invalid date format"
-                            !isDateRangeValid -> "Must be >= start year"
+                            !isDateRangeValid -> "Must be >= start date"
                             else -> null
                         },
                     modifier = Modifier.weight(1f),
@@ -510,8 +546,24 @@ fun CreateEditSectionInspectorPane(
             }
 
             if (candidateParentSections.isNotEmpty()) {
+                fun formatParentSectionLabel(section: CatalogSectionModel): String {
+                    val scopeLabel =
+                        when {
+                            section.appliesToAllCountries -> "All Countries"
+                            section.effectiveCountryGroupId != null -> {
+                                val group = availableCountryGroups.find { it.id == section.effectiveCountryGroupId }
+                                group?.displayName?.takeIf { it.isNotBlank() } ?: group?.name ?: "Country Group"
+                            }
+                            !section.countryId.isNullOrBlank() -> {
+                                availableCountries.find { it.id == section.countryId }?.effectiveDisplayName ?: "Country"
+                            }
+                            else -> "Unassigned"
+                        }
+                    return "${section.name} ($scopeLabel)"
+                }
+
                 val selectedParent = candidateParentSections.firstOrNull { it.id == selectedParentSectionId }
-                val parentLabel = selectedParent?.name ?: "None (Top-Level Section)"
+                val parentLabel = selectedParent?.let(::formatParentSectionLabel) ?: "None (Top-Level Section)"
                 DesktopDropdownField(
                     label = "Parent Section (Optional)",
                     value = parentLabel,
@@ -529,7 +581,13 @@ fun CreateEditSectionInspectorPane(
                     )
                     candidateParentSections.forEach { parentSec ->
                         DropdownMenuItem(
-                            text = { Text(parentSec.name) },
+                            text = {
+                                Text(
+                                    text = formatParentSectionLabel(parentSec),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                             onClick = {
                                 selectedParentSectionId = parentSec.id
                                 parentDropdownExpanded = false
@@ -578,6 +636,11 @@ fun CreateEditSectionInspectorPane(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (!isCreateMode && availableCountries.isNotEmpty()) {
+                        OutlinedButton(onClick = startCountryOverrideAction) {
+                            Text("Create Country Override")
+                        }
+                    }
                 }
                 SectionScopeMode.UNASSIGNED -> {
                     Text(
@@ -619,6 +682,11 @@ fun CreateEditSectionInspectorPane(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.secondary,
                             )
+                            if (!isCreateMode && availableCountries.isNotEmpty()) {
+                                OutlinedButton(onClick = startCountryOverrideAction) {
+                                    Text("Create Country Override")
+                                }
+                            }
                         }
                     } else {
                         Text(
@@ -660,17 +728,32 @@ fun CreateEditSectionInspectorPane(
                                 placeholder = "Filter countries...",
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                            val overrideGroupMemberIds =
+                                remember(overrideSourceGroupId, availableCountryGroups) {
+                                    overrideSourceGroupId?.let { gId ->
+                                        availableCountryGroups.find { it.id == gId }?.memberCountryIds?.toSet()
+                                    }.orEmpty()
+                                }
                             val displayedCountries =
-                                remember(availableCountries, countryFilterText) {
-                                    if (countryFilterText.isBlank()) {
-                                        availableCountries.sortedBy { it.effectiveDisplayName }
+                                remember(availableCountries, countryFilterText, overrideGroupMemberIds) {
+                                    val filtered =
+                                        if (countryFilterText.isBlank()) {
+                                            availableCountries
+                                        } else {
+                                            val q = countryFilterText.trim().lowercase()
+                                            availableCountries.filter {
+                                                it.name.lowercase().contains(q) ||
+                                                    (it.displayName?.lowercase()?.contains(q) == true) ||
+                                                    (it.code?.lowercase()?.contains(q) == true)
+                                            }
+                                        }
+                                    if (overrideGroupMemberIds.isEmpty()) {
+                                        filtered.sortedBy { it.effectiveDisplayName }
                                     } else {
-                                        val q = countryFilterText.trim().lowercase()
-                                        availableCountries.filter {
-                                            it.name.lowercase().contains(q) ||
-                                                (it.displayName?.lowercase()?.contains(q) == true) ||
-                                                (it.code?.lowercase()?.contains(q) == true)
-                                        }.sortedBy { it.effectiveDisplayName }
+                                        filtered.sortedWith(
+                                            compareBy<CountryModel> { if (it.id in overrideGroupMemberIds) 0 else 1 }
+                                                .thenBy { it.effectiveDisplayName },
+                                        )
                                     }
                                 }
                             val countryListModifier =
@@ -805,7 +888,7 @@ fun CreateEditSectionInspectorPane(
         DesktopInspectorFooter(
             onCancel = onDismissRequest,
             onSave = saveAction,
-            onDelete = onDelete,
+            onDelete = if (isCreateMode) null else onDelete,
             saveEnabled = isSaveEnabled,
             saveText = saveButtonText,
         )

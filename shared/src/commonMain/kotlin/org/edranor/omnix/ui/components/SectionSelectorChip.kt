@@ -334,6 +334,26 @@ fun SectionSelectorChip(
 fun formatSectionYears(section: CatalogSectionModel): String {
     val start = section.startDate?.takeIf { it.isNotBlank() } ?: section.startYear?.toString()
     val end = section.endDate?.takeIf { it.isNotBlank() } ?: section.endYear?.toString()
+    return formatDateRange(start, end)
+}
+
+/**
+ * Formats the effective start and end dates of a section when at least one effective override date is set,
+ * falling back to the section's display start/end date for any unset bound. Returns null when no effective dates are set.
+ */
+fun formatEffectiveSectionDates(section: CatalogSectionModel): String? {
+    val effStart = section.effectiveStartDate?.takeIf { it.isNotBlank() }
+    val effEnd = section.effectiveEndDate?.takeIf { it.isNotBlank() }
+    if (effStart == null && effEnd == null) return null
+    val start = effStart ?: section.startDate?.takeIf { it.isNotBlank() } ?: section.startYear?.toString()
+    val end = effEnd ?: section.endDate?.takeIf { it.isNotBlank() } ?: section.endYear?.toString()
+    return formatDateRange(start, end).takeIf { it.isNotBlank() }
+}
+
+private fun formatDateRange(
+    start: String?,
+    end: String?,
+): String {
     val hasDateDetails =
         (start != null && start.removePrefix("-").contains('-')) ||
             (end != null && end.removePrefix("-").contains('-'))

@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.referencedata.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -49,6 +50,7 @@ import org.edranor.omnix.ui.components.CreateEditSectionInspectorPane
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.formatEffectiveSectionDates
 import org.edranor.omnix.ui.components.formatSectionYears
 
 /**
@@ -188,7 +190,22 @@ fun SectionEditor(
                     }
                 Text(scopeText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
-            CrudColumn<CatalogSectionModel>("Dates", 2.2f) { Text(formatSectionYears(it).ifBlank { "-" }) },
+            CrudColumn<CatalogSectionModel>("Dates", 2.2f) { section ->
+                val displayDates = formatSectionYears(section).ifBlank { "-" }
+                val effectiveDates = formatEffectiveSectionDates(section)
+                if (effectiveDates != null) {
+                    Column {
+                        Text(displayDates)
+                        Text(
+                            text = "Effective: $effectiveDates",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                } else {
+                    Text(displayDates)
+                }
+            },
             CrudColumn<CatalogSectionModel>("Type", 1.2f) { Text(it.sectionType) },
         )
 

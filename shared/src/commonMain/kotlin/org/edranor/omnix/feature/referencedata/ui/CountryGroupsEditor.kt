@@ -312,7 +312,7 @@ private fun CountryGroupInspectorPane(
                 }
 
                 DesktopFormField(
-                    label = "Display Name (Short Name)",
+                    label = "Display Name (Optional)",
                     value = displayName,
                     onValueChange = { displayName = it },
                     placeholder = "e.g. Commonwealth",

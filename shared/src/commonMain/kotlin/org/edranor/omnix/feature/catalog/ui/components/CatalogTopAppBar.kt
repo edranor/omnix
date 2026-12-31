@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Topic
+import androidx.compose.material.icons.outlined.ViewTimeline
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -97,6 +98,7 @@ fun CatalogTopAppBar(
     onShowBulkAddToWishlistDialog: () -> Unit = {},
     onShowBulkAddToSetDialog: () -> Unit = {},
     onShowBulkAddToThemeDialog: () -> Unit = {},
+    onShowBulkAssignToSectionDialog: (() -> Unit)? = null,
     onSetShowSettingsPanel: (Boolean) -> Unit,
     onSetShowSearchBar: (Boolean) -> Unit,
     onSetShowSortBar: (Boolean) -> Unit,
@@ -529,6 +531,21 @@ fun CatalogTopAppBar(
                                 showMoreActionsMenu = false
                             },
                         )
+                        if (onShowBulkAssignToSectionDialog != null) {
+                            DropdownMenuItem(
+                                text = { Text("Assign $totalCount to Section...") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Outlined.ViewTimeline,
+                                        contentDescription = "Assign to Section",
+                                    )
+                                },
+                                onClick = {
+                                    onShowBulkAssignToSectionDialog()
+                                    showMoreActionsMenu = false
+                                },
+                            )
+                        }
                         ValuationCompsMenuItem(
                             onOpenValuationComps = onOpenValuationComps,
                             onDismissMenu = { showMoreActionsMenu = false },

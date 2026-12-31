@@ -396,4 +396,165 @@ class SectionEditorTest {
         assertEquals(listOf("group_commonwealth"), savedSection?.countryGroupIds)
         assertEquals(false, savedSection?.appliesToAllCountries)
     }
+
+    @Test
+    fun testSectionEditor_createCountryOverrideFromGroupSection() {
+        var savedSection: CatalogSectionModel? = null
+        val groupSection =
+            CatalogSectionModel(
+                id = "sec_cw_qeii",
+                categoryId = "cat_stamps",
+                name = "Queen Elizabeth II",
+                displayName = "QEII",
+                code = "QE2",
+                countryGroupId = "group_commonwealth",
+                countryGroupIds = listOf("group_commonwealth"),
+                startDate = "1952-02-06",
+                endDate = "2022-09-08",
+                startYear = 1952L,
+                endYear = 2022L,
+            )
+
+        composeTestRule.setContent {
+            SectionEditor(
+                sections = listOf(groupSection),
+                categories = categories,
+                countries = countries,
+                countryGroups = countryGroups,
+                editingSection = groupSection,
+                deletingSection = null,
+                isAdding = false,
+                appError = null,
+                selectedCategoryId = "cat_stamps",
+                selectedCountryId = null,
+                onSelectCategory = {},
+                onSelectCountry = {},
+                onSetAdding = {},
+                onSetEditing = {},
+                onAttemptDelete = {},
+                onConfirmDelete = {},
+                onCancelDelete = {},
+                onSave = { savedSection = it },
+                onClearError = {},
+            )
+        }
+
+        // Click Create Country Override from the group-scoped section inspector
+        composeTestRule.onNodeWithText("Create Country Override").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("New Country Override").assertIsDisplayed()
+        composeTestRule.onNodeWithText("United Kingdom (GB)").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Create Override").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("", savedSection?.id, "Country override must create a new section rather than overwriting the group section")
+        assertEquals("Queen Elizabeth II", savedSection?.name)
+        assertEquals("QEII", savedSection?.displayName)
+        assertEquals("QE2", savedSection?.code)
+        assertEquals("co_gb", savedSection?.countryId)
+        assertEquals(null, savedSection?.countryGroupId)
+        assertEquals(false, savedSection?.appliesToAllCountries)
+        assertEquals("1952-02-06", savedSection?.startDate)
+        assertEquals("2022-09-08", savedSection?.endDate)
+    }
+
+    @Test
+    fun testSectionEditor_displaysEffectiveDatesSubtitleWhenSet() {
+        val gbOverride =
+            CatalogSectionModel(
+                id = "sec_gb_qeii",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "Queen Elizabeth II",
+                displayName = "QEII",
+                startDate = "1952-02-06",
+                endDate = "2022-09-08",
+                effectiveStartDate = "1952-12-05",
+                startYear = 1952L,
+                endYear = 2022L,
+            )
+
+        composeTestRule.setContent {
+            SectionEditor(
+                sections = listOf(gbOverride),
+                categories = categories,
+                countries = countries,
+                countryGroups = countryGroups,
+                editingSection = null,
+                deletingSection = null,
+                isAdding = false,
+                appError = null,
+                selectedCategoryId = "cat_stamps",
+                selectedCountryId = null,
+                onSelectCategory = {},
+                onSelectCountry = {},
+                onSetAdding = {},
+                onSetEditing = {},
+                onAttemptDelete = {},
+                onConfirmDelete = {},
+                onCancelDelete = {},
+                onSave = {},
+                onClearError = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("1952-02-06 to 2022-09-08").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Effective: 1952-12-05 to 2022-09-08").assertIsDisplayed()
+    }
+
+    @Test
+    fun testSectionEditor_parentSectionDropdownIncludesScopeToDisambiguateNames() {
+        val cwQeii =
+            CatalogSectionModel(
+                id = "sec_cw_qeii",
+                categoryId = "cat_stamps",
+                name = "Queen Elizabeth II",
+                countryGroupId = "group_commonwealth",
+                countryGroupIds = listOf("group_commonwealth"),
+                startYear = 1952L,
+                endYear = 2022L,
+            )
+        val gbQeii =
+            CatalogSectionModel(
+                id = "sec_gb_qeii",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "Queen Elizabeth II",
+                startYear = 1952L,
+                endYear = 2022L,
+            )
+
+        composeTestRule.setContent {
+            SectionEditor(
+                sections = listOf(cwQeii, gbQeii),
+                categories = categories,
+                countries = countries,
+                countryGroups = countryGroups,
+                editingSection = null,
+                deletingSection = null,
+                isAdding = true,
+                appError = null,
+                selectedCategoryId = "cat_stamps",
+                selectedCountryId = "co_gb",
+                onSelectCategory = {},
+                onSelectCountry = {},
+                onSetAdding = {},
+                onSetEditing = {},
+                onAttemptDelete = {},
+                onConfirmDelete = {},
+                onCancelDelete = {},
+                onSave = {},
+                onClearError = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("None (Top-Level Section)").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Queen Elizabeth II (Commonwealth)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Queen Elizabeth II (United Kingdom)").assertIsDisplayed()
+    }
 }

@@ -161,6 +161,7 @@ fun CatalogScreen(
     var addToAlbumItemId by remember { mutableStateOf<String?>(null) }
     var addToSetItemIds by remember { mutableStateOf<List<String>?>(null) }
     var addToThemeItemIds by remember { mutableStateOf<List<String>?>(null) }
+    var assignToSectionItemIds by remember { mutableStateOf<List<String>?>(null) }
     var showVisualResultsDialog by remember { mutableStateOf(false) }
     var showVisualSearchMethodDialog by remember { mutableStateOf(false) }
     var showVisualSearchCameraDialog by remember { mutableStateOf(false) }
@@ -471,6 +472,14 @@ fun CatalogScreen(
                     onShowBulkAddToWishlistDialog = { showBulkAddToWishlistDialog = true },
                     onShowBulkAddToSetDialog = { addToSetItemIds = (items ?: emptyList()).map { it.id } },
                     onShowBulkAddToThemeDialog = { addToThemeItemIds = (items ?: emptyList()).map { it.id } },
+                    onShowBulkAssignToSectionDialog = {
+                        coroutineScope.launch {
+                            val allIds = viewModel.getAllFilteredItemIds().ifEmpty { (items ?: emptyList()).map { it.id } }
+                            if (allIds.isNotEmpty()) {
+                                assignToSectionItemIds = allIds
+                            }
+                        }
+                    },
                     onSetShowSettingsPanel = {
                         showSettingsPanel = it
                         if (it) {
@@ -1018,6 +1027,9 @@ fun CatalogScreen(
                                             if (id != null) addToThemeItemIds = listOf(id)
                                         },
                                         onRemoveFromTheme = onRemoveFromTheme,
+                                        onSetAssignToSectionItemId = { id ->
+                                            if (id != null) assignToSectionItemIds = listOf(id)
+                                        },
                                         tools = tools,
                                         onExecuteTool = {
                                                 tool,
@@ -1218,6 +1230,73 @@ fun CatalogScreen(
                                     }
                                 snackbarHostState.showSnackbar(msg)
                             }
+                        },
+                    )
+                }
+
+                val currentAssignToSectionItemIds = assignToSectionItemIds
+                if (!currentAssignToSectionItemIds.isNullOrEmpty()) {
+                    val selectedItems = items?.filter { it.id in currentAssignToSectionItemIds }.orEmpty()
+                    val singleItemCountryId =
+                        state.selectedCountryId?.takeIf { it.isNotBlank() }
+                            ?: if (selectedItems.size == currentAssignToSectionItemIds.size) {
+                                selectedItems
+                                    .mapNotNull { it.countryId?.value?.takeIf { id -> id.isNotBlank() } }
+                                    .distinct()
+                                    .singleOrNull()
+                            } else {
+                                null
+                            }
+                    val preselectedSectionId =
+                        if (currentAssignToSectionItemIds.size == 1) {
+                            selectedItems.firstOrNull()?.sectionId ?: state.selectedSectionId
+                        } else {
+                            state.selectedSectionId
+                        }
+                    val allCategorySections = state.allSections.ifEmpty { state.catalogSections }
+                    val candidateSections =
+                        if (singleItemCountryId != null) {
+                            allCategorySections.filter {
+                                it.appliesToCountry(singleItemCountryId, state.countryGroups) ||
+                                    it.isUnassigned ||
+                                    it.id == preselectedSectionId
+                            }
+                        } else {
+                            allCategorySections
+                        }
+                    AssignToSectionDialog(
+                        itemCount = currentAssignToSectionItemIds.size,
+                        availableSections = candidateSections,
+                        countries = state.countries,
+                        countryGroups = state.countryGroups,
+                        initialSectionId = preselectedSectionId,
+                        onDismiss = { assignToSectionItemIds = null },
+                        onConfirm = { targetSectionId, sectionLabel ->
+                            val targetIds = currentAssignToSectionItemIds
+                            assignToSectionItemIds = null
+                            viewModel.assignItemsToSection(
+                                itemIds = targetIds,
+                                sectionId = targetSectionId,
+                                onSuccess = {
+                                    coroutineScope.launch {
+                                        val msg =
+                                            when {
+                                                targetSectionId == null && targetIds.size > 1 ->
+                                                    "Cleared section for ${targetIds.size} items"
+                                                targetSectionId == null ->
+                                                    "Cleared section for item"
+                                                targetIds.size > 1 ->
+                                                    "Assigned ${targetIds.size} items to '$sectionLabel'"
+                                                else ->
+                                                    "Assigned item to '$sectionLabel'"
+                                            }
+                                        snackbarHostState.showSnackbar(msg)
+                                    }
+                                },
+                                onError = { err ->
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(err) }
+                                },
+                            )
                         },
                     )
                 }

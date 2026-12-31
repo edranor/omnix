@@ -2408,4 +2408,65 @@ class CatalogViewModelTest {
 
             assertEquals(1L, vm.state.value.thematicTotalItems)
         }
+
+    @Test
+    fun testAssignItemsToSectionUpdatesReferenceItemsAndClearsToNull() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_stamps_pd", "stamps_pd", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb_pd", "Great Britain", "GB", "United Kingdom")
+            val sectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(database, testDispatcher)
+            val sectionId =
+                sectionRepo.saveSection(
+                    org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                        id = "sec_postage_due",
+                        categoryId = "cat_stamps_pd",
+                        countryId = "co_gb_pd",
+                        name = "Postage Due",
+                        sectionType = org.edranor.omnix.feature.catalog.domain.CatalogSectionModel.TYPE_SPECIALTY,
+                    ),
+                )
+            listOf("ref_pd_1", "ref_pd_2").forEach { id ->
+                repository.insertReferenceItem(
+                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                        id = id,
+                        categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat_stamps_pd"),
+                        countryId = org.edranor.omnix.feature.catalog.domain.CountryId("co_gb_pd"),
+                        title = "Postage Due $id",
+                    ),
+                )
+            }
+
+            val vm =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    catalogSectionRepository = sectionRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            vm.setActiveCategory("cat_stamps_pd")
+            advanceUntilIdle()
+
+            var callbackSucceeded = false
+            vm.assignItemsToSection(
+                itemIds = listOf("ref_pd_1", "ref_pd_2"),
+                sectionId = sectionId,
+                onSuccess = { callbackSucceeded = true },
+            )
+            advanceUntilIdle()
+
+            assertTrue(callbackSucceeded)
+            assertEquals(sectionId, repository.getReferenceItemById("ref_pd_1").first()?.sectionId)
+            assertEquals(sectionId, repository.getReferenceItemById("ref_pd_2").first()?.sectionId)
+
+            // Verify clearing section back to null
+            vm.assignItemsToSection(itemIds = listOf("ref_pd_1"), sectionId = null)
+            advanceUntilIdle()
+            assertNull(repository.getReferenceItemById("ref_pd_1").first()?.sectionId)
+            assertEquals(sectionId, repository.getReferenceItemById("ref_pd_2").first()?.sectionId)
+        }
 }

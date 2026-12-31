@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Topic
+import androidx.compose.material.icons.outlined.ViewTimeline
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -69,12 +70,18 @@ import org.edranor.omnix.ui.components.OmnixDropdownMenu
  * @param onAddToWishlist Callback invoked when the user selects the "Add to Wishlist" action.
  * @param onAddToAlbum Callback invoked when the user selects the "Add to Album" action.
  * @param onAddToSet Callback invoked when the user selects the "Add to Set" action.
+ * @param onRemoveFromSet Callback invoked when the user selects the "Remove from Set" action.
  * @param onAddToTheme Callback invoked when the user selects the "Add to Theme..." action.
+ * @param onRemoveFromTheme Callback invoked when the user selects the "Remove from Theme" action.
+ * @param onAssignToSection Callback invoked when the user selects the "Assign to Section..." action.
  * @param onExcludeFromView Callback invoked when the user selects the "Exclude from View" action.
+ * @param onPublishToStorefront Callback invoked when the user selects the "Publish to Storefront..." action.
  * @param tools List of custom tools available for the item.
  * @param onExecuteTool Callback invoked when a custom tool is executed.
  * @param addToInventoryText Display label for the add to inventory menu item.
  * @param addToWishlistText Display label for the add to wishlist menu item.
+ * @param removeFromSetText Display label for the remove from set menu item.
+ * @param removeFromThemeText Display label for the remove from theme menu item.
  * @param deleteText Display label for the delete menu item.
  * @param modifier The modifier to be applied to the menu container.
  * @param activeItemTracker Optional tracker for logging viewed or active item statistics.
@@ -94,6 +101,7 @@ fun ReferenceItemContextMenu(
     onRemoveFromSet: (() -> Unit)? = null,
     onAddToTheme: (() -> Unit)? = null,
     onRemoveFromTheme: (() -> Unit)? = null,
+    onAssignToSection: (() -> Unit)? = null,
     onExcludeFromView: (() -> Unit)? = null,
     onPublishToStorefront: (() -> Unit)? = null,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
@@ -333,6 +341,22 @@ fun ReferenceItemContextMenu(
                     onClick = {
                         expanded = false
                         onRemoveFromTheme()
+                    },
+                )
+            }
+
+            if (onAssignToSection != null) {
+                DropdownMenuItem(
+                    text = { Text("Assign to Section...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.ViewTimeline,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onAssignToSection()
                     },
                 )
             }

@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,6 +51,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -62,6 +67,8 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -595,6 +602,8 @@ fun DesktopDropdownField(
                     },
             )
         }
+        val density = LocalDensity.current
+        var anchorWidthPx by remember { mutableIntStateOf(0) }
         Box(modifier = Modifier.fillMaxWidth()) {
             Surface(
                 shape = RoundedCornerShape(6.dp),
@@ -619,6 +628,7 @@ fun DesktopDropdownField(
                     Modifier
                         .fillMaxWidth()
                         .height(36.dp)
+                        .onGloballyPositioned { anchorWidthPx = it.size.width }
                         .let {
                             if (!readOnly && enabled) it.clickable { onExpandedChange(!expanded) } else it
                         },
@@ -661,9 +671,16 @@ fun DesktopDropdownField(
                 }
             }
             if (!readOnly && enabled) {
+                val menuModifier =
+                    if (anchorWidthPx > 0) {
+                        Modifier.widthIn(min = with(density) { anchorWidthPx.toDp() })
+                    } else {
+                        Modifier
+                    }
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { onExpandedChange(false) },
+                    modifier = menuModifier,
                 ) {
                     content()
                 }

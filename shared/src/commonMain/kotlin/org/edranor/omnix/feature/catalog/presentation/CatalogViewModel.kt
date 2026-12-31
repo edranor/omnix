@@ -1050,6 +1050,40 @@ class CatalogViewModel(
         reduce(CatalogAction.ThemeSelected(themeId))
     }
 
+    /**
+     * Assigns one or more reference items to a specific catalog section (or clears their section when [sectionId] is null).
+     *
+     * @param itemIds Reference item identifiers to update.
+     * @param sectionId Target catalog section ID, or null to unassign.
+     * @param onSuccess Callback invoked on completion.
+     * @param onError Callback invoked if the update fails.
+     */
+    fun assignItemsToSection(
+        itemIds: List<String>,
+        sectionId: String?,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {},
+    ) {
+        if (itemIds.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                repository.transaction {
+                    for (itemId in itemIds) {
+                        repository.updateReferenceItemSection(itemId, sectionId)
+                    }
+                }
+                refreshTrigger.value += 1
+                appEventBus.notifyReferenceItemUpdated()
+                onSuccess()
+            } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                OmnixLogger.e("CatalogViewModel", "Failed to assign items to section: ${e.message}", e)
+                onError(e.message ?: "Failed to assign items to section")
+            }
+        }
+    }
+
     /** Persists a catalog section and selects it. */
     fun saveSection(section: CatalogSectionModel) {
         viewModelScope.launch {
