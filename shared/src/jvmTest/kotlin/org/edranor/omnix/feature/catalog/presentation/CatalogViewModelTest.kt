@@ -1349,6 +1349,8 @@ class CatalogViewModelTest {
                 sort_order = 1,
                 section_type = "TEMPORAL",
                 description = null,
+                country_group_id = null,
+                applies_to_all_countries = 1L,
             )
 
             // 1 item for GB in QV
@@ -1411,6 +1413,7 @@ class CatalogViewModelTest {
                     sortOrder = 1,
                     sectionType = "TEMPORAL",
                     description = "QV",
+                    appliesToAllCountries = true,
                 )
             sectionRepo.saveSection(qvSection)
 
@@ -1605,6 +1608,8 @@ class CatalogViewModelTest {
                 sort_order = 1,
                 section_type = "TEMPORAL",
                 description = null,
+                country_group_id = null,
+                applies_to_all_countries = 0L,
             )
             database.collectiblesQueries.insertCatalogSection(
                 id = "sec_qeii",
@@ -1627,6 +1632,8 @@ class CatalogViewModelTest {
                 sort_order = 2,
                 section_type = "TEMPORAL",
                 description = null,
+                country_group_id = null,
+                applies_to_all_countries = 0L,
             )
 
             // Insert QV item (1840)
@@ -1750,6 +1757,8 @@ class CatalogViewModelTest {
                 sort_order = 1,
                 section_type = "TEMPORAL",
                 description = null,
+                country_group_id = null,
+                applies_to_all_countries = 0L,
             )
             database.collectiblesQueries.insertReferenceItem(
                 id = "item_1",

@@ -395,6 +395,10 @@ fun SetsScreen(
                         viewModel.saveSection(updatedSection)
                         editingSection = null
                     },
+                    onSaveWithNewGroup = { updatedSection, groupName, memberIds ->
+                        viewModel.saveSectionWithNewGroup(updatedSection, groupName, memberIds)
+                        editingSection = null
+                    },
                 )
             }
 
@@ -504,6 +508,7 @@ fun SetsScreen(
                         set = editingSet,
                         categories = state.categories,
                         countries = state.countries,
+                        countryGroups = state.countryGroups,
                         allSections = state.allSections,
                         allSets = state.sets.map { it.set },
                         onSave = { updatedSet, openMembers ->

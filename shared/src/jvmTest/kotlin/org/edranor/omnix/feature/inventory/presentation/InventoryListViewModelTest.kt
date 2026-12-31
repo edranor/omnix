@@ -927,6 +927,8 @@ class InventoryListViewModelTest {
                 sort_order = 1,
                 section_type = "TEMPORAL",
                 description = null,
+                country_group_id = null,
+                applies_to_all_countries = 0L,
             )
 
             // Insert 1840 item and 1953 item

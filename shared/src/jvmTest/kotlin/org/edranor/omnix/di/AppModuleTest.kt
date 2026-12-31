@@ -134,6 +134,15 @@ class AppModuleTest {
         val sectionsVm = koin.get<org.edranor.omnix.feature.referencedata.presentation.SectionsViewModel>()
         assertNotNull(sectionsVm)
 
+        val countryGroupsVm = koin.get<org.edranor.omnix.feature.referencedata.presentation.CountryGroupsViewModel>()
+        assertNotNull(countryGroupsVm)
+
+        val jsonExporter = koin.get<org.edranor.omnix.exporter.JsonExporter>()
+        assertNotNull(jsonExporter)
+
+        val jsonImporter = koin.get<org.edranor.omnix.importer.OmnixJsonImporter>()
+        assertNotNull(jsonImporter)
+
         val themesVm = koin.get<org.edranor.omnix.feature.referencedata.presentation.ThemesViewModel>()
         assertNotNull(themesVm)
 
@@ -161,6 +170,7 @@ class AppModuleTest {
                 setsVm,
                 addToSetVm,
                 sectionsVm,
+                countryGroupsVm,
                 themesVm,
                 pageSetListVm,
             )

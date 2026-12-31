@@ -933,6 +933,8 @@ class CollectibleSetRepositoryTest {
                 sort_order = 1,
                 section_type = "TEMPORAL",
                 description = "KGV Reign",
+                country_group_id = null,
+                applies_to_all_countries = 1L,
             )
 
             database.collectiblesQueries.insertReferenceItemWithSection(
@@ -1009,6 +1011,8 @@ class CollectibleSetRepositoryTest {
                 sort_order = 1,
                 section_type = "TEMPORAL",
                 description = "KGV Reign",
+                country_group_id = null,
+                applies_to_all_countries = 1L,
             )
             database.collectiblesQueries.insertCatalogSection(
                 id = "sec_qe2_thematic",
@@ -1031,6 +1035,8 @@ class CollectibleSetRepositoryTest {
                 sort_order = 2,
                 section_type = "TEMPORAL",
                 description = "QEII Reign",
+                country_group_id = null,
+                applies_to_all_countries = 1L,
             )
 
             database.collectiblesQueries.insertReferenceItemWithSection(
@@ -1106,6 +1112,8 @@ class CollectibleSetRepositoryTest {
                 sort_order = 1,
                 section_type = "TEMPORAL",
                 description = "Classic Victoria",
+                country_group_id = null,
+                applies_to_all_countries = 1L,
             )
 
             database.collectiblesQueries.insertReferenceItem(
@@ -1187,6 +1195,8 @@ class CollectibleSetRepositoryTest {
                 sort_order = 1,
                 section_type = "TEMPORAL",
                 description = "EVII Reign",
+                country_group_id = null,
+                applies_to_all_countries = 1L,
             )
 
             database.collectiblesQueries.insertReferenceItemWithSection(

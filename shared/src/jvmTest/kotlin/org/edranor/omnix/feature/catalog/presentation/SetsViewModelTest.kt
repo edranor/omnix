@@ -1351,4 +1351,49 @@ class SetsViewModelTest {
             viewModel.onIntent(SetsViewModel.Intent.DeleteSet("set_del_test"))
             assertEquals("", settingsRepository.lastSelectedCollectibleSetId.value)
         }
+
+    @Test
+    fun testSelectCountry_preservesSetGroupedUnderUnassignedSection() =
+        runTest(testDispatcher) {
+            // Simulate a section left unassigned after its country group was deleted without cascade
+            val unassignedSection =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_unassigned_kgvi",
+                    categoryId = "cat1",
+                    countryId = null,
+                    countryGroupId = null,
+                    name = "King George VI",
+                    startYear = 1936L,
+                    endYear = 1952L,
+                    appliesToAllCountries = false,
+                )
+            catalogSectionRepository.saveSection(unassignedSection)
+            database.collectiblesQueries.updateReferenceItemSection("sec_unassigned_kgvi", "item_1")
+
+            setRepository.saveSet(
+                CollectibleSetModel(
+                    id = "set_gb_unassigned_sec",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "1940 Centenary",
+                    startYear = 1940L,
+                ),
+            )
+            setRepository.addItemToSet("set_gb_unassigned_sec", "item_1")
+
+            viewModel.onIntent(SetsViewModel.Intent.Refresh)
+            viewModel.selectCountry(CountryModel(id = "co_gb", name = "Great Britain", code = "GB"))
+
+            val groupedKeys = viewModel.state.value.setsBySection.keys.filterNotNull().map { it.id }
+            assertTrue(
+                "sec_unassigned_kgvi" in groupedKeys,
+                "Set linked to an unassigned section must remain visible in setsBySection; got keys=$groupedKeys",
+            )
+            val groupedSets =
+                viewModel.state.value.setsBySection.entries
+                    .firstOrNull { it.key?.id == "sec_unassigned_kgvi" }
+                    ?.value
+                    .orEmpty()
+            assertTrue(groupedSets.any { it.set.id == "set_gb_unassigned_sec" })
+        }
 }

@@ -252,4 +252,68 @@ class SectionsViewModelTest {
             // Followed by non-temporal sections ordered by sortOrder (Airmail order 0, then Postage Due order 1)
             assertEquals(listOf("Victoria", "George V", "Airmail", "Postage Due"), names)
         }
+
+    @Test
+    fun testDeletingCurrentlyEditedSectionClosesInspector() =
+        runTest {
+            val section =
+                CatalogSectionModel(
+                    id = "sec_open",
+                    categoryId = "cat_stamps",
+                    countryId = "co_gb",
+                    name = "Open In Inspector",
+                )
+            viewModel.processIntent(SectionsViewModel.Intent.SaveSection(section))
+            val saved = viewModel.sections.first { it.isNotEmpty() }.single()
+
+            viewModel.processIntent(SectionsViewModel.Intent.SetEditingSection(saved))
+            assertEquals(saved.id, viewModel.state.value.editingSection?.id)
+
+            viewModel.processIntent(SectionsViewModel.Intent.AttemptDeleteSection(saved))
+            viewModel.processIntent(SectionsViewModel.Intent.ConfirmDeleteSection)
+
+            assertNull(viewModel.state.value.deletingSection)
+            assertNull(viewModel.state.value.editingSection, "Inspector must close when deleting the section being edited")
+        }
+
+    @Test
+    fun testSaveSectionWithNewGroupCreatesGroupAndScopesSectionToIt() =
+        runTest {
+            val dispatcher = UnconfinedTestDispatcher()
+            database.collectiblesQueries.insertCountry("co_ca", "Canada", "CA", "Canada")
+            val groupRepo = org.edranor.omnix.feature.referencedata.data.CountryGroupRepository(database, dispatcher)
+            val vmWithGroups =
+                SectionsViewModel(
+                    repository = sectionRepository,
+                    countriesRepository = countriesRepository,
+                    categoriesRepository = categoriesRepository,
+                    countryGroupRepository = groupRepo,
+                    defaultDispatcher = dispatcher,
+                )
+
+            vmWithGroups.processIntent(
+                SectionsViewModel.Intent.SaveSectionWithNewGroup(
+                    section =
+                        CatalogSectionModel(
+                            id = "sec_new_grp",
+                            categoryId = "cat_stamps",
+                            name = "King George VI",
+                            startYear = 1936L,
+                            endYear = 1952L,
+                        ),
+                    groupName = "Commonwealth",
+                    memberCountryIds = listOf("co_gb", "co_ca"),
+                ),
+            )
+
+            val createdGroup = groupRepo.getAllGroups().first().single()
+            assertEquals("Commonwealth", createdGroup.name)
+            assertEquals(listOf("co_ca", "co_gb"), createdGroup.memberCountryIds)
+
+            val savedSection = sectionRepository.getSectionById("sec_new_grp").first()
+            kotlin.test.assertNotNull(savedSection)
+            assertEquals(createdGroup.id, savedSection.countryGroupId)
+            assertNull(savedSection.countryId)
+            assertFalse(savedSection.appliesToAllCountries)
+        }
 }

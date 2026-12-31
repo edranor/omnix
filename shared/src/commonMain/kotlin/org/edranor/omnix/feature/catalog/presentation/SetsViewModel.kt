@@ -320,7 +320,23 @@ class SetsViewModel(
             viewModelScope.launch(defaultDispatcher) {
                 try {
                     catalogSectionRepository?.getAllSections()?.collect { sections ->
-                        _state.update { it.copy(allSections = sections) }
+                        _state.update { current ->
+                            val (filtered, grouped) =
+                                filterAndGroupSets(
+                                    allEvaluated = current.allSets,
+                                    countryId = current.selectedCountryId,
+                                    groupId = current.selectedCountryGroupId,
+                                    sectionId = current.selectedSectionId,
+                                    sections = current.catalogSections,
+                                    countryGroups = current.countryGroups,
+                                    allSectionsOverride = sections,
+                                )
+                            current.copy(
+                                allSections = sections,
+                                sets = filtered,
+                                setsBySection = grouped,
+                            )
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -386,25 +402,26 @@ class SetsViewModel(
         sectionId: String?,
         sections: List<CatalogSectionModel>,
         countryGroups: List<CountryGroupModel> = _state.value.countryGroups,
+        allSectionsOverride: List<CatalogSectionModel> = _state.value.allSections,
     ): Pair<List<SetCompletenessResult>, Map<CatalogSectionModel?, List<SetCompletenessResult>>> {
         val effectiveSections =
-            if (_state.value.allSections.isNotEmpty()) {
-                _state.value.allSections
+            if (allSectionsOverride.isNotEmpty()) {
+                allSectionsOverride
             } else {
                 sections
             }
         var filtered = allEvaluated
         if (countryId != null) {
-            filtered = filtered.filter { setMatchesCountry(it.set, countryId, effectiveSections) }
+            filtered = filtered.filter { setMatchesCountry(it.set, countryId, effectiveSections, countryGroups) }
         } else if (groupId != null) {
             val group = countryGroups.find { it.id == groupId }
             val memberIds = group?.memberCountryIds?.toSet() ?: emptySet()
-            filtered = filtered.filter { setMatchesGroup(it.set, memberIds, effectiveSections) }
+            filtered = filtered.filter { setMatchesGroup(it.set, groupId, memberIds, effectiveSections, countryGroups) }
         }
         if (sectionId != null) {
             filtered =
                 filtered.filter { result ->
-                    val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, effectiveSections)
+                    val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, effectiveSections, countryGroups)
                     resolved?.id == sectionId || result.set.sectionId == sectionId
                 }
         }
@@ -413,7 +430,7 @@ class SetsViewModel(
             if ((countryId != null || groupId != null) && sectionId == null) {
                 val rawGrouped =
                     filtered.groupBy { result ->
-                        sectionResolutionEngine.resolveSectionForSet(result.set, effectiveSections)
+                        sectionResolutionEngine.resolveSectionForSet(result.set, effectiveSections, countryGroups)
                     }
                 val sortedGrouped = LinkedHashMap<CatalogSectionModel?, List<SetCompletenessResult>>()
                 for (sec in sections) {
@@ -422,6 +439,17 @@ class SetsViewModel(
                         sortedGrouped[sec] = list
                     }
                 }
+                // Preserve sets explicitly linked to unassigned or extra sections not in the country-scoped list
+                rawGrouped.keys
+                    .filterNotNull()
+                    .filter { it !in sortedGrouped }
+                    .sortedWith(org.edranor.omnix.feature.catalog.domain.SectionDateUtils.SECTION_COMPARATOR)
+                    .forEach { sec ->
+                        val list = rawGrouped[sec]
+                        if (!list.isNullOrEmpty()) {
+                            sortedGrouped[sec] = list
+                        }
+                    }
                 val unassigned = rawGrouped[null]
                 if (!unassigned.isNullOrEmpty()) {
                     sortedGrouped[null] = unassigned
@@ -438,11 +466,12 @@ class SetsViewModel(
         set: CollectibleSetModel,
         countryId: String,
         effectiveSections: List<CatalogSectionModel>,
+        countryGroups: List<CountryGroupModel>,
     ): Boolean {
         if (countryId == UNIVERSAL_COUNTRY_ID) {
             if (set.countryId != null) return false
-            val resolvedSection = sectionResolutionEngine.resolveSectionForSet(set, effectiveSections)
-            return resolvedSection == null || resolvedSection.countryId == null
+            val resolvedSection = sectionResolutionEngine.resolveSectionForSet(set, effectiveSections, countryGroups)
+            return resolvedSection == null || (resolvedSection.countryId == null && resolvedSection.effectiveCountryGroupId == null)
         }
         if (set.countryId == countryId) return true
         if (set.countryId == null) {
@@ -452,7 +481,7 @@ class SetsViewModel(
                         s.id == set.sectionId && s.countryId == countryId
                     }
             if (hasDirectSection) return true
-            val resolvedSection = sectionResolutionEngine.resolveSectionForSet(set, effectiveSections)
+            val resolvedSection = sectionResolutionEngine.resolveSectionForSet(set, effectiveSections, countryGroups)
             return resolvedSection != null && resolvedSection.countryId == countryId
         }
         return false
@@ -460,19 +489,21 @@ class SetsViewModel(
 
     private fun setMatchesGroup(
         set: CollectibleSetModel,
+        groupId: String,
         memberIds: Set<String>,
         effectiveSections: List<CatalogSectionModel>,
+        countryGroups: List<CountryGroupModel>,
     ): Boolean {
         if (set.countryId in memberIds) return true
         if (set.countryId == null) {
             val hasDirectSection =
                 set.sectionId != null &&
                     effectiveSections.any { s ->
-                        s.id == set.sectionId && s.countryId in memberIds
+                        s.id == set.sectionId && (s.effectiveCountryGroupId == groupId || s.countryId in memberIds)
                     }
             if (hasDirectSection) return true
-            val resolvedSection = sectionResolutionEngine.resolveSectionForSet(set, effectiveSections)
-            return resolvedSection != null && resolvedSection.countryId in memberIds
+            val resolvedSection = sectionResolutionEngine.resolveSectionForSet(set, effectiveSections, countryGroups)
+            return resolvedSection != null && (resolvedSection.effectiveCountryGroupId == groupId || resolvedSection.countryId in memberIds)
         }
         return false
     }
@@ -590,19 +621,33 @@ class SetsViewModel(
 
     private fun handleSaveSection(section: CatalogSectionModel) {
         viewModelScope.launch {
-            val repo = catalogSectionRepository ?: return@launch
-            val savedId = repo.saveSection(section)
-            val savedSection = section.copy(id = savedId)
-            handleSelectSection(savedSection)
+            try {
+                val repo = catalogSectionRepository ?: return@launch
+                val savedId = repo.saveSection(section)
+                val savedSection = section.copy(id = savedId)
+                handleSelectSection(savedSection)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                OmnixLogger.e("SetsViewModel", "Failed to save section '${section.name}': ${e.message}", e)
+                _state.update { it.copy(appError = "Failed to save section: ${e.message}") }
+            }
         }
     }
 
     private fun handleDeleteSection(sectionId: String) {
         viewModelScope.launch {
-            val repo = catalogSectionRepository ?: return@launch
-            repo.deleteSection(sectionId)
-            if (_state.value.selectedSectionId == sectionId) {
-                handleSelectSection(null)
+            try {
+                val repo = catalogSectionRepository ?: return@launch
+                repo.deleteSection(sectionId)
+                if (_state.value.selectedSectionId == sectionId) {
+                    handleSelectSection(null)
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                OmnixLogger.e("SetsViewModel", "Failed to delete section '$sectionId': ${e.message}", e)
+                _state.update { it.copy(appError = "Failed to delete section: ${e.message}") }
             }
         }
     }
@@ -636,6 +681,49 @@ class SetsViewModel(
     fun saveSection(section: CatalogSectionModel) = onIntent(Intent.SaveSection(section))
 
     /**
+     * Creates a new country group and persists a catalog section scoped to it.
+     */
+    fun saveSectionWithNewGroup(
+        section: CatalogSectionModel,
+        groupName: String,
+        memberCountryIds: List<String>,
+    ) {
+        viewModelScope.launch {
+            try {
+                val repo = catalogSectionRepository ?: return@launch
+                val groupRepo = countryGroupRepository
+                if (groupRepo == null) {
+                    val savedId = repo.saveSection(section.copy(countryIds = memberCountryIds))
+                    handleSelectSection(section.copy(id = savedId))
+                    return@launch
+                }
+                val newGroupId =
+                    groupRepo.saveGroup(
+                        CountryGroupModel(
+                            id = "",
+                            name = groupName.trim(),
+                            memberCountryIds = memberCountryIds.distinct().sorted(),
+                        ),
+                    )
+                val scopedSection =
+                    section.copy(
+                        countryId = null,
+                        countryGroupId = newGroupId,
+                        appliesToAllCountries = false,
+                        countryIds = emptyList(),
+                        countryGroupIds = listOf(newGroupId),
+                    )
+                val savedId = repo.saveSection(scopedSection)
+                handleSelectSection(scopedSection.copy(id = savedId))
+            } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                OmnixLogger.e("SetsViewModel", "Failed to save section with new group '$groupName': ${e.message}", e)
+            }
+        }
+    }
+
+    /**
      * Deletes a catalog section by its ID.
      */
     fun deleteSection(sectionId: String) = onIntent(Intent.DeleteSection(sectionId))
@@ -661,7 +749,27 @@ class SetsViewModel(
                 ) { countries, groups ->
                     Pair(countries, groups)
                 }.collect { (countries, groups) ->
-                    _state.update { it.copy(countries = countries, countryGroups = groups) }
+                    _state.update { current ->
+                        val activeGroupId =
+                            current.selectedCountryGroupId?.takeIf { gId -> groups.any { it.id == gId } }
+                        val (filtered, grouped) =
+                            filterAndGroupSets(
+                                allEvaluated = current.allSets,
+                                countryId = current.selectedCountryId,
+                                groupId = activeGroupId,
+                                sectionId = current.selectedSectionId,
+                                sections = current.catalogSections,
+                                countryGroups = groups,
+                                allSectionsOverride = current.allSections,
+                            )
+                        current.copy(
+                            countries = countries,
+                            countryGroups = groups,
+                            selectedCountryGroupId = activeGroupId,
+                            sets = filtered,
+                            setsBySection = grouped,
+                        )
+                    }
                     val total = countries.size + groups.size
                     if (total <= 1) {
                         if (_state.value.selectedCountryId != null || _state.value.selectedCountryGroupId != null) {

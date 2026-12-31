@@ -132,6 +132,7 @@ class ItemDetailsViewModel(
     itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = null,
     catalogSectionRepository: CatalogSectionRepository? = null,
     themeRepository: org.edranor.omnix.feature.catalog.domain.repository.ThemeRepository? = null,
+    private val countryGroupRepository: org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository? = null,
     private val appEventBus: AppEventBus = DatabaseSettingsEventBus.defaultInstance,
     private val activeItemTracker: ActiveItemTracker? = null,
 ) : ViewModel() {
@@ -241,6 +242,11 @@ class ItemDetailsViewModel(
         data class PublishersLoaded(val publishers: List<PublisherModel>) : Action
 
         data class CountriesLoaded(val countries: List<CountryModel>) : Action
+
+        /** Updates the list of available country groups for section resolution. */
+        data class CountryGroupsLoaded(
+            val countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel>,
+        ) : Action
 
         data class NavigationStateUpdated(val navigationState: NavigationState) : Action
 
@@ -364,6 +370,7 @@ class ItemDetailsViewModel(
             is Action.TagsLoaded -> state.copy(allTags = action.tags)
             is Action.PublishersLoaded -> state.copy(publishers = action.publishers)
             is Action.CountriesLoaded -> state.copy(countries = action.countries)
+            is Action.CountryGroupsLoaded -> state.copy(countryGroups = action.countryGroups)
             is Action.NavigationStateUpdated -> {
                 val currentId = _state.value.item?.id ?: activeItemId
                 val updatedNavState =
@@ -447,6 +454,11 @@ class ItemDetailsViewModel(
         viewModelScope.launch {
             val countries = referenceItemsRepository.getAllCountries()
             dispatch(Action.CountriesLoaded(countries))
+        }
+        viewModelScope.launch {
+            countryGroupRepository?.getAllGroups()?.collect { groups ->
+                dispatch(Action.CountryGroupsLoaded(groups))
+            }
         }
         viewModelScope.launch {
             conditionsRepository?.getAllConditions()?.collect { conditions ->

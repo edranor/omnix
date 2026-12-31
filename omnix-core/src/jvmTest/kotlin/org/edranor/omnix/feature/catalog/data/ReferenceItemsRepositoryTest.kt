@@ -1817,6 +1817,8 @@ class ReferenceItemsRepositoryTest {
                 sort_order = 1,
                 section_type = "TEMPORAL",
                 description = "Direct Section",
+                country_group_id = null,
+                applies_to_all_countries = 1L,
             )
 
             repository.insertReferenceItem(
@@ -1873,6 +1875,8 @@ class ReferenceItemsRepositoryTest {
                 sort_order = 1,
                 section_type = "TEMPORAL",
                 description = "1930s Era",
+                country_group_id = null,
+                applies_to_all_countries = 0L,
             )
 
             // Test resolveSectionId directly
@@ -1924,6 +1928,8 @@ class ReferenceItemsRepositoryTest {
                 sort_order = 2,
                 section_type = "SPECIALTY",
                 description = "Special",
+                country_group_id = null,
+                applies_to_all_countries = 1L,
             )
             repository.insertReferenceItem(
                 ReferenceItemModel(
@@ -1969,6 +1975,8 @@ class ReferenceItemsRepositoryTest {
                 sort_order = 1,
                 section_type = "TEMPORAL",
                 description = "QV",
+                country_group_id = null,
+                applies_to_all_countries = 1L,
             )
             database.collectiblesQueries.insertCatalogSection(
                 id = "sec_kgv",
@@ -1991,6 +1999,8 @@ class ReferenceItemsRepositoryTest {
                 sort_order = 2,
                 section_type = "TEMPORAL",
                 description = "KGV",
+                country_group_id = null,
+                applies_to_all_countries = 1L,
             )
 
             // Insert 2 items for Great Britain in QV
@@ -2070,6 +2080,8 @@ class ReferenceItemsRepositoryTest {
                 sort_order = 1,
                 section_type = "TEMPORAL",
                 description = "QV",
+                country_group_id = null,
+                applies_to_all_countries = 1L,
             )
 
             // 2 items with explicit section

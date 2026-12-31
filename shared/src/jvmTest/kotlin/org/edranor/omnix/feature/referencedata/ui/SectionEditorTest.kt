@@ -176,10 +176,10 @@ class SectionEditorTest {
         composeTestRule.onNodeWithText("Category: Stamps").assertIsDisplayed()
         composeTestRule.onNodeWithText("Section Name *").performTextInput("King George VI")
 
-        // Applies to ALL countries in Stamps is displayed and unchecked by default
-        composeTestRule.onNodeWithText("Applies to ALL countries in Stamps").performScrollTo().assertIsDisplayed()
+        // Switch scope mode to Country Group and select Commonwealth
+        composeTestRule.onNodeWithText("Country Group").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
 
-        // Country Group chip is displayed immediately since applies to all countries defaults to off
         composeTestRule.onNodeWithText("Commonwealth (2)").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Commonwealth (2)").performClick()
         composeTestRule.waitForIdle()
@@ -188,10 +188,66 @@ class SectionEditorTest {
         composeTestRule.waitForIdle()
 
         assertEquals("King George VI", savedSection?.name)
+        assertEquals("group_commonwealth", savedSection?.countryGroupId)
         assertEquals(listOf("group_commonwealth"), savedSection?.countryGroupIds)
         assertEquals(false, savedSection?.appliesToAllCountries)
-        assertEquals("co_gb", savedSection?.countryId)
-        assertEquals(listOf("co_au", "co_gb"), savedSection?.countryIds)
+        assertEquals(null, savedSection?.countryId)
+        assertEquals(emptyList(), savedSection?.countryIds)
+    }
+
+    @Test
+    fun testSectionEditor_inlineCountryGroupCreationForMultipleCountries() {
+        var savedGroupName: String? = null
+        var savedMemberIds: List<String>? = null
+        var savedSection: CatalogSectionModel? = null
+
+        composeTestRule.setContent {
+            SectionEditor(
+                sections = sections,
+                categories = categories,
+                countries = countries,
+                countryGroups = countryGroups,
+                editingSection = null,
+                deletingSection = null,
+                isAdding = true,
+                appError = null,
+                selectedCategoryId = "cat_stamps",
+                selectedCountryId = null,
+                onSelectCategory = {},
+                onSelectCountry = {},
+                onSetAdding = {},
+                onSetEditing = {},
+                onAttemptDelete = {},
+                onConfirmDelete = {},
+                onCancelDelete = {},
+                onSave = {},
+                onSaveWithNewGroup = { sec, groupName, memberIds ->
+                    savedSection = sec
+                    savedGroupName = groupName
+                    savedMemberIds = memberIds
+                },
+                onClearError = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Section Name *").performTextInput("Decimal Era")
+        composeTestRule.onNodeWithText("Select Countries").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("United Kingdom (GB)").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Australia (AU)").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("New Country Group Name *").performScrollTo().performTextInput("Australasia & UK")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Create Section").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("Decimal Era", savedSection?.name)
+        assertEquals("Australasia & UK", savedGroupName)
+        assertEquals(listOf("co_au", "co_gb"), savedMemberIds)
     }
 
     @Test

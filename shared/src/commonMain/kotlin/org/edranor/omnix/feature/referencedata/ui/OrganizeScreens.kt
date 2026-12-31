@@ -166,6 +166,9 @@ fun SectionsScreen(
             onConfirmDelete = { vm.processIntent(SectionsViewModel.Intent.ConfirmDeleteSection) },
             onCancelDelete = { vm.processIntent(SectionsViewModel.Intent.CancelDeleteSection) },
             onSave = { vm.processIntent(SectionsViewModel.Intent.SaveSection(it)) },
+            onSaveWithNewGroup = { section, groupName, memberIds ->
+                vm.processIntent(SectionsViewModel.Intent.SaveSectionWithNewGroup(section, groupName, memberIds))
+            },
             onClearError = { vm.processIntent(SectionsViewModel.Intent.ClearError) },
         )
     }

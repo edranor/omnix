@@ -307,6 +307,8 @@ class AddToSetViewModelTest {
                 sort_order = 1L,
                 section_type = "TEMPORAL",
                 description = null,
+                country_group_id = null,
+                applies_to_all_countries = 0L,
             )
             insertTestItem("item-qe2-1")
             insertTestItem("item-qe2-2")

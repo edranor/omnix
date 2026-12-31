@@ -109,6 +109,7 @@ fun EditPageAttributesDialog(
     savedFilters: List<SavedDatasetModel> = emptyList(),
     catalogSections: List<CatalogSectionModel> = emptyList(),
     countries: List<CountryModel> = emptyList(),
+    countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     onSave: (PageModel) -> Unit,
     onGeneratePdf: ((PageModel) -> Unit)? = null,
     onPopulateFromSet: ((pageId: String, setId: String) -> Unit)? = null,
@@ -469,13 +470,14 @@ fun EditPageAttributesDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         val candidateSets =
-                            remember(collectibleSets, pageSet?.countryId, pageSet?.sectionId, catalogSections, countries) {
+                            remember(collectibleSets, pageSet?.countryId, pageSet?.sectionId, catalogSections, countries, countryGroups) {
                                 PageCandidateSetsResolver.resolveCandidateSets(
                                     collectibleSets = collectibleSets,
                                     countryId = pageSet?.countryId,
                                     sectionId = pageSet?.sectionId,
                                     catalogSections = catalogSections,
                                     countries = countries,
+                                    countryGroups = countryGroups,
                                 )
                             }
                         val activeSetName = collectibleSets.find { it.id == selectedSetId }?.name ?: "None"

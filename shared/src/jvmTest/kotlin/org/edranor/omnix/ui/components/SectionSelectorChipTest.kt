@@ -444,7 +444,9 @@ class SectionSelectorChipTest {
         composeTestRule.onNodeWithText("Section Name *").performTextInput("King George VI")
         composeTestRule.waitForIdle()
 
-        // Uncheck applies to all countries to show groups
+        composeTestRule.onNodeWithText("Country Group").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
         composeTestRule.onNodeWithText("British Commonwealth (2)").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("British Commonwealth (2)").performClick()
         composeTestRule.waitForIdle()
@@ -453,8 +455,9 @@ class SectionSelectorChipTest {
         composeTestRule.waitForIdle()
 
         assertEquals("King George VI", savedSection?.name)
+        assertEquals("group-commonwealth", savedSection?.countryGroupId)
         assertEquals(listOf("group-commonwealth"), savedSection?.countryGroupIds)
-        assertEquals("c1", savedSection?.countryId)
-        assertEquals(listOf("c1", "c2"), savedSection?.countryIds)
+        assertEquals(null, savedSection?.countryId)
+        assertEquals(emptyList(), savedSection?.countryIds)
     }
 }

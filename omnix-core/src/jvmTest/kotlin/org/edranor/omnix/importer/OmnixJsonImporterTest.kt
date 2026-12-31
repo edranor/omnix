@@ -1763,4 +1763,137 @@ class OmnixJsonImporterTest {
             assertEquals("1 Sovereign (Raw Colnect)", afterOverwriteCoin1.title)
             assertEquals("1", afterOverwriteCoin1.faceValue)
         }
+
+    @Test
+    fun testImportGroupScopedSectionWithoutCountryGroupRepositoryFallsBackToUnassignedWithoutFkError() =
+        runTest {
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            categoriesRepository.ensureCategoryExists("stamps", "Stamps")
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 2,
+                  "categoryName": "Stamps",
+                  "countryGroups": [
+                    {
+                      "id": "grp_cw_unimported",
+                      "name": "British Commonwealth",
+                      "memberCountryIds": []
+                    }
+                  ],
+                  "sections": [
+                    {
+                      "id": "sec_cw_fallback",
+                      "categoryId": "stamps",
+                      "name": "King George VI",
+                      "startYear": 1936,
+                      "endYear": 1952,
+                      "countryGroupId": "grp_cw_unimported",
+                      "appliesToAllCountries": false
+                    }
+                  ],
+                  "items": []
+                }
+                """.trimIndent()
+
+            // `importer` in setup() is intentionally constructed with countryGroupRepository = null
+            val result = importer.importJson(json, notifyOnCompletion = false)
+            assertTrue(result.errors.isEmpty(), "Expected no FK errors when countryGroupRepository is null, got: ${result.errors}")
+
+            val savedSection = catalogSectionRepository.getSectionById("sec_cw_fallback").first()
+            assertNotNull(savedSection)
+            assertNull(savedSection.countryGroupId)
+            assertNull(savedSection.countryId)
+            assertEquals(false, savedSection.appliesToAllCountries)
+        }
+
+    @Test
+    fun testImportChildSectionBeforeParentAndWithRemappedParentSucceeds() =
+        runTest {
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val stampsCatId = categoriesRepository.ensureCategoryExists("stamps", "Stamps")
+            catalogSectionRepository.saveSection(
+                CatalogSectionModel(
+                    id = "sec_existing_qeii",
+                    categoryId = stampsCatId,
+                    name = "Queen Elizabeth II",
+                    startYear = 1952L,
+                    endYear = 2022L,
+                    appliesToAllCountries = true,
+                ),
+            )
+
+            // Child sections appear BEFORE their parent sections in JSON, and two sub-sections share the name "Definitives" under different parents
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 2,
+                  "categoryName": "Stamps",
+                  "sections": [
+                    {
+                      "id": "sec_child_predecimal",
+                      "categoryId": "stamps",
+                      "parentSectionId": "sec_foreign_qeii",
+                      "name": "Pre-Decimal",
+                      "startYear": 1952,
+                      "endYear": 1970,
+                      "appliesToAllCountries": true
+                    },
+                    {
+                      "id": "sec_def_qeii",
+                      "categoryId": "stamps",
+                      "parentSectionId": "sec_foreign_qeii",
+                      "name": "Definitives",
+                      "appliesToAllCountries": true
+                    },
+                    {
+                      "id": "sec_def_kgvi",
+                      "categoryId": "stamps",
+                      "parentSectionId": "sec_foreign_kgvi",
+                      "name": "Definitives",
+                      "appliesToAllCountries": true
+                    },
+                    {
+                      "id": "sec_foreign_qeii",
+                      "categoryId": "stamps",
+                      "name": "Queen Elizabeth II",
+                      "startYear": 1952,
+                      "endYear": 2022,
+                      "appliesToAllCountries": true
+                    },
+                    {
+                      "id": "sec_foreign_kgvi",
+                      "categoryId": "stamps",
+                      "name": "King George VI",
+                      "startYear": 1936,
+                      "endYear": 1952,
+                      "appliesToAllCountries": true
+                    }
+                  ],
+                  "items": []
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json, notifyOnCompletion = false)
+            assertTrue(result.errors.isEmpty(), "Expected no section import errors, got: ${result.errors}")
+
+            val preDecimal = catalogSectionRepository.getSectionById("sec_child_predecimal").first()
+            assertNotNull(preDecimal)
+            assertEquals(
+                "sec_existing_qeii",
+                preDecimal.parentSectionId,
+                "Child parentSectionId must remap to canonical deduplicated parent ID",
+            )
+
+            val defQeii = catalogSectionRepository.getSectionById("sec_def_qeii").first()
+            val defKgvi = catalogSectionRepository.getSectionById("sec_def_kgvi").first()
+            assertNotNull(defQeii)
+            assertNotNull(defKgvi)
+            assertEquals("sec_existing_qeii", defQeii.parentSectionId)
+            assertEquals("sec_foreign_kgvi", defKgvi.parentSectionId)
+        }
 }

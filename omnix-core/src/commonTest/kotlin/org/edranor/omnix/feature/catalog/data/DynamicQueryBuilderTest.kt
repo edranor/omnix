@@ -484,6 +484,9 @@ class DynamicQueryBuilderTest {
 
         assertTrue(sql.contains("section_id = ?"))
         assertTrue(sql.contains("cs.id = ? OR cs.parent_section_id = ?"))
+        assertTrue(sql.contains("cs.applies_to_all_countries = 1"))
+        assertTrue(sql.contains("country_group_member"))
+        assertTrue(!sql.contains("cs.country_id IS NULL"))
         assertEquals(4, builder.binds.size)
         assertEquals("sec-123", builder.binds[0])
         assertEquals("sec-123", builder.binds[1])
@@ -735,5 +738,65 @@ class DynamicQueryBuilderTest {
         val cond = andExpr.right as org.edranor.omnix.domain.query.QueryExpr.Condition
         assertEquals("status", cond.field)
         assertEquals("sold", cond.value)
+    }
+
+    @Test
+    fun testBuildWhereClauseCountryGroupOperators() {
+        val builderNull = DynamicQueryBuilder(isInventoryQuery = false)
+        val sqlNull = builderNull.buildWhereClause(QueryExpr.Condition("country_group", "IS NULL", ""), null)
+        assertTrue(sqlNull.contains("(country_id IS NULL OR country_id NOT IN (SELECT country_id FROM country_group_member))"))
+        assertTrue(builderNull.binds.isEmpty())
+
+        val builderNotNull = DynamicQueryBuilder(isInventoryQuery = true)
+        val sqlNotNull = builderNotNull.buildWhereClause(QueryExpr.Condition("country_group_id", "IS NOT NULL", ""), null)
+        assertTrue(
+            sqlNotNull.contains(
+                "(SELECT country_id FROM reference_item WHERE id = reference_item_id) IN (SELECT country_id FROM country_group_member)",
+            ),
+        )
+        assertTrue(builderNotNull.binds.isEmpty())
+
+        val builderIn = DynamicQueryBuilder(isInventoryQuery = false)
+        val sqlIn = builderIn.buildWhereClause(QueryExpr.Condition("country_group_id", "IN", listOf("grp_cw", "grp_eu")), null)
+        assertTrue(sqlIn.contains("country_id IN (SELECT country_id FROM country_group_member WHERE group_id IN (?, ?))"))
+        assertEquals(listOf<Any>("grp_cw", "grp_eu"), builderIn.binds)
+
+        val builderNotIn = DynamicQueryBuilder(isInventoryQuery = false)
+        val sqlNotIn = builderNotIn.buildWhereClause(QueryExpr.Condition("country_group", "NOT IN", listOf("Europe")), null)
+        assertTrue(
+            sqlNotIn.contains(
+                "(country_id NOT IN (SELECT cgm.country_id FROM country_group_member cgm JOIN country_group cg ON cgm.group_id = cg.id WHERE cg.name IN (?) OR cg.display_name IN (?)) OR country_id IS NULL)",
+            ),
+        )
+        assertEquals(listOf<Any>("Europe", "Europe"), builderNotIn.binds)
+
+        val builderLike = DynamicQueryBuilder(isInventoryQuery = false)
+        val sqlLike = builderLike.buildWhereClause(QueryExpr.Condition("country_group", "INCLUDES", "Commonwealth"), null)
+        assertTrue(sqlLike.contains("cg.name LIKE ? OR (cg.display_name IS NOT NULL AND cg.display_name LIKE ?)"))
+        assertEquals(listOf<Any>("%Commonwealth%", "%Commonwealth%"), builderLike.binds)
+
+        val builderNotLike = DynamicQueryBuilder(isInventoryQuery = false)
+        val sqlNotLike = builderNotLike.buildWhereClause(QueryExpr.Condition("country_group", "NOT LIKE", "*Euro*"), null)
+        assertTrue(
+            sqlNotLike.contains(
+                "(country_id NOT IN (SELECT cgm.country_id FROM country_group_member cgm JOIN country_group cg ON cgm.group_id = cg.id WHERE (cg.name LIKE ? OR (cg.display_name IS NOT NULL AND cg.display_name LIKE ?))) OR country_id IS NULL)",
+            ),
+        )
+        assertEquals(listOf<Any>("%Euro%", "%Euro%"), builderNotLike.binds)
+    }
+
+    @Test
+    fun testBuildWhereClauseSectionInAndNotIn() {
+        val builderIn = DynamicQueryBuilder(isInventoryQuery = false)
+        val sqlIn = builderIn.buildWhereClause(QueryExpr.Condition("section_id", "IN", listOf("sec_1", "sec_2")), null)
+        assertTrue(sqlIn.contains(" OR "))
+        assertEquals(8, builderIn.binds.size)
+        assertEquals("sec_1", builderIn.binds[0])
+        assertEquals("sec_2", builderIn.binds[4])
+
+        val builderNotIn = DynamicQueryBuilder(isInventoryQuery = false)
+        val sqlNotIn = builderNotIn.buildWhereClause(QueryExpr.Condition("section_id", "NOT IN", listOf("sec_1")), null)
+        assertTrue(sqlNotIn.contains("NOT ("))
+        assertEquals(4, builderNotIn.binds.size)
     }
 }

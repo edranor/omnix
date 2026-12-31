@@ -265,6 +265,7 @@ fun CatalogDialogOrchestrator(
                 initialCountry = initialCountry,
                 initialSectionId = state.selectedSectionId,
                 countries = state.countries,
+                countryGroups = state.countryGroups,
                 availableSections = state.allSections.ifEmpty { state.catalogSections },
                 availableDynamicKeys = dynamicDetails,
                 editVisibleFields = editVisibleFields,

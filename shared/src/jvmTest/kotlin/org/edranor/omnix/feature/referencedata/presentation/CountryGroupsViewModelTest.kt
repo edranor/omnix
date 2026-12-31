@@ -62,7 +62,13 @@ class CountryGroupsViewModelTest {
         database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
         database.collectiblesQueries.insertCountry("co_ca", "Canada", "CA", "Canada")
 
-        viewModel = CountryGroupsViewModel(countryGroupRepository, countriesRepository, testDispatcher)
+        viewModel =
+            CountryGroupsViewModel(
+                repository = countryGroupRepository,
+                countriesRepository = countriesRepository,
+                catalogSectionRepository = org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(database, testDispatcher),
+                defaultDispatcher = testDispatcher,
+            )
     }
 
     @After
@@ -114,9 +120,34 @@ class CountryGroupsViewModelTest {
             viewModel.processIntent(CountryGroupsViewModel.Intent.AttemptDeleteGroup(group))
             assertEquals("grp_del", viewModel.state.value.deletingGroup?.id)
 
-            viewModel.processIntent(CountryGroupsViewModel.Intent.ConfirmDeleteGroup)
+            viewModel.processIntent(CountryGroupsViewModel.Intent.ConfirmDeleteGroup())
             assertNull(viewModel.state.value.deletingGroup)
             assertTrue(viewModel.groups.first().isEmpty())
+        }
+
+    @Test
+    fun testDeleteGroupCountsScopedSectionsAndOptionallyDeletesThem() =
+        runTest {
+            val sectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(database, UnconfinedTestDispatcher())
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+
+            val group = CountryGroupModel(id = "grp_cw", name = "Commonwealth", memberCountryIds = listOf("co_gb", "co_ca"))
+            viewModel.processIntent(CountryGroupsViewModel.Intent.SaveGroup(group))
+            sectionRepo.saveSection(
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_cw_kgvi",
+                    categoryId = "cat_stamps",
+                    name = "King George VI",
+                    countryGroupId = "grp_cw",
+                ),
+            )
+
+            viewModel.processIntent(CountryGroupsViewModel.Intent.AttemptDeleteGroup(group))
+            assertEquals(1, viewModel.state.value.deletingGroupSectionCount)
+
+            viewModel.processIntent(CountryGroupsViewModel.Intent.ConfirmDeleteGroup(deleteScopedSections = true))
+            assertNull(viewModel.state.value.deletingGroup)
+            assertNull(sectionRepo.getSectionById("sec_cw_kgvi").first())
         }
 
     @Test
@@ -158,5 +189,60 @@ class CountryGroupsViewModelTest {
             assertEquals(2, updatedGroups[0].memberCountryIds.size)
             assertTrue(updatedGroups[0].memberCountryIds.contains("co_gb"))
             assertTrue(updatedGroups[0].memberCountryIds.contains("co_ca"))
+        }
+
+    @Test
+    fun testDeletingCurrentlyEditedGroupClosesInspector() =
+        runTest {
+            val group = CountryGroupModel(id = "grp_open", name = "Open In Inspector", memberCountryIds = listOf("co_gb"))
+            viewModel.processIntent(CountryGroupsViewModel.Intent.SaveGroup(group))
+            viewModel.processIntent(CountryGroupsViewModel.Intent.SetEditingGroup(group))
+            assertEquals("grp_open", viewModel.state.value.editingGroup?.id)
+
+            viewModel.processIntent(CountryGroupsViewModel.Intent.AttemptDeleteGroup(group))
+            viewModel.processIntent(CountryGroupsViewModel.Intent.ConfirmDeleteGroup(deleteScopedSections = false))
+
+            assertNull(viewModel.state.value.deletingGroup)
+            assertNull(viewModel.state.value.editingGroup, "Inspector must close when deleting the group being edited")
+        }
+
+    @Test
+    fun testSaveGroupRejectsDuplicateNameAndCodeWithFriendlyError() =
+        runTest {
+            val original =
+                CountryGroupModel(
+                    id = "grp_cw",
+                    name = "British Commonwealth",
+                    code = "CW",
+                    memberCountryIds = listOf("co_gb"),
+                )
+            viewModel.processIntent(CountryGroupsViewModel.Intent.SaveGroup(original))
+
+            // Attempt creating a second group with duplicate name (different casing + spaces)
+            viewModel.processIntent(CountryGroupsViewModel.Intent.SetAddingGroup(true))
+            viewModel.processIntent(
+                CountryGroupsViewModel.Intent.SaveGroup(
+                    CountryGroupModel(id = "", name = "  british commonwealth  "),
+                ),
+            )
+            assertTrue(viewModel.state.value.isAddingGroup, "Add inspector should stay open on duplicate name")
+            assertTrue(
+                viewModel.state.value.appError.orEmpty().contains("already exists", ignoreCase = true),
+                "Duplicate name should produce a friendly error message",
+            )
+            assertEquals(1, viewModel.groups.first().size)
+
+            // Attempt creating a second group with duplicate code
+            viewModel.processIntent(CountryGroupsViewModel.Intent.ClearError)
+            viewModel.processIntent(
+                CountryGroupsViewModel.Intent.SaveGroup(
+                    CountryGroupModel(id = "", name = "Other Group", code = "cw"),
+                ),
+            )
+            assertTrue(
+                viewModel.state.value.appError.orEmpty().contains("code", ignoreCase = true),
+                "Duplicate code should produce a friendly error message",
+            )
+            assertEquals(1, viewModel.groups.first().size)
         }
 }

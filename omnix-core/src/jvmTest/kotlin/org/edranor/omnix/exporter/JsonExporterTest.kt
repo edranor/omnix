@@ -634,4 +634,234 @@ class JsonExporterTest {
             assertEquals(3, reimportResult.importedCount)
             assertEquals(3, freshDb.collectiblesQueries.getAllReferenceItems(100, 0).executeAsList().size)
         }
+
+    @Test
+    fun testExportAndImportRoundTripPreservesGroupScopedSectionAndCountryGroups() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            val countriesRepo = CountriesRepository(database)
+            val gbId = "co_gb"
+            val bmId = "co_bm"
+            database.collectiblesQueries.insertCountry(gbId, "Great Britain", "GB", "Great Britain")
+            database.collectiblesQueries.insertCountry(bmId, "Bermuda", "BM", "Bermuda")
+            val groupRepo = org.edranor.omnix.feature.referencedata.data.CountryGroupRepository(database)
+            val sectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database)
+
+            groupRepo.saveGroup(
+                org.edranor.omnix.feature.referencedata.domain.CountryGroupModel(
+                    id = "grp_cw",
+                    name = "British Commonwealth",
+                    displayName = "Commonwealth",
+                    memberCountryIds = listOf(gbId, bmId),
+                ),
+            )
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_cw_kgvi",
+                    categoryId = catId,
+                    name = "King George VI",
+                    startYear = 1936L,
+                    endYear = 1952L,
+                    countryGroupId = "grp_cw",
+                ),
+            )
+            val item =
+                ReferenceItemModel(
+                    id = "item_bm_kgvi",
+                    categoryId = CategoryId(catId),
+                    countryId = org.edranor.omnix.feature.catalog.domain.CountryId(bmId),
+                    sectionId = "sec_cw_kgvi",
+                    title = "Bermuda 1938 1d",
+                    issueYear = 1938L,
+                    details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            val groupExporter =
+                JsonExporter(
+                    categoriesRepository = categoriesRepository,
+                    countriesRepository = countriesRepo,
+                    dataSourcesRepository = DataSourcesRepository(database),
+                    publishersRepository = PublishersRepository(database),
+                    databaseSettingsRepository = org.edranor.omnix.data.repository.DatabaseSettingsRepository(database),
+                    referenceItemsRepository = referenceItemsRepository,
+                    catalogSectionRepository = sectionRepo,
+                    countryGroupRepository = groupRepo,
+                )
+
+            val json =
+                groupExporter.exportJson(
+                    items = listOf(item),
+                    categoryId = catId,
+                    includeImages = false,
+                    includeSets = false,
+                    includeSections = true,
+                )
+            assertTrue(json.contains("\"countryGroups\""))
+            assertTrue(json.contains("\"British Commonwealth\""))
+
+            // Import into a brand-new database with no pre-existing groups or sections
+            val freshDriver =
+                app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver(
+                    app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver.IN_MEMORY,
+                )
+            OmnixDatabase.Schema.create(freshDriver)
+            freshDriver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val freshDb = OmnixDatabase(freshDriver)
+            val freshCats =
+                CategoriesRepository(
+                    freshDb,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val freshCountries = CountriesRepository(freshDb)
+            val freshGroups = org.edranor.omnix.feature.referencedata.data.CountryGroupRepository(freshDb)
+            val freshSections = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(freshDb)
+            val freshItems = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(freshDb, freshDriver)
+            val importer =
+                org.edranor.omnix.importer.OmnixJsonImporter(
+                    categoriesRepository = freshCats,
+                    countriesRepository = freshCountries,
+                    publishersRepository = PublishersRepository(freshDb),
+                    referenceItemsRepository = freshItems,
+                    dataSourcesRepository = DataSourcesRepository(freshDb),
+                    catalogSectionRepository = freshSections,
+                    countryGroupRepository = freshGroups,
+                )
+
+            val importResult = importer.importJson(json, notifyOnCompletion = false)
+            assertTrue(importResult.errors.isEmpty(), "Expected no import errors, got: ${importResult.errors}")
+            assertEquals(1, importResult.importedCount)
+
+            val importedGroups = freshGroups.getAllGroups().first()
+            assertEquals(1, importedGroups.size)
+            assertEquals("British Commonwealth", importedGroups.single().name)
+            assertEquals(2, importedGroups.single().memberCountryIds.size)
+
+            val importedSection = freshSections.getSectionById("sec_cw_kgvi").first()
+            kotlin.test.assertNotNull(importedSection)
+            assertEquals(importedGroups.single().id, importedSection.countryGroupId)
+            assertEquals(null, importedSection.countryId)
+            assertFalse(importedSection.appliesToAllCountries)
+
+            val importedItem = freshItems.getAllReferenceItems().first().single()
+            assertEquals("sec_cw_kgvi", importedItem.sectionId)
+            freshDriver.close()
+        }
+
+    @Test
+    fun testExportIncludesParentSectionAndGroupAndOrdersRootBeforeChild() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            val countriesRepo = CountriesRepository(database)
+            database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "Great Britain")
+            database.collectiblesQueries.insertCountry("co_bm", "Bermuda", "BM", "Bermuda")
+            val groupRepo = org.edranor.omnix.feature.referencedata.data.CountryGroupRepository(database)
+            val sectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database)
+
+            groupRepo.saveGroup(
+                org.edranor.omnix.feature.referencedata.domain.CountryGroupModel(
+                    id = "grp_cw",
+                    name = "British Commonwealth",
+                    memberCountryIds = listOf("co_gb", "co_bm"),
+                ),
+            )
+            // Deliberately give child lower sortOrder than parent to verify root-before-child export ordering
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_cw_qeii",
+                    categoryId = catId,
+                    name = "Queen Elizabeth II",
+                    startYear = 1952L,
+                    endYear = 2022L,
+                    sortOrder = 10L,
+                    countryGroupId = "grp_cw",
+                ),
+            )
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_gb_early_qeii",
+                    categoryId = catId,
+                    countryId = "co_gb",
+                    parentSectionId = "sec_cw_qeii",
+                    name = "Pre-Decimal QEII",
+                    startYear = 1952L,
+                    endYear = 1970L,
+                    sortOrder = 1L,
+                ),
+            )
+            val item =
+                ReferenceItemModel(
+                    id = "item_gb_1960",
+                    categoryId = CategoryId(catId),
+                    countryId = org.edranor.omnix.feature.catalog.domain.CountryId("co_gb"),
+                    sectionId = "sec_gb_early_qeii",
+                    title = "GB 1960 Stamp",
+                    issueYear = 1960L,
+                    details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            val hierarchyExporter =
+                JsonExporter(
+                    categoriesRepository = categoriesRepository,
+                    countriesRepository = countriesRepo,
+                    dataSourcesRepository = DataSourcesRepository(database),
+                    publishersRepository = PublishersRepository(database),
+                    databaseSettingsRepository = org.edranor.omnix.data.repository.DatabaseSettingsRepository(database),
+                    referenceItemsRepository = referenceItemsRepository,
+                    catalogSectionRepository = sectionRepo,
+                    countryGroupRepository = groupRepo,
+                )
+
+            val json =
+                hierarchyExporter.exportJson(
+                    items = listOf(item),
+                    categoryId = catId,
+                    includeImages = false,
+                    includeSets = false,
+                    includeSections = true,
+                )
+            val sectionsJson = json.substringAfter("\"sections\":")
+            assertTrue(sectionsJson.contains("\"sec_cw_qeii\""), "Parent section must be included in export")
+            assertTrue(sectionsJson.contains("\"sec_gb_early_qeii\""), "Child section must be included in export")
+            assertTrue(json.contains("\"British Commonwealth\""), "Parent section's country group must be included in export")
+            assertTrue(
+                sectionsJson.indexOf("\"sec_cw_qeii\"") < sectionsJson.indexOf("\"sec_gb_early_qeii\""),
+                "Parent section must appear before child section in exported sections array",
+            )
+
+            // Round-trip into a fresh DB with FK checks enabled
+            val freshDriver =
+                app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver(
+                    app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver.IN_MEMORY,
+                )
+            OmnixDatabase.Schema.create(freshDriver)
+            freshDriver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val freshDb = OmnixDatabase(freshDriver)
+            val freshCats =
+                CategoriesRepository(
+                    freshDb,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val freshGroups = org.edranor.omnix.feature.referencedata.data.CountryGroupRepository(freshDb)
+            val freshSections = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(freshDb)
+            val freshItems = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(freshDb, freshDriver)
+            val importer =
+                org.edranor.omnix.importer.OmnixJsonImporter(
+                    categoriesRepository = freshCats,
+                    countriesRepository = CountriesRepository(freshDb),
+                    publishersRepository = PublishersRepository(freshDb),
+                    referenceItemsRepository = freshItems,
+                    dataSourcesRepository = DataSourcesRepository(freshDb),
+                    catalogSectionRepository = freshSections,
+                    countryGroupRepository = freshGroups,
+                )
+
+            val importResult = importer.importJson(json, notifyOnCompletion = false)
+            assertTrue(importResult.errors.isEmpty(), "Expected no round-trip errors, got: ${importResult.errors}")
+            val importedChild = freshSections.getSectionById("sec_gb_early_qeii").first()
+            kotlin.test.assertNotNull(importedChild)
+            assertEquals("sec_cw_qeii", importedChild.parentSectionId)
+            freshDriver.close()
+        }
 }

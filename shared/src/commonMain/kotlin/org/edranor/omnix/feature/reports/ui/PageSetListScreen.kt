@@ -935,6 +935,7 @@ fun PageSetListScreen(
                                 savedDatasets = state.datasets,
                                 catalogSections = state.catalogSections,
                                 countries = state.countries,
+                                countryGroups = state.countryGroups,
                                 onSave = { updatedPage ->
                                     editorViewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePage(updatedPage))
                                 },

@@ -30,11 +30,13 @@ import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetReposit
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.DataSourceModel
 import org.edranor.omnix.feature.referencedata.domain.DenominationModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -96,6 +98,7 @@ data class OmnixExportData(
     val totalItems: Int? = null,
     val systemSettings: Map<String, String>? = null,
     val countries: List<ExportCountryModel>? = null,
+    val countryGroups: List<CountryGroupModel>? = null,
     val items: List<OmnixExportItem> = emptyList(),
     val datasets: List<SavedDatasetExportModel>? = null,
     val sections: List<CatalogSectionModel>? = null,
@@ -272,6 +275,7 @@ class JsonExporter(
     collectibleSetRepository: CollectibleSetRepository? = null,
     catalogSectionRepository: CatalogSectionRepository? = null,
     private val valuationRepository: org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository? = null,
+    private val countryGroupRepository: CountryGroupRepository? = null,
 ) {
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository? = savedDatasetsRepository
@@ -319,7 +323,8 @@ class JsonExporter(
         val exportedItemIds = items.map { it.id }.toSet()
         val exportSets = buildExportSets(categoryId, exportedItemIds, includeSets, redactionOptions, sanitizedBatch.itemIdRemap)
         val exportSections = buildExportSections(categoryId, items, exportSets, includeSections)
-        val exportCountries = buildExportCountries(items, exportSets, exportSections)
+        val exportCountryGroups = buildExportCountryGroups(exportSections)
+        val exportCountries = buildExportCountries(items, exportSets, exportSections, exportCountryGroups)
         val valuations = buildExportValuations(categoryId, exportedItemIds, redactionOptions, sanitizedBatch.itemIdRemap)
 
         val exportData =
@@ -340,6 +345,7 @@ class JsonExporter(
                 totalItems = exportItems.size,
                 systemSettings = if (settingsMap.isNotEmpty()) settingsMap else null,
                 countries = exportCountries,
+                countryGroups = exportCountryGroups,
                 items = exportItems,
                 datasets = exportDatasets,
                 sections = exportSections,
@@ -441,22 +447,45 @@ class JsonExporter(
         includeSections: Boolean,
     ): List<CatalogSectionModel>? {
         if (!includeSections || catalogSectionRepository == null) return null
-        val referencedSectionIds =
-            (items.mapNotNull { it.sectionId } + (exportSets?.mapNotNull { it.sectionId } ?: emptyList())).toSet()
         val allCategorySections = catalogSectionRepository.getSectionsByCategory(categoryId).firstOrNull() ?: emptyList()
-        return allCategorySections.filter { it.id in referencedSectionIds }.takeIf { it.isNotEmpty() }
+        val sectionsById = allCategorySections.associateBy { it.id }
+        val referencedSectionIds =
+            (items.mapNotNull { it.sectionId } + (exportSets?.mapNotNull { it.sectionId } ?: emptyList())).toMutableSet()
+        // Include parent sections for any referenced sub-sections so imports preserve hierarchy and FK integrity
+        val queue = ArrayDeque(referencedSectionIds)
+        while (queue.isNotEmpty()) {
+            val currentId = queue.removeFirst()
+            val parentId = sectionsById[currentId]?.parentSectionId?.takeIf { it.isNotBlank() }
+            if (parentId != null && parentId in sectionsById && referencedSectionIds.add(parentId)) {
+                queue.addLast(parentId)
+            }
+        }
+        return allCategorySections
+            .filter { it.id in referencedSectionIds }
+            .sortedBy { if (it.parentSectionId.isNullOrBlank()) 0 else 1 }
+            .takeIf { it.isNotEmpty() }
+    }
+
+    private suspend fun buildExportCountryGroups(exportSections: List<CatalogSectionModel>?): List<CountryGroupModel>? {
+        if (countryGroupRepository == null || exportSections.isNullOrEmpty()) return null
+        val referencedGroupIds = exportSections.mapNotNull { it.effectiveCountryGroupId }.toSet()
+        if (referencedGroupIds.isEmpty()) return null
+        val allGroups = countryGroupRepository.getAllGroups().firstOrNull() ?: emptyList()
+        return allGroups.filter { it.id in referencedGroupIds }.takeIf { it.isNotEmpty() }
     }
 
     private suspend fun buildExportCountries(
         items: List<ReferenceItemModel>,
         exportSets: List<ExportCollectibleSetModel>?,
         exportSections: List<CatalogSectionModel>?,
+        exportCountryGroups: List<CountryGroupModel>? = null,
     ): List<ExportCountryModel>? {
         val referencedCountryIds =
             (
                 items.mapNotNull { it.countryId?.value } +
                     (exportSets?.mapNotNull { it.countryId } ?: emptyList()) +
-                    (exportSections?.mapNotNull { it.countryId } ?: emptyList())
+                    (exportSections?.mapNotNull { it.countryId } ?: emptyList()) +
+                    (exportCountryGroups?.flatMap { it.memberCountryIds } ?: emptyList())
             ).toSet()
         val allCountries = countriesRepository.getAllCountries().firstOrNull() ?: emptyList()
         return allCountries.filter { it.id in referencedCountryIds }.map {

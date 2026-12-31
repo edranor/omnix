@@ -210,7 +210,10 @@ class LocalWarehouseEngine(
     }
 
     private val countryGroupsRepo: CountryGroupRepository by lazy {
-        CountryGroupRepositoryFactory(database)
+        CountryGroupRepositoryFactory(
+            database = database,
+            appEventBus = appEventBus,
+        )
     }
 
     private val dataSourcesRepo: DataSourcesRepository by lazy {
@@ -336,6 +339,7 @@ class LocalWarehouseEngine(
                         conditionsRepository = conditionsRepo,
                         storefrontRepository = storefrontRepo,
                         valuationRepository = valuationRepo,
+                        countryGroupRepository = countryGroupsRepo,
                     )
                 return importer.importJson(jsonContent, onProgress = onProgress)
             }

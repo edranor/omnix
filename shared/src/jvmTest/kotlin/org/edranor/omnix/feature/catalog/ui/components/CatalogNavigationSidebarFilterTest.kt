@@ -346,4 +346,42 @@ class CatalogNavigationSidebarFilterTest {
         assertEquals(gbCountry.id, targetJubilee?.country?.id)
         assertEquals("sec-jubilee", targetJubilee?.section?.id)
     }
+
+    @Test
+    fun testMatchesCatalogCountry_groupScopedSectionMatchesMemberCountriesOnly() {
+        val commonwealth =
+            org.edranor.omnix.feature.referencedata.domain.CountryGroupModel(
+                id = "grp-cw",
+                name = "British Commonwealth",
+                memberCountryIds = listOf(gbCountry.id),
+            )
+        val groupKgvi =
+            CatalogSectionModel(
+                id = "sec-cw-kgvi",
+                categoryId = "stamps",
+                name = "King George VI",
+                startYear = 1936L,
+                endYear = 1952L,
+                countryGroupId = "grp-cw",
+            )
+
+        assertTrue(
+            matchesCatalogCountry(
+                country = gbCountry,
+                filter = "King George",
+                allSections = listOf(groupKgvi),
+                countryGroups = listOf(commonwealth),
+            ),
+            "Member country should match search for group-scoped section",
+        )
+        assertFalse(
+            matchesCatalogCountry(
+                country = franceCountry,
+                filter = "King George",
+                allSections = listOf(groupKgvi),
+                countryGroups = listOf(commonwealth),
+            ),
+            "Non-member country should not match search for group-scoped section",
+        )
+    }
 }

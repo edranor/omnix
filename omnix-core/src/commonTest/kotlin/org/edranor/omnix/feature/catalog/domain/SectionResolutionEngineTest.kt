@@ -509,4 +509,160 @@ class SectionResolutionEngineTest {
         assertNull(engine.resolveSectionForSet(set1951, listOf(section)))
         assertNull(engine.resolveSectionForSet(set2023, listOf(section)))
     }
+
+    @Test
+    fun testResolveSectionPrecedenceCountryOverGroupOverAllCountries() {
+        val groups =
+            listOf(
+                org.edranor.omnix.feature.referencedata.domain.CountryGroupModel(
+                    id = "grp_cw",
+                    name = "British Commonwealth",
+                    memberCountryIds = listOf("co_gb", "co_bm"),
+                ),
+            )
+        val globalSection =
+            CatalogSectionModel(
+                id = "sec_global",
+                categoryId = "cat_stamps",
+                name = "Modern Era",
+                startYear = 1950L,
+                endYear = 2000L,
+                appliesToAllCountries = true,
+            )
+        val groupSection =
+            CatalogSectionModel(
+                id = "sec_cw_qeii",
+                categoryId = "cat_stamps",
+                name = "QEII Commonwealth",
+                startYear = 1952L,
+                endYear = 2022L,
+                countryGroupId = "grp_cw",
+            )
+        val gbSection =
+            CatalogSectionModel(
+                id = "sec_gb_qeii",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "QEII Great Britain",
+                startYear = 1952L,
+                endYear = 2022L,
+            )
+        val sections = listOf(globalSection, groupSection, gbSection)
+
+        val gbSet = CollectibleSetModel(id = "s1", categoryId = "cat_stamps", countryId = "co_gb", name = "GB 1960", startYear = 1960L)
+        val bmSet = CollectibleSetModel(id = "s2", categoryId = "cat_stamps", countryId = "co_bm", name = "BM 1960", startYear = 1960L)
+        val usSet = CollectibleSetModel(id = "s3", categoryId = "cat_stamps", countryId = "co_us", name = "US 1960", startYear = 1960L)
+
+        assertEquals("sec_gb_qeii", engine.resolveSectionForSet(gbSet, sections, groups)?.id)
+        assertEquals("sec_cw_qeii", engine.resolveSectionForSet(bmSet, sections, groups)?.id)
+        assertEquals("sec_global", engine.resolveSectionForSet(usSet, sections, groups)?.id)
+    }
+
+    @Test
+    fun testCanNestUnderParentValidatesGroupMembershipAndScopeHierarchy() {
+        val groups =
+            listOf(
+                org.edranor.omnix.feature.referencedata.domain.CountryGroupModel(
+                    id = "grp_cw",
+                    name = "British Commonwealth",
+                    memberCountryIds = listOf("co_gb", "co_bm"),
+                ),
+            )
+        val cwParent =
+            CatalogSectionModel(
+                id = "sec_cw_qeii",
+                categoryId = "cat_stamps",
+                name = "QEII",
+                countryGroupId = "grp_cw",
+            )
+        val gbParent =
+            CatalogSectionModel(
+                id = "sec_gb_qeii",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "GB QEII",
+            )
+        val gbChild =
+            CatalogSectionModel(
+                id = "sec_gb_machin",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "Machin",
+            )
+        val usChild =
+            CatalogSectionModel(
+                id = "sec_us_liberty",
+                categoryId = "cat_stamps",
+                countryId = "co_us",
+                name = "Liberty",
+            )
+        val cwChild =
+            CatalogSectionModel(
+                id = "sec_cw_sub",
+                categoryId = "cat_stamps",
+                name = "CW Sub",
+                countryGroupId = "grp_cw",
+            )
+        val allChild =
+            CatalogSectionModel(
+                id = "sec_all_sub",
+                categoryId = "cat_stamps",
+                name = "All Sub",
+                appliesToAllCountries = true,
+            )
+
+        assertEquals(true, gbChild.canNestUnderParent(cwParent, groups))
+        assertEquals(false, usChild.canNestUnderParent(cwParent, groups))
+        assertEquals(true, cwChild.canNestUnderParent(cwParent, groups))
+        assertEquals(false, allChild.canNestUnderParent(cwParent, groups))
+        assertEquals(false, cwChild.canNestUnderParent(gbParent, groups))
+        assertEquals(true, gbChild.canNestUnderParent(gbParent, groups))
+    }
+
+    @Test
+    fun testUnassignedSectionAndDatelessTemporalSectionDoNotAutoMatch() {
+        val unassignedSection =
+            CatalogSectionModel(
+                id = "sec_unassigned",
+                categoryId = "cat_stamps",
+                name = "Orphaned Era",
+                startYear = 1950L,
+                endYear = 2000L,
+                appliesToAllCountries = false,
+            )
+        val datelessAllSection =
+            CatalogSectionModel(
+                id = "sec_dateless",
+                categoryId = "cat_stamps",
+                name = "Dateless Temporal",
+                appliesToAllCountries = true,
+            )
+
+        val countrylessSet =
+            CollectibleSetModel(
+                id = "set_none",
+                categoryId = "cat_stamps",
+                countryId = null,
+                name = "1960 Generic",
+                startYear = 1960L,
+            )
+        val datedItem =
+            ReferenceItemModel(
+                id = "item_1960",
+                categoryId = CategoryId("cat_stamps"),
+                countryId = CountryId("co_gb"),
+                title = "1960 Stamp",
+                issueYear = 1960L,
+                issueDateNum = 19600501L,
+            )
+
+        assertNull(
+            engine.resolveSectionForSet(countrylessSet, listOf(unassignedSection, datelessAllSection)),
+            "Unassigned and dateless temporal sections must not auto-match sets",
+        )
+        assertNull(
+            engine.resolveSectionForItem(datedItem, listOf(unassignedSection, datelessAllSection)),
+            "Unassigned and dateless temporal sections must not auto-match items with issueDateNum",
+        )
+    }
 }

@@ -41,6 +41,7 @@ class OcfImporterTest {
         setRepository: CollectibleSetRepository? = null,
         inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
         storefrontRepository: org.edranor.omnix.feature.storefront.domain.repository.StorefrontRepository? = null,
+        countryGroupRepository: org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository? = null,
     ): OmnixJsonImporter {
         val categoriesRepo =
             org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
@@ -65,6 +66,7 @@ class OcfImporterTest {
             catalogSectionRepository = sectionRepository,
             conditionsRepository = conditionsRepo,
             storefrontRepository = sfRepo,
+            countryGroupRepository = countryGroupRepository,
         )
     }
 
@@ -2755,5 +2757,71 @@ class OcfImporterTest {
             assertEquals("HMS Victory", byRef["st_2"]?.subject)
             assertEquals(null, byRef["st_2"]?.title)
             assertTrue("Subject" !in (byRef["st_2"]?.details ?: emptyMap()))
+        }
+
+    @Test
+    fun testOcfGroupScopedSectionPreservesCountryGroupIdAndDoesNotDefaultToAllCountries() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val database = OmnixDatabase(driver)
+            val groupRepo = org.edranor.omnix.feature.referencedata.data.CountryGroupRepository(database)
+            val sectionRepo = CatalogSectionRepository(database)
+            database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "Great Britain")
+            groupRepo.saveGroup(
+                org.edranor.omnix.feature.referencedata.domain.CountryGroupModel(
+                    id = "grp_cw",
+                    name = "British Commonwealth",
+                    memberCountryIds = listOf("co_gb"),
+                ),
+            )
+
+            val jsonImporter =
+                createJsonImporter(
+                    database = database,
+                    driver = driver,
+                    sectionRepository = sectionRepo,
+                    countryGroupRepository = groupRepo,
+                )
+            val importer = OcfQuickJsImporter(jsonImporter)
+
+            val payload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "source": "Colnect",
+                  "source_id": "src_colnect",
+                  "category": "Stamps",
+                  "sections": [
+                    {
+                      "id": "sec_cw_kgvi",
+                      "name": "King George VI",
+                      "country_group_id": "grp_cw",
+                      "start_year": 1936,
+                      "end_year": 1952
+                    }
+                  ],
+                  "items": [
+                    {
+                      "source_ref": "st_kgvi_1",
+                      "title": "1937 Coronation",
+                      "country": "Great Britain",
+                      "year": 1937,
+                      "face_value": "1.5d"
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importOcf(payload, "stamps_group_section.json")
+            assertTrue(result.errors.isEmpty(), "Unexpected errors: ${result.errors}")
+            assertEquals(1, result.importedCount)
+
+            val savedSec = sectionRepo.getSectionById("sec_cw_kgvi").firstOrNull()
+            assertNotNull(savedSec)
+            assertEquals("grp_cw", savedSec.countryGroupId)
+            assertNull(savedSec.countryId)
+            assertFalse(savedSec.appliesToAllCountries)
         }
 }

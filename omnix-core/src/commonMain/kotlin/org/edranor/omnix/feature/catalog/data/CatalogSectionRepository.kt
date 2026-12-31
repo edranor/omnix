@@ -92,28 +92,29 @@ class CatalogSectionRepositoryImpl(
             .mapToOneOrNull(dispatcher)
             .map { it?.toDomainModel() }
 
+    override fun getSectionsByCountryGroup(groupId: String): Flow<List<CatalogSectionModel>> =
+        queries.getCatalogSectionsByCountryGroup(groupId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+
     override suspend fun saveSection(section: CatalogSectionModel): String =
         withContext(dispatcher) {
-            val groupCountries =
-                if (section.id.isBlank() && section.countryGroupIds.isNotEmpty()) {
-                    section.countryGroupIds.flatMap { queries.getMembersForCountryGroup(it).executeAsList() }
-                } else {
-                    emptyList()
-                }
-            val allTargetCountries = (section.countryIds + groupCountries).filter { it.isNotBlank() }.distinct()
+            val effectiveGroupId = section.effectiveCountryGroupId
+            val distinctCountries = section.countryIds.filter { it.isNotBlank() }.distinct()
+            val isNewSpecificCountriesSection =
+                section.id.isBlank() && !section.appliesToAllCountries && effectiveGroupId == null
             val savedId =
-                if (section.id.isBlank() && allTargetCountries.size > 1) {
-                    saveSectionForCountries(section, allTargetCountries).first()
+                if (isNewSpecificCountriesSection && distinctCountries.size > 1) {
+                    saveSectionForCountries(section, distinctCountries).first()
                 } else {
+                    val normalized = normalizeSectionScope(section)
                     val singleId =
-                        saveSingleSection(
-                            if (allTargetCountries.size == 1 && section.countryId == null) {
-                                section.copy(countryId = allTargetCountries.first())
-                            } else {
-                                section
-                            },
-                        )
-                    queries.backfillSectionIdsForCategory(section.categoryId.takeIf { it.isNotBlank() })
+                        queries.transactionWithResult {
+                            val outcome = saveSingleSection(normalized)
+                            reconcileAfterSave(outcome)
+                            outcome.id
+                        }
                     appEventBus.notifyReferenceItemUpdated()
                     singleId
                 }
@@ -128,20 +129,130 @@ class CatalogSectionRepositoryImpl(
             val distinctCountries = countryIds.filter { it.isNotBlank() }.distinct()
             val result =
                 if (distinctCountries.isEmpty()) {
-                    listOf(saveSingleSection(baseSection.copy(countryId = null)))
+                    val normalized =
+                        baseSection.copy(
+                            countryId = null,
+                            countryGroupId = null,
+                            countryIds = emptyList(),
+                            countryGroupIds = emptyList(),
+                        )
+                    val savedId =
+                        queries.transactionWithResult {
+                            val outcome = saveSingleSection(normalized)
+                            reconcileAfterSave(outcome)
+                            outcome.id
+                        }
+                    listOf(savedId)
                 } else {
                     queries.transactionWithResult {
-                        distinctCountries.map { cId ->
-                            saveSingleSection(baseSection.copy(id = "", countryId = cId))
+                        val savedOutcomes =
+                            distinctCountries.map { cId ->
+                                val perCountry =
+                                    baseSection.copy(
+                                        id = "",
+                                        countryId = cId,
+                                        countryGroupId = null,
+                                        appliesToAllCountries = false,
+                                        countryIds = listOf(cId),
+                                        countryGroupIds = emptyList(),
+                                    )
+                                saveSingleSection(perCountry)
+                            }
+                        savedOutcomes.forEach { outcome ->
+                            reconcileAfterSave(outcome)
                         }
+                        savedOutcomes.map { it.id }
                     }
                 }
-            queries.backfillSectionIdsForCategory(baseSection.categoryId.takeIf { it.isNotBlank() })
             appEventBus.notifyReferenceItemUpdated()
             result
         }
 
-    private fun saveSingleSection(section: CatalogSectionModel): String {
+    private data class SavedSectionOutcome(
+        val id: String,
+        val section: CatalogSectionModel,
+        val previous: Catalog_section?,
+        val scopeOrDatesChanged: Boolean,
+    )
+
+    private fun normalizeSectionScope(section: CatalogSectionModel): CatalogSectionModel {
+        val effectiveGroupId = section.effectiveCountryGroupId
+        return when {
+            section.appliesToAllCountries ->
+                section.copy(
+                    countryId = null,
+                    countryGroupId = null,
+                    appliesToAllCountries = true,
+                    countryIds = emptyList(),
+                    countryGroupIds = emptyList(),
+                )
+            effectiveGroupId != null ->
+                section.copy(
+                    countryId = null,
+                    countryGroupId = effectiveGroupId,
+                    appliesToAllCountries = false,
+                    countryIds = emptyList(),
+                    countryGroupIds = listOf(effectiveGroupId),
+                )
+            else -> {
+                val targetCountryId =
+                    section.countryId?.takeIf { it.isNotBlank() }
+                        ?: section.countryIds.firstOrNull { it.isNotBlank() }
+                section.copy(
+                    countryId = targetCountryId,
+                    countryGroupId = null,
+                    appliesToAllCountries = false,
+                    countryIds = listOfNotNull(targetCountryId),
+                    countryGroupIds = emptyList(),
+                )
+            }
+        }
+    }
+
+    private fun isTemporalType(sectionType: String?): Boolean =
+        sectionType.isNullOrBlank() || sectionType == CatalogSectionModel.TYPE_TEMPORAL
+
+    private fun reconcileAfterSave(outcome: SavedSectionOutcome) {
+        val section = outcome.section
+        val categoryId = section.categoryId.takeIf { it.isNotBlank() }
+        val isTemporal = isTemporalType(section.sectionType)
+        val wasTemporal = outcome.previous != null && isTemporalType(outcome.previous.section_type)
+
+        // Only re-evaluate items currently assigned to an edited section when its scope, parent, or dates actually changed.
+        // Metadata-only edits (name, displayName, code, description, sortOrder) preserve manually placed out-of-range items.
+        val isEditedTemporalSection = outcome.previous != null && wasTemporal && isTemporal
+        if (isEditedTemporalSection && outcome.scopeOrDatesChanged) {
+            val reconcileCategoryId =
+                if (outcome.previous.category_id != section.categoryId) {
+                    null
+                } else {
+                    categoryId
+                }
+            queries.reconcileEditedSectionAssignments(
+                categoryId = reconcileCategoryId,
+                editedSectionId = outcome.id,
+            )
+        }
+
+        if (!isTemporal || (outcome.previous != null && !outcome.scopeOrDatesChanged)) {
+            return
+        }
+
+        val targetCountryId = section.countryId?.takeIf { it.isNotBlank() }
+        val targetGroupId = section.effectiveCountryGroupId
+        val parentSectionId = section.parentSectionId?.takeIf { it.isNotBlank() && it != outcome.id }
+        val shouldReconcileLowerPrecedence = targetCountryId != null || targetGroupId != null
+        queries.reconcileTemporalSectionsForOverride(
+            categoryId = categoryId,
+            triggerSectionId = outcome.id,
+            parentSectionId = parentSectionId,
+            reconcileLowerPrecedence = if (shouldReconcileLowerPrecedence) 1L else 0L,
+            targetCountryId = targetCountryId,
+            targetGroupId = targetGroupId,
+        )
+    }
+
+    private fun saveSingleSection(section: CatalogSectionModel): SavedSectionOutcome {
         val id = if (section.id.isBlank()) generateUuidString() else section.id
         val existing = queries.getCatalogSectionById(id).executeAsOneOrNull()
 
@@ -166,16 +277,35 @@ class CatalogSectionRepositoryImpl(
         val actualEffStartDateNum = section.effectiveStartDateNum ?: parsedEffStart?.dateNum
         val actualEffEndDateNum = section.effectiveEndDateNum ?: parsedEffEnd?.dateNum
 
-        val targetCountryId = if (section.appliesToAllCountries) null else section.countryId?.takeIf { it.isNotBlank() }
+        val normalized = normalizeSectionScope(section)
+        val targetCountryId = normalized.countryId
+        val targetGroupId = normalized.countryGroupId
+        val appliesToAll = if (normalized.appliesToAllCountries) 1L else 0L
+        val safeParentId = normalized.parentSectionId?.takeIf { it.isNotBlank() && it != id }
+
+        val scopeOrDatesChanged =
+            existing == null ||
+                existing.category_id != normalized.categoryId ||
+                existing.country_id != targetCountryId ||
+                existing.country_group_id != targetGroupId ||
+                existing.applies_to_all_countries != appliesToAll ||
+                existing.parent_section_id != safeParentId ||
+                existing.section_type != normalized.sectionType ||
+                existing.start_year != effStartYear ||
+                existing.end_year != effEndYear ||
+                existing.start_date_num != effStartDateNum ||
+                existing.end_date_num != effEndDateNum ||
+                existing.effective_start_date_num != actualEffStartDateNum ||
+                existing.effective_end_date_num != actualEffEndDateNum
 
         if (existing != null) {
             queries.updateCatalogSection(
-                category_id = section.categoryId,
+                category_id = normalized.categoryId,
                 country_id = targetCountryId,
-                parent_section_id = section.parentSectionId?.takeIf { it.isNotBlank() },
-                name = section.name,
-                display_name = section.displayName?.takeIf { it.isNotBlank() },
-                code = section.code,
+                parent_section_id = safeParentId,
+                name = normalized.name,
+                display_name = normalized.displayName?.takeIf { it.isNotBlank() },
+                code = normalized.code,
                 start_year = effStartYear,
                 end_year = effEndYear,
                 start_date = effStartDate,
@@ -186,20 +316,22 @@ class CatalogSectionRepositoryImpl(
                 effective_end_date = actualEffEndDate,
                 effective_start_date_num = actualEffStartDateNum,
                 effective_end_date_num = actualEffEndDateNum,
-                sort_order = section.sortOrder,
-                section_type = section.sectionType,
-                description = section.description,
+                sort_order = normalized.sortOrder,
+                section_type = normalized.sectionType,
+                description = normalized.description,
+                country_group_id = targetGroupId,
+                applies_to_all_countries = appliesToAll,
                 id = id,
             )
         } else {
             queries.insertCatalogSection(
                 id = id,
-                category_id = section.categoryId,
+                category_id = normalized.categoryId,
                 country_id = targetCountryId,
-                parent_section_id = section.parentSectionId?.takeIf { it.isNotBlank() },
-                name = section.name,
-                display_name = section.displayName?.takeIf { it.isNotBlank() },
-                code = section.code,
+                parent_section_id = safeParentId,
+                name = normalized.name,
+                display_name = normalized.displayName?.takeIf { it.isNotBlank() },
+                code = normalized.code,
                 start_year = effStartYear,
                 end_year = effEndYear,
                 start_date = effStartDate,
@@ -210,21 +342,39 @@ class CatalogSectionRepositoryImpl(
                 effective_end_date = actualEffEndDate,
                 effective_start_date_num = actualEffStartDateNum,
                 effective_end_date_num = actualEffEndDateNum,
-                sort_order = section.sortOrder,
-                section_type = section.sectionType,
-                description = section.description,
+                sort_order = normalized.sortOrder,
+                section_type = normalized.sectionType,
+                description = normalized.description,
+                country_group_id = targetGroupId,
+                applies_to_all_countries = appliesToAll,
             )
         }
 
-        return id
+        return SavedSectionOutcome(
+            id = id,
+            section = normalized.copy(id = id, parentSectionId = safeParentId),
+            previous = existing,
+            scopeOrDatesChanged = scopeOrDatesChanged,
+        )
     }
+
+    override suspend fun deleteSectionsByCountryGroup(groupId: String): Unit =
+        withContext(dispatcher) {
+            queries.transaction {
+                queries.deleteCatalogSectionsByCountryGroup(groupId)
+                queries.backfillSectionIdsForCategory(null)
+            }
+            appEventBus.notifyReferenceItemUpdated()
+        }
 
     override suspend fun deleteSection(id: String): Unit =
         withContext(dispatcher) {
-            val existing = queries.getCatalogSectionById(id).executeAsOneOrNull()
-            queries.deleteCatalogSection(id)
-            if (existing != null) {
-                queries.backfillSectionIdsForCategory(existing.category_id.takeIf { it.isNotBlank() })
+            queries.transaction {
+                val existing = queries.getCatalogSectionById(id).executeAsOneOrNull()
+                queries.deleteCatalogSection(id)
+                if (existing != null) {
+                    queries.backfillSectionIdsForCategory(existing.category_id.takeIf { it.isNotBlank() })
+                }
             }
             appEventBus.notifyReferenceItemUpdated()
         }
@@ -242,9 +392,10 @@ class CatalogSectionRepositoryImpl(
             sortOrder = sort_order,
             sectionType = section_type,
             description = description,
-            appliesToAllCountries = country_id == null,
+            appliesToAllCountries = applies_to_all_countries == 1L,
+            countryGroupId = country_group_id,
             countryIds = listOfNotNull(country_id),
-            countryGroupIds = emptyList(),
+            countryGroupIds = listOfNotNull(country_group_id),
             createdAt = created_at,
             startDate = start_date,
             endDate = end_date,

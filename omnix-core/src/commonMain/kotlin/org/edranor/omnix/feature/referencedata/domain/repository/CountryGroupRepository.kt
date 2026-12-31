@@ -36,8 +36,16 @@ interface CountryGroupRepository {
     /** Saves or updates a country group and its member country associations. */
     suspend fun saveGroup(group: CountryGroupModel): String
 
-    /** Deletes a country group by unique identifier. */
-    suspend fun deleteGroup(id: String)
+    /**
+     * Deletes a country group by unique identifier.
+     *
+     * @param id Country group identifier.
+     * @param deleteScopedSections When true, also deletes catalog sections scoped to this group.
+     */
+    suspend fun deleteGroup(
+        id: String,
+        deleteScopedSections: Boolean = false,
+    )
 
     /** Sets the full list of member country IDs for a group. */
     suspend fun setGroupMembers(

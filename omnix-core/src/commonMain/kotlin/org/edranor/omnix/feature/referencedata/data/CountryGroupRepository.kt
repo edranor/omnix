@@ -24,7 +24,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.core.eventbus.AppEventBus
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository
@@ -36,10 +38,12 @@ typealias CountryGroupRepository = org.edranor.omnix.feature.referencedata.domai
  *
  * @param database Database instance.
  * @param dispatcher Coroutine dispatcher for database queries.
+ * @param appEventBus Event bus for publishing reference item update notifications.
  */
 class CountryGroupRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val appEventBus: AppEventBus = DatabaseSettingsEventBus.defaultInstance,
 ) : CountryGroupRepository {
     private val queries = database.collectiblesQueries
 
@@ -95,8 +99,15 @@ class CountryGroupRepositoryImpl(
     override suspend fun saveGroup(group: CountryGroupModel): String =
         withContext(dispatcher) {
             val id = if (group.id.isBlank()) generateUuidString() else group.id
+            val normalizedMembers = group.memberCountryIds.filter { it.isNotBlank() }.distinct()
             database.transactionWithResult {
                 val existing = queries.getCountryGroupById(id).executeAsOneOrNull()
+                val existingMembers =
+                    if (existing != null) {
+                        queries.getMembersForCountryGroup(id).executeAsList().toSet()
+                    } else {
+                        null
+                    }
                 if (existing != null) {
                     queries.updateCountryGroup(
                         name = group.name,
@@ -114,16 +125,40 @@ class CountryGroupRepositoryImpl(
                         description = group.description,
                     )
                 }
-                setGroupMembersInternal(id, group.memberCountryIds)
+                val membersChanged = existingMembers == null || existingMembers != normalizedMembers.toSet()
+                if (membersChanged) {
+                    setGroupMembersInternal(id, normalizedMembers)
+                    queries.clearInvalidGroupSectionAssignments(groupId = id)
+                    queries.reconcileTemporalSectionsForOverride(
+                        categoryId = null,
+                        triggerSectionId = null,
+                        parentSectionId = null,
+                        reconcileLowerPrecedence = 1L,
+                        targetCountryId = null,
+                        targetGroupId = id,
+                    )
+                }
                 id
+            }.also {
+                appEventBus.notifyReferenceItemUpdated()
             }
         }
 
-    override suspend fun deleteGroup(id: String): Unit =
+    override suspend fun deleteGroup(
+        id: String,
+        deleteScopedSections: Boolean,
+    ): Unit =
         withContext(dispatcher) {
             database.transaction {
+                if (deleteScopedSections) {
+                    queries.deleteCatalogSectionsByCountryGroup(id)
+                }
                 queries.deleteCountryGroup(id)
+                if (deleteScopedSections) {
+                    queries.backfillSectionIdsForCategory(null)
+                }
             }
+            appEventBus.notifyReferenceItemUpdated()
         }
 
     override suspend fun setGroupMembers(
@@ -131,9 +166,20 @@ class CountryGroupRepositoryImpl(
         countryIds: List<String>,
     ): Unit =
         withContext(dispatcher) {
+            val normalizedMembers = countryIds.filter { it.isNotBlank() }.distinct()
             database.transaction {
-                setGroupMembersInternal(groupId, countryIds)
+                setGroupMembersInternal(groupId, normalizedMembers)
+                queries.clearInvalidGroupSectionAssignments(groupId = groupId)
+                queries.reconcileTemporalSectionsForOverride(
+                    categoryId = null,
+                    triggerSectionId = null,
+                    parentSectionId = null,
+                    reconcileLowerPrecedence = 1L,
+                    targetCountryId = null,
+                    targetGroupId = groupId,
+                )
             }
+            appEventBus.notifyReferenceItemUpdated()
         }
 
     private fun setGroupMembersInternal(
@@ -141,7 +187,7 @@ class CountryGroupRepositoryImpl(
         countryIds: List<String>,
     ) {
         queries.deleteCountryGroupMembers(groupId)
-        for (countryId in countryIds) {
+        for (countryId in countryIds.filter { it.isNotBlank() }.distinct()) {
             queries.insertCountryGroupMember(group_id = groupId, country_id = countryId)
         }
     }
@@ -152,13 +198,16 @@ class CountryGroupRepositoryImpl(
  *
  * @param database Omnix database instance.
  * @param dispatcher Coroutine dispatcher for database queries.
+ * @param appEventBus Event bus for database and reference item updates.
  * @return A new [CountryGroupRepository] instance.
  */
 fun CountryGroupRepository(
     database: OmnixDatabase,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    appEventBus: AppEventBus = DatabaseSettingsEventBus.defaultInstance,
 ): CountryGroupRepository =
     CountryGroupRepositoryImpl(
         database = database,
         dispatcher = dispatcher,
+        appEventBus = appEventBus,
     )

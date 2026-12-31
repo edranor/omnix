@@ -155,20 +155,38 @@ fun CatalogPickerDialog(
     val hasSidebarData = countries.isNotEmpty() || catalogSections.isNotEmpty()
     var showSidebar by remember { mutableStateOf(initialShowSidebar && hasSidebarData) }
 
+    val sectionResolutionEngine = remember { org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine() }
     val filteredSets =
-        remember(collectibleSets, selectedCountryId, selectedSectionId, activeCountry, activeSection) {
-            if (selectedCountryId == null && selectedSectionId == null) {
+        remember(
+            collectibleSets,
+            selectedCountryId,
+            selectedCountryGroupId,
+            selectedSectionId,
+            activeCountry,
+            activeCountryGroup,
+            activeSection,
+            catalogSections,
+            countryGroups,
+        ) {
+            if (selectedCountryId == null && selectedCountryGroupId == null && selectedSectionId == null) {
                 collectibleSets
             } else {
+                val groupMemberIds = activeCountryGroup?.memberCountryIds?.toSet().orEmpty()
                 collectibleSets.filter { set ->
                     val matchesCountry =
-                        selectedCountryId == null ||
-                            set.countryId == selectedCountryId ||
-                            set.countryName.equals(activeCountry.name, ignoreCase = true)
+                        when {
+                            selectedCountryId != null ->
+                                set.countryId == selectedCountryId ||
+                                    set.countryName.equals(activeCountry.name, ignoreCase = true)
+                            selectedCountryGroupId != null ->
+                                set.countryId in groupMemberIds
+                            else -> true
+                        }
                     val matchesSection =
                         selectedSectionId == null ||
                             set.sectionId == selectedSectionId ||
-                            set.sectionName.equals(activeSection.name, ignoreCase = true)
+                            set.sectionName.equals(activeSection.name, ignoreCase = true) ||
+                            sectionResolutionEngine.resolveSectionForSet(set, catalogSections, countryGroups)?.id == selectedSectionId
                     matchesCountry && matchesSection
                 }
             }

@@ -219,6 +219,7 @@ class ImportOrchestrator(
             catalogSectionRepository = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database),
             conditionsRepository = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database),
             storefrontRepository = org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(database),
+            countryGroupRepository = org.edranor.omnix.feature.referencedata.data.CountryGroupRepository(database),
         )
     }
 }

@@ -91,6 +91,13 @@ class SectionsViewModel(
         /** Saves a new or modified catalog section. */
         data class SaveSection(val section: CatalogSectionModel) : Intent
 
+        /** Creates a new country group from selected countries and saves the section scoped to it. */
+        data class SaveSectionWithNewGroup(
+            val section: CatalogSectionModel,
+            val groupName: String,
+            val memberCountryIds: List<String>,
+        ) : Intent
+
         /** Filters sections by category. */
         data class SelectCategory(val categoryId: String?) : Intent
 
@@ -153,6 +160,8 @@ class SectionsViewModel(
             is Intent.ConfirmDeleteSection -> confirmDeleteSection()
             is Intent.CancelDeleteSection -> cancelDeleteSection()
             is Intent.SaveSection -> saveSection(intent.section)
+            is Intent.SaveSectionWithNewGroup ->
+                saveSectionWithNewGroup(intent.section, intent.groupName, intent.memberCountryIds)
             is Intent.SelectCategory -> selectCategory(intent.categoryId)
             is Intent.SelectCountry -> selectCountry(intent.countryId)
         }
@@ -208,6 +217,9 @@ class SectionsViewModel(
                     repository.deleteSection(target.id)
                 }
                 updateState(Action.SetDeletingSection(null))
+                if (_state.value.editingSection?.id == target.id) {
+                    updateState(Action.SetEditingSection(null))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -225,6 +237,47 @@ class SectionsViewModel(
             try {
                 withContext(defaultDispatcher) {
                     repository.saveSection(section)
+                }
+                updateState(Action.SetAddingSection(false))
+                updateState(Action.SetEditingSection(null))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateState(Action.SetAppError("Error saving section: ${e.message}"))
+            }
+        }
+    }
+
+    private fun saveSectionWithNewGroup(
+        section: CatalogSectionModel,
+        groupName: String,
+        memberCountryIds: List<String>,
+    ) {
+        val groupRepo = countryGroupRepository
+        if (groupRepo == null) {
+            saveSection(section.copy(countryIds = memberCountryIds))
+            return
+        }
+        viewModelScope.launch {
+            try {
+                withContext(defaultDispatcher) {
+                    val newGroupId =
+                        groupRepo.saveGroup(
+                            org.edranor.omnix.feature.referencedata.domain.CountryGroupModel(
+                                id = "",
+                                name = groupName.trim(),
+                                memberCountryIds = memberCountryIds.distinct().sorted(),
+                            ),
+                        )
+                    repository.saveSection(
+                        section.copy(
+                            countryId = null,
+                            countryGroupId = newGroupId,
+                            appliesToAllCountries = false,
+                            countryIds = emptyList(),
+                            countryGroupIds = listOf(newGroupId),
+                        ),
+                    )
                 }
                 updateState(Action.SetAddingSection(false))
                 updateState(Action.SetEditingSection(null))

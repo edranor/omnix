@@ -43,14 +43,16 @@ class DatabaseMigrationManager {
         executePragma(driver, "PRAGMA synchronous = NORMAL;")
 
         val database = OmnixDatabase(driver)
+        // Clean up pre-existing orphaned inventory rows before schema migrations run PRAGMA foreign_key_check.
+        if (isSchemaPresent(driver)) {
+            cleanupOrphanedInventoryItems(driver)
+        }
         applySchema(driver, database, OmnixDatabase.Schema)
 
         ensureDefaultCountrySeeded(driver)
         ensureAutoUuidTriggersExist(driver)
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
-        // Clean up orphaned inventory rows left by deleted reference items before reconciling FOR_SALE status.
-        cleanupOrphanedInventoryItems(driver)
         reconcileForSaleValidation(driver)
     }
 
@@ -81,13 +83,15 @@ class DatabaseMigrationManager {
                 return
             }
 
-            // Adopt an existing pre-versioning v1 database and apply any pending migrations forward.
-            if (LEGACY_BASELINE_VERSION < targetVersion) {
+            // Adopt an existing pre-versioning database: if it already matches the latest schema
+            // (e.g. created directly via Schema.create), stamp targetVersion; otherwise migrate from v1.
+            val detectedVersion = detectUnversionedSchemaVersion(driver, targetVersion)
+            if (detectedVersion < targetVersion) {
                 migrateWithForeignKeysDisabled(
                     driver = driver,
                     database = database,
                     schema = schema,
-                    fromVersion = LEGACY_BASELINE_VERSION,
+                    fromVersion = detectedVersion,
                     toVersion = targetVersion,
                 )
             } else {
@@ -120,11 +124,19 @@ class DatabaseMigrationManager {
         fromVersion: Long,
         toVersion: Long,
     ) {
+        val preExistingViolations = collectForeignKeyViolations(driver)
+        if (preExistingViolations.isNotEmpty()) {
+            OmnixLogger.w(
+                TAG,
+                "Detected ${preExistingViolations.size} pre-existing foreign key violation(s) before migration: " +
+                    preExistingViolations.take(5).joinToString("; "),
+            )
+        }
         driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
         try {
             database.transaction {
                 schema.migrate(driver, fromVersion, toVersion).value
-                verifyForeignKeyIntegrity(driver)
+                verifyForeignKeyIntegrity(driver, preExistingViolations)
                 setUserVersion(driver, toVersion)
             }
         } finally {
@@ -132,29 +144,51 @@ class DatabaseMigrationManager {
         }
     }
 
-    private fun verifyForeignKeyIntegrity(driver: SqlDriver) {
-        val violation =
+    private fun collectForeignKeyViolations(driver: SqlDriver): Set<String> =
+        driver.executeQuery(
+            identifier = null,
+            sql = "PRAGMA foreign_key_check;",
+            mapper = { cursor ->
+                val violations = linkedSetOf<String>()
+                while (cursor.next().value) {
+                    val table = cursor.getString(0) ?: "unknown"
+                    val rowId = cursor.getLong(1)
+                    val parent = cursor.getString(2) ?: "unknown"
+                    val fkId = cursor.getLong(3)
+                    violations.add("table=$table, rowid=$rowId, parent=$parent, fkid=$fkId")
+                }
+                QueryResult.Value(violations)
+            },
+            parameters = 0,
+            binders = null,
+        ).value
+
+    private fun verifyForeignKeyIntegrity(
+        driver: SqlDriver,
+        preExistingViolations: Set<String> = emptySet(),
+    ) {
+        val newViolation = collectForeignKeyViolations(driver).firstOrNull { it !in preExistingViolations }
+        check(newViolation == null) {
+            "Foreign key violation detected after schema migration ($newViolation)"
+        }
+    }
+
+    private fun detectUnversionedSchemaVersion(
+        driver: SqlDriver,
+        targetVersion: Long,
+    ): Long {
+        if (targetVersion <= LEGACY_BASELINE_VERSION) return LEGACY_BASELINE_VERSION
+        val hasV2CountryGroupCol =
             driver.executeQuery(
                 identifier = null,
-                sql = "PRAGMA foreign_key_check;",
+                sql = "SELECT COUNT(*) FROM pragma_table_info('catalog_section') WHERE name = 'country_group_id';",
                 mapper = { cursor ->
-                    val message =
-                        if (cursor.next().value) {
-                            val table = cursor.getString(0) ?: "unknown"
-                            val rowId = cursor.getLong(1)
-                            val parent = cursor.getString(2) ?: "unknown"
-                            "table=$table, rowid=$rowId, parent=$parent"
-                        } else {
-                            null
-                        }
-                    QueryResult.Value(message)
+                    QueryResult.Value(if (cursor.next().value) (cursor.getLong(0) ?: 0L) > 0L else false)
                 },
                 parameters = 0,
                 binders = null,
             ).value
-        check(violation == null) {
-            "Foreign key violation detected after schema migration ($violation)"
-        }
+        return if (hasV2CountryGroupCol) minOf(2L, targetVersion) else LEGACY_BASELINE_VERSION
     }
 
     private fun setUserVersion(
@@ -188,24 +222,33 @@ class DatabaseMigrationManager {
      * rows), preventing stale pre-reimport rows from inflating `FOR_SALE_INVALID` exceptions.
      */
     private fun cleanupOrphanedInventoryItems(driver: SqlDriver) {
-        try {
-            val orphanSubquery =
-                "SELECT id FROM inventory_item " +
-                    "WHERE reference_item_id IS NOT NULL " +
-                    "AND reference_item_id NOT IN (SELECT id FROM reference_item)"
-            driver.execute(null, "DELETE FROM inventory_item_financial WHERE inventory_item_id IN ($orphanSubquery);", 0)
-            driver.execute(null, "DELETE FROM inventory_item_location_quantity WHERE inventory_item_id IN ($orphanSubquery);", 0)
-            driver.execute(null, "DELETE FROM inventory_item_storefront WHERE inventory_item_id IN ($orphanSubquery);", 0)
-            driver.execute(null, "DELETE FROM inventory_item_image WHERE inventory_item_id IN ($orphanSubquery);", 0)
-            driver.execute(null, "DELETE FROM inventory_item_certification WHERE inventory_item_id IN ($orphanSubquery);", 0)
-            driver.execute(
-                null,
+        val orphanSubquery =
+            "SELECT id FROM inventory_item " +
+                "WHERE reference_item_id IS NOT NULL " +
+                "AND reference_item_id NOT IN (SELECT id FROM reference_item)"
+        val cleanupStatements =
+            listOf(
+                "DELETE FROM inventory_item_financial WHERE inventory_item_id IN ($orphanSubquery) " +
+                    "OR inventory_item_id NOT IN (SELECT id FROM inventory_item);",
+                "DELETE FROM inventory_item_location_quantity WHERE inventory_item_id IN ($orphanSubquery) " +
+                    "OR inventory_item_id NOT IN (SELECT id FROM inventory_item);",
+                "DELETE FROM inventory_item_storefront WHERE inventory_item_id IN ($orphanSubquery) " +
+                    "OR inventory_item_id NOT IN (SELECT id FROM inventory_item);",
+                "DELETE FROM inventory_item_image WHERE inventory_item_id IN ($orphanSubquery) " +
+                    "OR inventory_item_id NOT IN (SELECT id FROM inventory_item);",
+                "DELETE FROM inventory_item_certification WHERE inventory_item_id IN ($orphanSubquery) " +
+                    "OR inventory_item_id NOT IN (SELECT id FROM inventory_item);",
                 "DELETE FROM inventory_item WHERE reference_item_id IS NOT NULL " +
                     "AND reference_item_id NOT IN (SELECT id FROM reference_item);",
-                0,
+                "DELETE FROM country_group_member WHERE group_id NOT IN (SELECT id FROM country_group) " +
+                    "OR country_id NOT IN (SELECT id FROM country);",
             )
-        } catch (e: Exception) {
-            OmnixLogger.w("DatabaseMigrationManager", "cleanupOrphanedInventoryItems skipped: ${e.message}")
+        for (sql in cleanupStatements) {
+            try {
+                driver.execute(null, sql, 0)
+            } catch (e: Exception) {
+                OmnixLogger.w("DatabaseMigrationManager", "Orphan cleanup statement skipped: ${e.message}")
+            }
         }
     }
 

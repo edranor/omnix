@@ -115,14 +115,14 @@ fun SetsNavigationSidebar(
 
     // Group all sets by country
     val setsByCountryId =
-        remember(allSets, allSections) {
+        remember(allSets, allSections, countryGroups) {
             val map = mutableMapOf<String?, MutableList<SetCompletenessResult>>()
             for (result in allSets) {
                 val directCountryId = result.set.countryId
                 if (directCountryId != null) {
                     map.getOrPut(directCountryId) { mutableListOf() }.add(result)
                 } else {
-                    val resolvedSection = sectionResolutionEngine.resolveSectionForSet(result.set, allSections)
+                    val resolvedSection = sectionResolutionEngine.resolveSectionForSet(result.set, allSections, countryGroups)
                     val sectionCountryId = resolvedSection?.countryId
                     map.getOrPut(sectionCountryId) { mutableListOf() }.add(result)
                 }
@@ -305,7 +305,15 @@ fun SetsNavigationSidebar(
                             groupCountries
                         } else {
                             groupCountries.filter { country ->
-                                matchesCountry(country, trimmedFilter, allSections)
+                                val referencedIds =
+                                    setsByCountryId[country.id]
+                                        ?.mapNotNull { res ->
+                                            res.set.sectionId
+                                                ?: sectionResolutionEngine.resolveSectionForSet(res.set, allSections, countryGroups)?.id
+                                        }
+                                        ?.toSet()
+                                        .orEmpty()
+                                matchesCountry(country, trimmedFilter, allSections, countryGroups, referencedIds)
                             }
                         }
 
@@ -341,8 +349,13 @@ fun SetsNavigationSidebar(
                                     visibleGroupCountries.forEach { country ->
                                         val countrySets = setsByCountryId[country.id] ?: emptyList()
                                         val countrySections =
-                                            allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
-                                                .sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
+                                            sectionsForSetsCountryBranch(
+                                                countryId = country.id,
+                                                countrySets = countrySets,
+                                                allSections = allSections,
+                                                countryGroups = countryGroups,
+                                                sectionResolutionEngine = sectionResolutionEngine,
+                                            )
                                         val isCountryExpanded =
                                             if (isSearching) {
                                                 true
@@ -364,6 +377,7 @@ fun SetsNavigationSidebar(
                                             onSelectSection = onSelectSection,
                                             sectionResolutionEngine = sectionResolutionEngine,
                                             allSections = allSections,
+                                            countryGroups = countryGroups,
                                             indentLevel = 1,
                                             filterQuery = filterQuery,
                                         )
@@ -380,15 +394,28 @@ fun SetsNavigationSidebar(
                         ungroupedCountries
                     } else {
                         ungroupedCountries.filter { country ->
-                            matchesCountry(country, trimmedFilter, allSections)
+                            val referencedIds =
+                                setsByCountryId[country.id]
+                                    ?.mapNotNull { res ->
+                                        res.set.sectionId
+                                            ?: sectionResolutionEngine.resolveSectionForSet(res.set, allSections, countryGroups)?.id
+                                    }
+                                    ?.toSet()
+                                    .orEmpty()
+                            matchesCountry(country, trimmedFilter, allSections, countryGroups, referencedIds)
                         }
                     }
 
                 visibleUngroupedCountries.forEach { country ->
                     val countrySets = setsByCountryId[country.id] ?: emptyList()
                     val countrySections =
-                        allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
-                            .sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
+                        sectionsForSetsCountryBranch(
+                            countryId = country.id,
+                            countrySets = countrySets,
+                            allSections = allSections,
+                            countryGroups = countryGroups,
+                            sectionResolutionEngine = sectionResolutionEngine,
+                        )
                     val isCountryExpanded =
                         if (isSearching) {
                             true
@@ -411,6 +438,7 @@ fun SetsNavigationSidebar(
                             onSelectSection = onSelectSection,
                             sectionResolutionEngine = sectionResolutionEngine,
                             allSections = allSections,
+                            countryGroups = countryGroups,
                             indentLevel = 0,
                             filterQuery = filterQuery,
                         )
@@ -461,6 +489,22 @@ fun SetsNavigationSidebar(
     }
 }
 
+private fun sectionsForSetsCountryBranch(
+    countryId: String,
+    countrySets: List<SetCompletenessResult>,
+    allSections: List<CatalogSectionModel>,
+    countryGroups: List<CountryGroupModel>,
+    sectionResolutionEngine: SectionResolutionEngine,
+): List<CatalogSectionModel> {
+    val referencedSectionIds =
+        countrySets.mapNotNull { res ->
+            res.set.sectionId ?: sectionResolutionEngine.resolveSectionForSet(res.set, allSections, countryGroups)?.id
+        }.toSet()
+    return allSections
+        .filter { sec -> sec.appliesToCountry(countryId, countryGroups) || sec.id in referencedSectionIds }
+        .sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
+}
+
 /**
  * Checks whether a country or any of its sections match the filter string.
  */
@@ -468,12 +512,17 @@ private fun matchesCountry(
     country: CountryModel,
     filter: String,
     allSections: List<CatalogSectionModel>,
+    countryGroups: List<CountryGroupModel> = emptyList(),
+    referencedSectionIds: Set<String> = emptySet(),
 ): Boolean {
     if (filter.isBlank()) return true
     if (country.name.contains(filter, ignoreCase = true)) return true
     if (country.displayName?.contains(filter, ignoreCase = true) == true) return true
     if (country.code?.contains(filter, ignoreCase = true) == true) return true
-    val cSections = allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
+    val cSections =
+        allSections.filter { sec ->
+            sec.appliesToCountry(country.id, countryGroups) || sec.id in referencedSectionIds
+        }
     return cSections.any { sec ->
         val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
         val years = formatSectionYears(sec)
@@ -507,6 +556,7 @@ private fun CountryTreeBranch(
     onSelectSection: (CountryModel?, CatalogSectionModel) -> Unit,
     sectionResolutionEngine: SectionResolutionEngine,
     allSections: List<CatalogSectionModel>,
+    countryGroups: List<CountryGroupModel> = emptyList(),
     indentLevel: Int,
     filterQuery: String,
     modifier: Modifier = Modifier,
@@ -525,11 +575,11 @@ private fun CountryTreeBranch(
 
     // Sections for this country that have sets
     val sectionsWithSets =
-        remember(countrySections, countrySets, allSections) {
+        remember(countrySections, countrySets, allSections, countryGroups) {
             countrySections.mapNotNull { section ->
                 val sectionSets =
                     countrySets.filter { result ->
-                        val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, allSections)
+                        val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, allSections, countryGroups)
                         resolved?.id == section.id || result.set.sectionId == section.id
                     }
                 if (sectionSets.isNotEmpty()) section to sectionSets else null
@@ -607,9 +657,9 @@ private fun CountryTreeBranch(
 
     // Unassigned section within country
     val unassignedSets =
-        remember(countrySets, allSections) {
+        remember(countrySets, allSections, countryGroups) {
             countrySets.filter { result ->
-                val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, allSections)
+                val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, allSections, countryGroups)
                 resolved == null && result.set.sectionId == null
             }
         }
@@ -638,7 +688,8 @@ private fun CountryTreeBranch(
             visibleNodes.forEach { node ->
                 val rootSection = node.section
                 val hasSubSections = node.children.isNotEmpty()
-                val hasSelectedChild = node.children.any { (child, _) -> child.id == selectedSectionId }
+                val hasSelectedChild =
+                    selectedCountryId == country.id && node.children.any { (child, _) -> child.id == selectedSectionId }
                 val isNodeExpanded =
                     if (isSearching || hasSelectedChild) {
                         true

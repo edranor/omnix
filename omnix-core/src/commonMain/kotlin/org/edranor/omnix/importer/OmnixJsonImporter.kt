@@ -64,6 +64,7 @@ class OmnixJsonImporter(
     conditionsRepository: org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository? = null,
     private val storefrontRepository: org.edranor.omnix.feature.storefront.domain.repository.StorefrontRepository? = null,
     private val valuationRepository: org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository? = null,
+    private val countryGroupRepository: org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository? = null,
 ) {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -451,11 +452,68 @@ class OmnixJsonImporter(
                 normalizeCategorySlug(resolvedCatId) in allowedCategorySlugs
         }
 
+        val countryGroupIdRemap = mutableMapOf<String, String>()
+        val existingGroupsByName = mutableMapOf<String, String>()
+        val existingGroupIds = mutableSetOf<String>()
+        if (countryGroupRepository != null) {
+            countryGroupRepository.getAllGroups().firstOrNull().orEmpty().forEach { existing ->
+                existingGroupIds.add(existing.id)
+                existingGroupsByName[existing.name.trim().lowercase()] = existing.id
+            }
+            exportData.countryGroups?.forEach { grp ->
+                try {
+                    val key = grp.name.trim().lowercase()
+                    val canonicalGroupId =
+                        when {
+                            grp.id in existingGroupIds -> grp.id
+                            key in existingGroupsByName -> existingGroupsByName.getValue(key)
+                            else -> grp.id
+                        }
+                    if (canonicalGroupId != grp.id) {
+                        countryGroupIdRemap[grp.id] = canonicalGroupId
+                    }
+                    val resolvedMembers =
+                        grp.memberCountryIds.mapNotNull { rawMember ->
+                            resolveCountryReference(rawMember)
+                        }.distinct()
+                    if (canonicalGroupId !in existingGroupIds) {
+                        val savedGroupId =
+                            countryGroupRepository.saveGroup(
+                                grp.copy(
+                                    id = canonicalGroupId,
+                                    memberCountryIds = resolvedMembers,
+                                ),
+                            )
+                        existingGroupIds.add(savedGroupId)
+                        existingGroupsByName[key] = savedGroupId
+                        if (savedGroupId != grp.id) {
+                            countryGroupIdRemap[grp.id] = savedGroupId
+                        }
+                    } else if (resolvedMembers.isNotEmpty()) {
+                        val existing = countryGroupRepository.getGroupById(canonicalGroupId).firstOrNull()
+                        if (existing != null) {
+                            val mergedMembers = (existing.memberCountryIds + resolvedMembers).distinct()
+                            if (mergedMembers.size != existing.memberCountryIds.size) {
+                                countryGroupRepository.setGroupMembers(canonicalGroupId, mergedMembers)
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    OmnixLogger.e("OmnixJsonImporter", "Failed to import country group '${grp.name}': ${e.message}", e)
+                    errors.add("Failed to import country group '${grp.name}': ${e.message}")
+                }
+            }
+        }
+
         val sectionIdRemap = mutableMapOf<String, String>()
         val existingSectionsByKey = mutableMapOf<Triple<String, String, String>, String>()
+        val knownSectionIds = mutableSetOf<String>()
         val loadedSectionCategories = mutableSetOf<String>()
 
-        exportData.sections?.forEach { sec ->
+        val orderedExportSections =
+            exportData.sections?.sortedBy { if (it.parentSectionId.isNullOrBlank()) 0 else 1 }
+
+        orderedExportSections?.forEach { sec ->
             try {
                 val rawCatId = sec.categoryId.trim()
                 val validCatId =
@@ -469,8 +527,21 @@ class OmnixJsonImporter(
                     return@forEach
                 }
 
+                val rawGroupId = sec.effectiveCountryGroupId
+                val validGroupId =
+                    if (sec.appliesToAllCountries || rawGroupId == null) {
+                        null
+                    } else {
+                        val mapped = countryGroupIdRemap[rawGroupId] ?: rawGroupId
+                        if (countryGroupRepository != null && mapped in existingGroupIds) {
+                            mapped
+                        } else {
+                            null
+                        }
+                    }
+
                 val validCountryId =
-                    if (sec.appliesToAllCountries || sec.countryId.isNullOrBlank()) {
+                    if (sec.appliesToAllCountries || validGroupId != null || sec.countryId.isNullOrBlank()) {
                         null
                     } else {
                         resolveCountryReference(sec.countryId)
@@ -481,15 +552,41 @@ class OmnixJsonImporter(
                             }
                     }
 
+                val effectiveAllCountries = sec.appliesToAllCountries && validCountryId == null && validGroupId == null
+
                 if (validCatId !in loadedSectionCategories) {
                     loadedSectionCategories.add(validCatId)
                     catalogSectionRepository?.getSectionsByCategory(validCatId)?.firstOrNull().orEmpty().forEach { existing ->
-                        val key = Triple(validCatId, existing.countryId ?: "", existing.name.trim().lowercase())
+                        knownSectionIds.add(existing.id)
+                        val baseScope =
+                            when {
+                                !existing.countryId.isNullOrBlank() -> "country:${existing.countryId}"
+                                existing.effectiveCountryGroupId != null -> "group:${existing.effectiveCountryGroupId}"
+                                existing.appliesToAllCountries -> "ALL"
+                                else -> "UNASSIGNED"
+                            }
+                        val scopeKey = "$baseScope|parent:${existing.parentSectionId.orEmpty()}"
+                        val key = Triple(validCatId, scopeKey, existing.name.trim().lowercase())
                         existingSectionsByKey.getOrPut(key) { existing.id }
                     }
                 }
 
-                val dedupeKey = Triple(validCatId, validCountryId ?: "", sec.name.trim().lowercase())
+                val rawParentId = sec.parentSectionId?.takeIf { it.isNotBlank() }
+                val mappedParentId = rawParentId?.let { sectionIdRemap[it] ?: it }
+                val validParentId =
+                    mappedParentId?.takeIf { pId ->
+                        pId != sec.id && pId in knownSectionIds
+                    }
+
+                val baseScope =
+                    when {
+                        validCountryId != null -> "country:$validCountryId"
+                        validGroupId != null -> "group:$validGroupId"
+                        effectiveAllCountries -> "ALL"
+                        else -> "UNASSIGNED"
+                    }
+                val scopeKey = "$baseScope|parent:${validParentId.orEmpty()}"
+                val dedupeKey = Triple(validCatId, scopeKey, sec.name.trim().lowercase())
                 val existingCanonicalId = existingSectionsByKey[dedupeKey]
                 val canonicalSecId =
                     if (existingCanonicalId != null && existingCanonicalId != sec.id) {
@@ -500,14 +597,26 @@ class OmnixJsonImporter(
                     }
                 existingSectionsByKey.getOrPut(dedupeKey) { canonicalSecId }
 
-                catalogSectionRepository?.saveSection(
-                    sec.copy(
-                        id = canonicalSecId,
-                        categoryId = validCatId,
-                        countryId = validCountryId,
-                        appliesToAllCountries = validCountryId == null,
-                    ),
-                )
+                val finalParentId = validParentId?.takeIf { it != canonicalSecId }
+                val savedSecId =
+                    catalogSectionRepository?.saveSection(
+                        sec.copy(
+                            id = canonicalSecId,
+                            categoryId = validCatId,
+                            countryId = validCountryId,
+                            countryGroupId = validGroupId,
+                            parentSectionId = finalParentId,
+                            appliesToAllCountries = effectiveAllCountries,
+                            countryIds = listOfNotNull(validCountryId),
+                            countryGroupIds = listOfNotNull(validGroupId),
+                        ),
+                    )
+                if (savedSecId != null) {
+                    knownSectionIds.add(savedSecId)
+                    if (sec.id.isNotBlank() && savedSecId != sec.id) {
+                        sectionIdRemap[sec.id] = savedSecId
+                    }
+                }
             } catch (e: Exception) {
                 OmnixLogger.e("OmnixJsonImporter", "Failed to import section '${sec.name}': ${e.message}", e)
                 errors.add("Failed to import section '${sec.name}': ${e.message}")
@@ -653,6 +762,11 @@ class OmnixJsonImporter(
                                     exportItem.item.countryShortName,
                                     exportItem.item.countryId?.value,
                                 )
+                        } else if (!countryIdToUse.isNullOrBlank()) {
+                            countryIdToUse =
+                                countryIdMap[countryIdToUse]
+                                    ?: countryIdMap[countryIdToUse.lowercase()]
+                                    ?: countryIdToUse
                         }
 
                         var finalDenominationId: String? = exportItem.item.denominationId?.value

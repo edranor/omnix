@@ -611,6 +611,7 @@ fun PageEditorDialogOrchestrator(
             savedFilters = state.savedDatasets,
             catalogSections = state.pickerCatalogSections,
             countries = state.pickerCountries,
+            countryGroups = state.pickerCountryGroups,
             onSave = { updatedPage ->
                 viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(updatedPage))
                 onShowEditPageAttributesDialogChange(false)

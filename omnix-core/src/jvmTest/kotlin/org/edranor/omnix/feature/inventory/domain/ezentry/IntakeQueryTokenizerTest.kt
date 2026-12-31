@@ -78,6 +78,8 @@ class IntakeQueryTokenizerTest {
                 sort_order = 0L,
                 section_type = "TEMPORAL",
                 description = null,
+                country_group_id = null,
+                applies_to_all_countries = 0L,
             )
             q.insertReferenceItemWithSection(
                 id = "ref_hc_1925",

@@ -73,6 +73,7 @@ import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
  * @param countries List of available countries for section scope association.
  * @param countryGroups List of available country groups for section scope association.
  * @param onSaveSection Callback invoked when a new section is saved via the quick-add dialog.
+ * @param onSaveSectionWithNewGroup Optional callback to create a new country group and save a section scoped to it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,6 +88,7 @@ fun SectionSelectorChip(
     countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
     countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     onSaveSection: ((CatalogSectionModel) -> Unit)? = null,
+    onSaveSectionWithNewGroup: ((section: CatalogSectionModel, newGroupName: String, memberCountryIds: List<String>) -> Unit)? = null,
 ) {
     val activeSection =
         remember(catalogSections, selectedSectionId) {
@@ -316,6 +318,13 @@ fun SectionSelectorChip(
                     showAddDialog = false
                     onSaveSection?.invoke(newSection)
                 },
+                onSaveWithNewGroup =
+                    onSaveSectionWithNewGroup?.let { saveWithGroup ->
+                        { newSection, groupName, memberIds ->
+                            showAddDialog = false
+                            saveWithGroup(newSection, groupName, memberIds)
+                        }
+                    },
             )
         }
     }

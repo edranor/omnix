@@ -45,7 +45,7 @@ class DatabaseSchemaTest {
         val manager = DatabaseMigrationManager()
         manager.migrateIfNeeded(driver)
 
-        // Verify user_version is 1
+        // Verify user_version matches current schema version
         val userVersion =
             driver.executeQuery(
                 identifier = null,
@@ -58,7 +58,7 @@ class DatabaseSchemaTest {
                 parameters = 0,
                 binders = null,
             ).value
-        assertEquals(1L, userVersion)
+        assertEquals(OmnixDatabase.Schema.version, userVersion)
 
         // Verify foreign_keys is ON
         val foreignKeys =
@@ -145,7 +145,7 @@ class DatabaseSchemaTest {
                 parameters = 0,
                 binders = null,
             ).value
-        assertEquals(1L, secondVersion)
+        assertEquals(OmnixDatabase.Schema.version, secondVersion)
     }
 
     @Test

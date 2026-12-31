@@ -405,19 +405,17 @@ class CatalogViewModel(
                 }.collect { sections ->
                     reduce(CatalogAction.CatalogSectionsUpdated(sections))
                     val savedSectionId = settingsRepository.lastSelectedSectionId.value
-                    if (_state.value.selectedSectionId == null && savedSectionId.isNotBlank()) {
+                    val currentSectionId = _state.value.selectedSectionId
+                    if (currentSectionId == null && savedSectionId.isNotBlank()) {
                         val savedSection = sections.find { it.id == savedSectionId }
                         if (savedSection != null) {
                             handleSelectSection(savedSection, persist = false)
                         }
-                    } else if (sections.isEmpty()) {
-                        if (_state.value.selectedSectionId != null) {
-                            handleSelectSection(null)
-                        }
-                    } else {
-                        if (_state.value.selectedSectionId != null && sections.none { it.id == _state.value.selectedSectionId }) {
-                            handleSelectSection(null)
-                        }
+                    } else if (currentSectionId != null &&
+                        sections.none { it.id == currentSectionId } &&
+                        _state.value.allSections.none { it.id == currentSectionId }
+                    ) {
+                        handleSelectSection(null)
                     }
                 }
         }
@@ -431,6 +429,13 @@ class CatalogViewModel(
                     }
                 }.collect { sections ->
                     reduce(CatalogAction.AllSectionsUpdated(sections))
+                    val currentSectionId = _state.value.selectedSectionId
+                    if (currentSectionId != null &&
+                        sections.none { it.id == currentSectionId } &&
+                        _state.value.catalogSections.none { it.id == currentSectionId }
+                    ) {
+                        handleSelectSection(null)
+                    }
                 }
         }
     }
@@ -1048,10 +1053,59 @@ class CatalogViewModel(
     /** Persists a catalog section and selects it. */
     fun saveSection(section: CatalogSectionModel) {
         viewModelScope.launch {
-            val repo = catalogSectionRepository ?: return@launch
-            val savedId = repo.saveSection(section)
-            repository.backfillSectionIds(section.categoryId)
-            selectSection(section.copy(id = savedId))
+            try {
+                val repo = catalogSectionRepository ?: return@launch
+                val savedId = repo.saveSection(section)
+                repository.backfillSectionIds(section.categoryId)
+                selectSection(section.copy(id = savedId))
+            } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                OmnixLogger.e("CatalogViewModel", "Failed to save section '${section.name}': ${e.message}", e)
+            }
+        }
+    }
+
+    /** Creates a new country group and persists a catalog section scoped to it. */
+    fun saveSectionWithNewGroup(
+        section: CatalogSectionModel,
+        groupName: String,
+        memberCountryIds: List<String>,
+    ) {
+        viewModelScope.launch {
+            try {
+                val repo = catalogSectionRepository ?: return@launch
+                val groupRepo = countryGroupRepository
+                if (groupRepo == null) {
+                    val savedId = repo.saveSection(section.copy(countryIds = memberCountryIds))
+                    repository.backfillSectionIds(section.categoryId)
+                    selectSection(section.copy(id = savedId))
+                    return@launch
+                }
+                val newGroupId =
+                    groupRepo.saveGroup(
+                        org.edranor.omnix.feature.referencedata.domain.CountryGroupModel(
+                            id = "",
+                            name = groupName.trim(),
+                            memberCountryIds = memberCountryIds.distinct().sorted(),
+                        ),
+                    )
+                val scopedSection =
+                    section.copy(
+                        countryId = null,
+                        countryGroupId = newGroupId,
+                        appliesToAllCountries = false,
+                        countryIds = emptyList(),
+                        countryGroupIds = listOf(newGroupId),
+                    )
+                val savedId = repo.saveSection(scopedSection)
+                repository.backfillSectionIds(section.categoryId)
+                selectSection(scopedSection.copy(id = savedId))
+            } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                OmnixLogger.e("CatalogViewModel", "Failed to save section with new group '$groupName': ${e.message}", e)
+            }
         }
     }
 

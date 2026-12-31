@@ -139,6 +139,7 @@ fun EditItemDialog(
     allTags: List<String>,
     publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel>,
     countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
+    countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     availableSections: List<org.edranor.omnix.feature.catalog.domain.CatalogSectionModel> = emptyList(),
     editVisibleFields: List<org.edranor.omnix.ui.components.table.LayoutNode> = emptyList(),
     onUpdateEditSettings: ((List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit)? = null,
@@ -385,6 +386,7 @@ fun EditItemDialog(
                 additionalText != initialAdditionalText ||
                 denominationText != initialDenominationText ||
                 displayCountry != initialDisplayCountry ||
+                sectionId != item.sectionId ||
                 publisherName != initialPublisherName ||
                 catalogRef != initialCatalogRef ||
                 majorVariantSourceId != initialMajorVariantSourceId ||
@@ -681,7 +683,7 @@ fun EditItemDialog(
                                                             }
                                                         if (matchedCountry != null) {
                                                             availableSections.filter {
-                                                                it.countryId == matchedCountry.id || it.appliesToAllCountries
+                                                                it.appliesToCountry(matchedCountry.id, countryGroups)
                                                             }
                                                         } else {
                                                             emptyList()

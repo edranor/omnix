@@ -64,6 +64,7 @@ import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
@@ -78,6 +79,7 @@ internal fun EditSetDialog(
     set: CollectibleSetModel,
     categories: List<CategoryModel>,
     countries: List<CountryModel>,
+    countryGroups: List<CountryGroupModel> = emptyList(),
     allSections: List<CatalogSectionModel> = emptyList(),
     allSets: List<CollectibleSetModel> = emptyList(),
     onSave: (CollectibleSetModel, Boolean) -> Unit,
@@ -118,14 +120,11 @@ internal fun EditSetDialog(
         }
 
     val availableSectionsForSet =
-        remember(allSections, selectedCountryId, selectedCategoryId) {
+        remember(allSections, selectedCountryId, selectedCategoryId, countryGroups) {
             allSections.filter { sec ->
                 val matchesCountry =
                     selectedCountryId.isBlank() ||
-                        sec.appliesToAllCountries ||
-                        sec.countryId.isNullOrBlank() ||
-                        sec.countryId == selectedCountryId ||
-                        sec.countryIds.contains(selectedCountryId)
+                        sec.appliesToCountry(selectedCountryId, countryGroups)
                 val matchesCategory =
                     selectedCategoryId.isBlank() ||
                         sec.categoryId.isBlank() ||

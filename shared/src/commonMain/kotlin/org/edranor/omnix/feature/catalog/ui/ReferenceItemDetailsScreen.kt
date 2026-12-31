@@ -861,6 +861,7 @@ fun ReferenceItemDetailsScreen(
                 allTags = allTags,
                 publishers = publishers,
                 countries = state.countries,
+                countryGroups = state.countryGroups,
                 availableSections = state.availableSections,
                 dataSources = dataSources,
                 editVisibleFields = layoutState.editSettings.layoutElements,

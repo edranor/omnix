@@ -65,6 +65,7 @@ data class ItemDetailsViewState(
     val autocompleteValues: Map<String, List<String>> = emptyMap(),
     val publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel> = emptyList(),
     val countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
+    val countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     val navigationState: NavigationState = NavigationState(),
     val runningToolName: String? = null,
     val parentSets: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetModel> = emptyList(),

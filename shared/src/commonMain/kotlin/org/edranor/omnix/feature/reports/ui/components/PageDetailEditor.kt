@@ -121,6 +121,7 @@ internal fun PageDetailEditor(
     savedDatasets: List<SavedDatasetModel> = emptyList(),
     catalogSections: List<CatalogSectionModel> = emptyList(),
     countries: List<CountryModel> = emptyList(),
+    countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     onSave: (PageModel) -> Unit,
     onAddPage: () -> Unit,
     onOpenPageDesigner: () -> Unit,
@@ -742,6 +743,7 @@ internal fun PageDetailEditor(
                                                 parentPageSet.sectionId,
                                                 catalogSections,
                                                 countries,
+                                                countryGroups,
                                             ) {
                                                 PageCandidateSetsResolver.resolveCandidateSets(
                                                     collectibleSets = collectibleSets,
@@ -749,6 +751,7 @@ internal fun PageDetailEditor(
                                                     sectionId = parentPageSet.sectionId,
                                                     catalogSections = catalogSections,
                                                     countries = countries,
+                                                    countryGroups = countryGroups,
                                                 )
                                             }
                                         val activeSetName =

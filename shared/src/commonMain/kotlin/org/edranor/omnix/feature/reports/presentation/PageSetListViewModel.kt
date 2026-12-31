@@ -58,6 +58,7 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @property datasets Saved query datasets.
  * @property customFonts User-configured AlbumEasy TrueType custom fonts.
  * @property countries Available country options for scoping.
+ * @property countryGroups Available country groups for resolving group-scoped sections.
  * @property catalogSections Available catalog section options for scoping.
  * @property collectibleSets Available collectible sets for page scoping.
  * @property themes Available catalog themes for page set scoping.
@@ -69,6 +70,7 @@ data class PageSetListViewState(
     val datasets: List<SavedDatasetModel> = emptyList(),
     val customFonts: List<AlbumEasyCustomFont> = emptyList(),
     val countries: List<CountryModel> = emptyList(),
+    val countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     val catalogSections: List<CatalogSectionModel> = emptyList(),
     val collectibleSets: List<CollectibleSetModel> = emptyList(),
     val themes: List<ThemeModel> = emptyList(),
@@ -98,6 +100,7 @@ class PageSetListViewModel(
     private val pageSetExporter: PageSetExporter? = null,
     private val pageSetImporter: PageSetImporter? = null,
     private val countriesRepository: CountriesRepository? = null,
+    private val countryGroupRepository: org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository? = null,
     private val catalogSectionRepository: CatalogSectionRepository? = null,
     private val collectibleSetRepository: CollectibleSetRepository? = null,
     private val themeRepository: ThemeRepository? = null,
@@ -200,6 +203,11 @@ class PageSetListViewModel(
         viewModelScope.launch {
             countriesRepository?.getAllCountries(limit = 1000, offset = 0)?.collect { countryList ->
                 _state.update { it.copy(countries = countryList) }
+            }
+        }
+        viewModelScope.launch {
+            countryGroupRepository?.getAllGroups()?.collect { groupList ->
+                _state.update { it.copy(countryGroups = groupList) }
             }
         }
         viewModelScope.launch {

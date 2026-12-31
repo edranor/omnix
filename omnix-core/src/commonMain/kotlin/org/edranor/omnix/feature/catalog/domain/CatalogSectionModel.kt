@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.catalog.domain
 
 import kotlinx.serialization.Serializable
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 
 /**
  * Domain model representing a catalog section or era (e.g. Victorian, King George V, Queen Elizabeth II).
@@ -34,6 +35,7 @@ import kotlinx.serialization.Serializable
  * @property sectionType Classification type: TEMPORAL, THEMATIC, SPECIALTY, or CUSTOM.
  * @property description Optional descriptive text.
  * @property appliesToAllCountries Whether this section applies universally to all countries.
+ * @property countryGroupId Optional country group identifier this section is scoped to.
  * @property countryIds Specific country identifiers this section is associated with.
  * @property countryGroupIds Country group identifiers this section is associated with.
  * @property createdAt Creation timestamp.
@@ -61,6 +63,7 @@ data class CatalogSectionModel(
     val sectionType: String = TYPE_TEMPORAL,
     val description: String? = null,
     val appliesToAllCountries: Boolean = false,
+    val countryGroupId: String? = null,
     val countryIds: List<String> = emptyList(),
     val countryGroupIds: List<String> = emptyList(),
     val createdAt: String? = null,
@@ -75,6 +78,87 @@ data class CatalogSectionModel(
     val parentSectionId: String? = null,
 ) {
     val isRoot: Boolean get() = parentSectionId.isNullOrBlank()
+
+    /** Whether this section has no country, country group, or all-countries scope assigned. */
+    val isUnassigned: Boolean
+        get() =
+            !appliesToAllCountries &&
+                countryId.isNullOrBlank() &&
+                effectiveCountryGroupId == null &&
+                countryIds.none { it.isNotBlank() }
+
+    /** Canonical country group identifier for this section, falling back to a single legacy entry in [countryGroupIds]. */
+    val effectiveCountryGroupId: String?
+        get() =
+            countryGroupId?.takeIf { it.isNotBlank() }
+                ?: if (countryId.isNullOrBlank() && !appliesToAllCountries) {
+                    countryGroupIds.singleOrNull()?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+
+    /**
+     * Checks whether this section applies to [targetCountryId] given the available [countryGroups].
+     */
+    fun appliesToCountry(
+        targetCountryId: String,
+        countryGroups: List<CountryGroupModel> = emptyList(),
+    ): Boolean {
+        if (appliesToAllCountries) return true
+        if (!countryId.isNullOrBlank() && countryId == targetCountryId) return true
+        val groupId = effectiveCountryGroupId
+        if (groupId != null) {
+            val group = countryGroups.firstOrNull { it.id == groupId }
+            if (group != null && targetCountryId in group.memberCountryIds) return true
+        }
+        return countryIds.contains(targetCountryId)
+    }
+
+    /**
+     * Returns scope precedence rank for [targetCountryId]:
+     * 0 = direct country match, 1 = country group match, 2 = all countries, 3 = non-matching/unassigned.
+     */
+    fun scopePrecedenceForCountry(
+        targetCountryId: String?,
+        countryGroups: List<CountryGroupModel> = emptyList(),
+    ): Int {
+        if (targetCountryId != null && !countryId.isNullOrBlank() && countryId == targetCountryId) return 0
+        val groupId = effectiveCountryGroupId
+        if (targetCountryId != null && groupId != null) {
+            val group = countryGroups.firstOrNull { it.id == groupId }
+            if (group != null && targetCountryId in group.memberCountryIds) return 1
+        }
+        if (appliesToAllCountries) return 2
+        return 3
+    }
+
+    /**
+     * Checks whether this section's scope can validly nest under [parent].
+     */
+    fun canNestUnderParent(
+        parent: CatalogSectionModel,
+        countryGroups: List<CountryGroupModel> = emptyList(),
+    ): Boolean {
+        if (parent.appliesToAllCountries || parent.isUnassigned) return true
+        val parentGroupId = parent.effectiveCountryGroupId
+        if (parentGroupId != null) {
+            if (appliesToAllCountries) return false
+            val childGroupId = effectiveCountryGroupId
+            if (childGroupId != null) return childGroupId == parentGroupId
+            val childCountryId = countryId?.takeIf { it.isNotBlank() }
+            if (childCountryId != null && countryGroups.isNotEmpty()) {
+                return parent.appliesToCountry(childCountryId, countryGroups)
+            }
+            return true
+        }
+        val parentCountryId = parent.countryId?.takeIf { it.isNotBlank() }
+        if (parentCountryId != null) {
+            if (appliesToAllCountries || effectiveCountryGroupId != null) return false
+            val childCountryId = countryId?.takeIf { it.isNotBlank() }
+            return childCountryId == null || childCountryId == parentCountryId
+        }
+        return true
+    }
 
     companion object {
         const val TYPE_TEMPORAL = "TEMPORAL"

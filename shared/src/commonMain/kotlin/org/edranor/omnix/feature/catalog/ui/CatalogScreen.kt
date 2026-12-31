@@ -426,7 +426,7 @@ fun CatalogScreen(
                     countryGroups = state.countryGroups,
                     selectedCountryId = state.selectedCountryId,
                     selectedCountryGroupId = state.selectedCountryGroupId,
-                    catalogSections = state.catalogSections,
+                    catalogSections = state.allSections.ifEmpty { state.catalogSections },
                     selectedSectionId = state.selectedSectionId,
                     selectedThemeId = state.selectedThemeId,
                     themes = state.themes,

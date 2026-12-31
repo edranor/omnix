@@ -342,14 +342,12 @@ class InventoryListViewModel(
                     _state.update { it.copy(catalogSections = sections) }
                     // Note: Unlike Category and Country, Section does not auto-select when sections.size == 1
                     // because having 1 section provides two valid choices: "All Sections" vs "Section X".
-                    if (sections.isEmpty()) {
-                        if (_state.value.selectedSectionId != null) {
-                            processIntent(InventoryListViewModel.Intent.SelectSection(null))
-                        }
-                    } else {
-                        if (_state.value.selectedSectionId != null && sections.none { it.id == _state.value.selectedSectionId }) {
-                            processIntent(InventoryListViewModel.Intent.SelectSection(null))
-                        }
+                    val currentSectionId = _state.value.selectedSectionId
+                    if (currentSectionId != null &&
+                        sections.none { it.id == currentSectionId } &&
+                        _state.value.allSections.none { it.id == currentSectionId }
+                    ) {
+                        processIntent(InventoryListViewModel.Intent.SelectSection(null))
                     }
                 }
         }
@@ -406,6 +404,13 @@ class InventoryListViewModel(
                     }
                 }.collect { sections ->
                     _state.update { it.copy(allSections = sections) }
+                    val currentSectionId = _state.value.selectedSectionId
+                    if (currentSectionId != null &&
+                        sections.none { it.id == currentSectionId } &&
+                        _state.value.catalogSections.none { it.id == currentSectionId }
+                    ) {
+                        processIntent(InventoryListViewModel.Intent.SelectSection(null))
+                    }
                 }
         }
         viewModelScope.launch {
@@ -964,9 +969,64 @@ class InventoryListViewModel(
     /** Persists a catalog section and selects it. */
     fun saveSection(section: CatalogSectionModel) {
         viewModelScope.launch {
-            val repo = catalogSectionRepository ?: return@launch
-            val savedId = repo.saveSection(section)
-            selectSection(section.copy(id = savedId))
+            try {
+                val repo = catalogSectionRepository ?: return@launch
+                val savedId = repo.saveSection(section)
+                selectSection(section.copy(id = savedId))
+            } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                org.edranor.omnix.core.logging.OmnixLogger.e(
+                    "InventoryListViewModel",
+                    "Failed to save section '${section.name}': ${e.message}",
+                    e,
+                )
+            }
+        }
+    }
+
+    /** Creates a new country group and persists a catalog section scoped to it. */
+    fun saveSectionWithNewGroup(
+        section: CatalogSectionModel,
+        groupName: String,
+        memberCountryIds: List<String>,
+    ) {
+        viewModelScope.launch {
+            try {
+                val repo = catalogSectionRepository ?: return@launch
+                val groupRepo = countryGroupRepository
+                if (groupRepo == null) {
+                    val savedId = repo.saveSection(section.copy(countryIds = memberCountryIds))
+                    selectSection(section.copy(id = savedId))
+                    return@launch
+                }
+                val newGroupId =
+                    groupRepo.saveGroup(
+                        CountryGroupModel(
+                            id = "",
+                            name = groupName.trim(),
+                            memberCountryIds = memberCountryIds.distinct().sorted(),
+                        ),
+                    )
+                val scopedSection =
+                    section.copy(
+                        countryId = null,
+                        countryGroupId = newGroupId,
+                        appliesToAllCountries = false,
+                        countryIds = emptyList(),
+                        countryGroupIds = listOf(newGroupId),
+                    )
+                val savedId = repo.saveSection(scopedSection)
+                selectSection(scopedSection.copy(id = savedId))
+            } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                org.edranor.omnix.core.logging.OmnixLogger.e(
+                    "InventoryListViewModel",
+                    "Failed to save section with new group '$groupName': ${e.message}",
+                    e,
+                )
+            }
         }
     }
 

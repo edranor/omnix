@@ -72,6 +72,7 @@ import org.edranor.omnix.ui.components.formatSectionYears
  * @param onConfirmDelete Callback to execute section deletion.
  * @param onCancelDelete Callback to cancel section deletion.
  * @param onSave Callback to persist a section model.
+ * @param onSaveWithNewGroup Optional callback to create a new country group and persist a section scoped to it.
  * @param onClearError Callback to dismiss the error dialog.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
@@ -96,6 +97,7 @@ fun SectionEditor(
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
     onSave: (CatalogSectionModel) -> Unit,
+    onSaveWithNewGroup: ((section: CatalogSectionModel, newGroupName: String, memberCountryIds: List<String>) -> Unit)? = null,
     onClearError: () -> Unit,
 ) {
     val activeCategoryId = selectedCategoryId
@@ -129,20 +131,12 @@ fun SectionEditor(
                         when {
                             activeGroupId != null -> {
                                 section.appliesToAllCountries ||
-                                    section.countryId == null ||
-                                    section.countryGroupIds.contains(activeGroupId) ||
+                                    section.effectiveCountryGroupId == activeGroupId ||
                                     (section.countryId != null && activeGroup.memberCountryIds.contains(section.countryId)) ||
                                     section.countryIds.any { cId -> activeGroup.memberCountryIds.contains(cId) }
                             }
                             activeSingleCountryId != null -> {
-                                section.appliesToAllCountries ||
-                                    section.countryId == null ||
-                                    section.countryId == activeSingleCountryId ||
-                                    section.countryIds.contains(activeSingleCountryId) ||
-                                    section.countryGroupIds.any { gId ->
-                                        val group = countryGroups.find { it.id == gId }
-                                        group?.memberCountryIds?.contains(activeSingleCountryId) == true
-                                    }
+                                section.appliesToCountry(activeSingleCountryId, countryGroups)
                             }
                             else -> true
                         }
@@ -172,27 +166,25 @@ fun SectionEditor(
             },
             CrudColumn<CatalogSectionModel>("Display Name", 1.6f) { Text(it.displayName ?: "-") },
             CrudColumn<CatalogSectionModel>("Scope", 2f) { section ->
+                val groupId = section.effectiveCountryGroupId
                 val scopeText =
                     when {
-                        section.countryGroupIds.isNotEmpty() -> {
-                            val names =
-                                section.countryGroupIds.mapNotNull { gId ->
-                                    val group = countryGroups.find { it.id == gId }
-                                    group?.displayName?.takeIf { it.isNotBlank() } ?: group?.name
-                                }
-                            if (names.isNotEmpty()) names.joinToString(", ") else "Group (${section.countryGroupIds.size})"
+                        section.appliesToAllCountries -> "All Countries"
+                        groupId != null -> {
+                            val group = countryGroups.find { it.id == groupId }
+                            group?.displayName?.takeIf { it.isNotBlank() } ?: group?.name ?: "Group"
                         }
-                        section.countryIds.size > 1 -> "${section.countryIds.size} countries"
                         section.countryId != null -> {
                             val c = countries.find { it.id == section.countryId }
                             c?.displayName?.takeIf { it.isNotBlank() } ?: c?.name ?: "-"
                         }
-                        section.countryId == null || section.appliesToAllCountries -> "All Countries"
-                        else -> {
-                            val cId = section.countryIds.firstOrNull()
+                        section.countryIds.size > 1 -> "${section.countryIds.size} countries"
+                        section.countryIds.size == 1 -> {
+                            val cId = section.countryIds.first()
                             val c = countries.find { it.id == cId }
                             c?.displayName?.takeIf { it.isNotBlank() } ?: c?.name ?: "-"
                         }
+                        else -> "Unassigned"
                     }
                 Text(scopeText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
@@ -353,6 +345,14 @@ fun SectionEditor(
                             onSetAdding(false)
                             onSetEditing(null)
                         },
+                        onSaveWithNewGroup =
+                            onSaveWithNewGroup?.let { saveWithGroup ->
+                                { saved, groupName, memberIds ->
+                                    saveWithGroup(saved, groupName, memberIds)
+                                    onSetAdding(false)
+                                    onSetEditing(null)
+                                }
+                            },
                         onDelete =
                             if (!isAdding && editingSection != null) {
                                 { onAttemptDelete(editingSection) }

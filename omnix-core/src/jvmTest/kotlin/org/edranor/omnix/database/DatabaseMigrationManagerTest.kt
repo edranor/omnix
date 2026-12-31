@@ -38,10 +38,12 @@ class DatabaseMigrationManagerTest {
             OmnixDatabase.Schema.create(driver).value
             assertEquals(0L, migrationManager.getCurrentVersion(driver))
 
+            val baseVer = OmnixDatabase.Schema.version
+            val nextVer = baseVer + 1L
             val calls = mutableListOf<String>()
-            val v2Schema =
+            val nextSchema =
                 object : SqlSchema<QueryResult.Value<Unit>> {
-                    override val version: Long = 2L
+                    override val version: Long = nextVer
 
                     override fun create(driver: SqlDriver): QueryResult.Value<Unit> {
                         calls.add("create")
@@ -61,10 +63,10 @@ class DatabaseMigrationManagerTest {
                 }
 
             val db = OmnixDatabase(driver)
-            migrationManager.applySchema(driver, db, v2Schema)
+            migrationManager.applySchema(driver, db, nextSchema)
 
-            assertEquals(listOf("migrate:1->2"), calls)
-            assertEquals(2L, migrationManager.getCurrentVersion(driver))
+            assertEquals(listOf("migrate:$baseVer->$nextVer"), calls)
+            assertEquals(nextVer, migrationManager.getCurrentVersion(driver))
             val probeExists =
                 driver.executeQuery(
                     identifier = null,
@@ -82,11 +84,12 @@ class DatabaseMigrationManagerTest {
         createInMemoryDriver().use { driver ->
             migrationManager.migrateIfNeeded(driver)
             val db = OmnixDatabase(driver)
-            assertEquals(1L, migrationManager.getCurrentVersion(driver))
+            val currentVer = OmnixDatabase.Schema.version
+            assertEquals(currentVer, migrationManager.getCurrentVersion(driver))
 
             val failingSchema =
                 object : SqlSchema<QueryResult.Value<Unit>> {
-                    override val version: Long = 2L
+                    override val version: Long = currentVer + 1L
 
                     override fun create(driver: SqlDriver): QueryResult.Value<Unit> = QueryResult.Unit
 
@@ -105,7 +108,7 @@ class DatabaseMigrationManagerTest {
                 migrationManager.applySchema(driver, db, failingSchema)
             }
 
-            assertEquals(1L, migrationManager.getCurrentVersion(driver))
+            assertEquals(currentVer, migrationManager.getCurrentVersion(driver))
             val rolledBackTableExists =
                 driver.executeQuery(
                     identifier = null,
@@ -203,6 +206,7 @@ class DatabaseMigrationManagerTest {
         createInMemoryDriver().use { driver ->
             migrationManager.migrateIfNeeded(driver)
             val db = OmnixDatabase(driver)
+            val currentVer = OmnixDatabase.Schema.version
             driver.execute(null, "CREATE TABLE fk_parent (id TEXT PRIMARY KEY);", 0)
             driver.execute(
                 null,
@@ -212,7 +216,7 @@ class DatabaseMigrationManagerTest {
 
             val brokenFkSchema =
                 object : SqlSchema<QueryResult.Value<Unit>> {
-                    override val version: Long = 2L
+                    override val version: Long = currentVer + 1L
 
                     override fun create(driver: SqlDriver): QueryResult.Value<Unit> = QueryResult.Unit
 
@@ -232,7 +236,7 @@ class DatabaseMigrationManagerTest {
                     migrationManager.applySchema(driver, db, brokenFkSchema)
                 }
             assertTrue(err.message.orEmpty().contains("Foreign key violation"))
-            assertEquals(1L, migrationManager.getCurrentVersion(driver))
+            assertEquals(currentVer, migrationManager.getCurrentVersion(driver))
 
             val fkEnabled =
                 driver.executeQuery(
@@ -253,6 +257,311 @@ class DatabaseMigrationManagerTest {
                     binders = null,
                 ).value
             assertEquals(0L, childCount)
+        }
+    }
+
+    @Test
+    fun testMigrationV1ToV2AddsCountryGroupScopeAndBackfillsAllCountries() {
+        createInMemoryDriver().use { driver ->
+            // Build minimal v1 schema tables needed for catalog_section migration
+            driver.execute(null, "CREATE TABLE category_schema (id TEXT PRIMARY KEY, name TEXT NOT NULL);", 0)
+            driver.execute(null, "CREATE TABLE country (id TEXT PRIMARY KEY, name TEXT NOT NULL);", 0)
+            driver.execute(null, "CREATE TABLE country_group (id TEXT PRIMARY KEY, name TEXT NOT NULL);", 0)
+            driver.execute(
+                null,
+                """
+                CREATE TABLE catalog_section (
+                    id TEXT PRIMARY KEY,
+                    category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
+                    country_id TEXT REFERENCES country(id) ON DELETE CASCADE,
+                    parent_section_id TEXT REFERENCES catalog_section(id) ON DELETE CASCADE,
+                    name TEXT NOT NULL,
+                    display_name TEXT,
+                    code TEXT,
+                    start_year INTEGER,
+                    end_year INTEGER,
+                    start_date TEXT,
+                    end_date TEXT,
+                    start_date_num INTEGER,
+                    end_date_num INTEGER,
+                    effective_start_date TEXT,
+                    effective_end_date TEXT,
+                    effective_start_date_num INTEGER,
+                    effective_end_date_num INTEGER,
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    section_type TEXT NOT NULL DEFAULT 'TEMPORAL',
+                    description TEXT,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(null, "INSERT INTO category_schema (id, name) VALUES ('cat_stamps', 'Stamps');", 0)
+            driver.execute(null, "INSERT INTO country (id, name) VALUES ('co_gb', 'Great Britain');", 0)
+            driver.execute(null, "INSERT INTO country_group (id, name) VALUES ('grp_cw', 'British Commonwealth');", 0)
+            driver.execute(
+                null,
+                "INSERT INTO catalog_section (id, category_id, country_id, name) VALUES ('sec_gb', 'cat_stamps', 'co_gb', 'GB Era');",
+                0,
+            )
+            driver.execute(
+                null,
+                "INSERT INTO catalog_section (id, category_id, country_id, name) VALUES ('sec_all', 'cat_stamps', NULL, 'Global Era');",
+                0,
+            )
+            driver.execute(null, "PRAGMA user_version = 1;", 0)
+
+            OmnixDatabase.Schema.migrate(driver, 1L, 2L).value
+
+            val gbAllFlag =
+                driver.executeQuery(
+                    null,
+                    "SELECT applies_to_all_countries FROM catalog_section WHERE id = 'sec_gb';",
+                    { cursor -> QueryResult.Value(if (cursor.next().value) cursor.getLong(0) else null) },
+                    0,
+                ).value
+            val globalAllFlag =
+                driver.executeQuery(
+                    null,
+                    "SELECT applies_to_all_countries FROM catalog_section WHERE id = 'sec_all';",
+                    { cursor -> QueryResult.Value(if (cursor.next().value) cursor.getLong(0) else null) },
+                    0,
+                ).value
+
+            assertEquals(0L, gbAllFlag, "Country-scoped v1 section should migrate with applies_to_all_countries = 0")
+            assertEquals(1L, globalAllFlag, "Global v1 section (country_id IS NULL) should migrate with applies_to_all_countries = 1")
+
+            // Verify scope exclusivity trigger prevents setting both country_id and country_group_id
+            assertFailsWith<Exception> {
+                driver.execute(
+                    null,
+                    "INSERT INTO catalog_section (id, category_id, country_id, country_group_id, name) VALUES ('sec_bad', 'cat_stamps', 'co_gb', 'grp_cw', 'Bad Scope');",
+                    0,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun testPreExistingOrphanedInventoryFinancialRowIsCleanedBeforeMigrationForeignKeyCheck() {
+        createInMemoryDriver().use { driver ->
+            // Create current schema then downgrade catalog_section to v1 and inject an orphaned inventory_item_financial row
+            OmnixDatabase.Schema.create(driver).value
+            driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+            driver.execute(null, "DROP TRIGGER IF EXISTS trg_catalog_section_scope_insert;", 0)
+            driver.execute(null, "DROP TRIGGER IF EXISTS trg_catalog_section_scope_update;", 0)
+            driver.execute(null, "DROP INDEX IF EXISTS idx_catalog_section_country_group;", 0)
+            driver.execute(null, "ALTER TABLE catalog_section DROP COLUMN applies_to_all_countries;", 0)
+            driver.execute(null, "ALTER TABLE catalog_section DROP COLUMN country_group_id;", 0)
+            driver.execute(
+                null,
+                "INSERT INTO inventory_item_financial (inventory_item_id, current_value, currency) VALUES ('missing_inv_item', 15.0, 'GBP');",
+                0,
+            )
+            driver.execute(
+                null,
+                "INSERT INTO country_group_member (group_id, country_id) VALUES ('missing_group', 'missing_country');",
+                0,
+            )
+            driver.execute(null, "PRAGMA user_version = 1;", 0)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+
+            // Opening with DatabaseMigrationManager should clean the orphaned rows and succeed
+            migrationManager.migrateIfNeeded(driver)
+            assertEquals(OmnixDatabase.Schema.version, migrationManager.getCurrentVersion(driver))
+
+            val orphanCount =
+                driver.executeQuery(
+                    null,
+                    "SELECT COUNT(*) FROM inventory_item_financial WHERE inventory_item_id = 'missing_inv_item';",
+                    { cursor -> QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: -1L else -1L) },
+                    0,
+                ).value
+            assertEquals(0L, orphanCount)
+
+            val orphanGroupMemberCount =
+                driver.executeQuery(
+                    null,
+                    "SELECT COUNT(*) FROM country_group_member WHERE group_id = 'missing_group';",
+                    { cursor -> QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: -1L else -1L) },
+                    0,
+                ).value
+            assertEquals(0L, orphanGroupMemberCount)
+        }
+    }
+
+    @Test
+    fun testNewForeignKeyViolationOnSecondFkColumnOfSameRowIsStillDetected() {
+        createInMemoryDriver().use { driver ->
+            migrationManager.migrateIfNeeded(driver)
+            val db = OmnixDatabase(driver)
+            val currentVer = OmnixDatabase.Schema.version
+            driver.execute(null, "CREATE TABLE fk_ref (id TEXT PRIMARY KEY);", 0)
+            driver.execute(
+                null,
+                "CREATE TABLE fk_dual (id TEXT PRIMARY KEY, ref_a TEXT REFERENCES fk_ref(id), ref_b TEXT REFERENCES fk_ref(id));",
+                0,
+            )
+            driver.execute(null, "INSERT INTO fk_ref (id) VALUES ('valid');", 0)
+            // Inject a pre-existing violation on ref_a (rowid=1, parent=fk_ref, fkid=1) while ref_b is valid
+            driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+            driver.execute(null, "INSERT INTO fk_dual (id, ref_a, ref_b) VALUES ('row1', 'missing_a', 'valid');", 0)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+
+            val schemaBreakingSecondFk =
+                object : SqlSchema<QueryResult.Value<Unit>> {
+                    override val version: Long = currentVer + 1L
+
+                    override fun create(driver: SqlDriver): QueryResult.Value<Unit> = QueryResult.Unit
+
+                    override fun migrate(
+                        driver: SqlDriver,
+                        oldVersion: Long,
+                        newVersion: Long,
+                        vararg callbacks: AfterVersion,
+                    ): QueryResult.Value<Unit> {
+                        driver.execute(null, "UPDATE fk_dual SET ref_b = 'missing_b' WHERE id = 'row1';", 0)
+                        return QueryResult.Unit
+                    }
+                }
+
+            val err =
+                assertFailsWith<IllegalStateException> {
+                    migrationManager.applySchema(driver, db, schemaBreakingSecondFk)
+                }
+            assertTrue(err.message.orEmpty().contains("Foreign key violation"))
+            assertEquals(currentVer, migrationManager.getCurrentVersion(driver))
+        }
+    }
+
+    @Test
+    fun testMigratedV1ToV2CatalogSectionSchemaMatchesFreshV2Schema() {
+        fun queryCatalogSectionSignature(driver: JdbcSqliteDriver): Map<String, Set<String>> {
+            val columns =
+                driver.executeQuery(
+                    null,
+                    "PRAGMA table_info(catalog_section);",
+                    { cursor ->
+                        val rows = mutableSetOf<String>()
+                        while (cursor.next().value) {
+                            val name = cursor.getString(1).orEmpty()
+                            val type = cursor.getString(2).orEmpty().uppercase()
+                            val notNull = cursor.getLong(3) ?: 0L
+                            val dflt = cursor.getString(4).orEmpty()
+                            val pk = cursor.getLong(5) ?: 0L
+                            rows.add("$name|$type|$notNull|$dflt|$pk")
+                        }
+                        QueryResult.Value(rows.toSet())
+                    },
+                    0,
+                ).value
+
+            val fks =
+                driver.executeQuery(
+                    null,
+                    "PRAGMA foreign_key_list(catalog_section);",
+                    { cursor ->
+                        val rows = mutableSetOf<String>()
+                        while (cursor.next().value) {
+                            val table = cursor.getString(2).orEmpty()
+                            val from = cursor.getString(3).orEmpty()
+                            val to = cursor.getString(4).orEmpty()
+                            val onUpdate = cursor.getString(5).orEmpty().uppercase()
+                            val onDelete = cursor.getString(6).orEmpty().uppercase()
+                            rows.add("$table|$from|$to|$onUpdate|$onDelete")
+                        }
+                        QueryResult.Value(rows.toSet())
+                    },
+                    0,
+                ).value
+
+            val indexes =
+                driver.executeQuery(
+                    null,
+                    "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'catalog_section' AND name NOT LIKE 'sqlite_%';",
+                    { cursor ->
+                        val rows = mutableSetOf<String>()
+                        while (cursor.next().value) {
+                            cursor.getString(0)?.let { rows.add(it) }
+                        }
+                        QueryResult.Value(rows.toSet())
+                    },
+                    0,
+                ).value
+
+            val triggers =
+                driver.executeQuery(
+                    null,
+                    "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'catalog_section';",
+                    { cursor ->
+                        val rows = mutableSetOf<String>()
+                        while (cursor.next().value) {
+                            val name = cursor.getString(0).orEmpty()
+                            val normalizedSql = cursor.getString(1).orEmpty().replace(Regex("\\s+"), " ").trim()
+                            rows.add("$name|$normalizedSql")
+                        }
+                        QueryResult.Value(rows.toSet())
+                    },
+                    0,
+                ).value
+
+            return mapOf(
+                "columns" to columns,
+                "fks" to fks,
+                "indexes" to indexes,
+                "triggers" to triggers,
+            )
+        }
+
+        createInMemoryDriver().use { freshDriver ->
+            createInMemoryDriver().use { migratedDriver ->
+                migrationManager.migrateIfNeeded(freshDriver)
+
+                // Construct a full v1 database by downgrading catalog_section back to v1 and running migrateIfNeeded
+                OmnixDatabase.Schema.create(migratedDriver).value
+                migratedDriver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+                migratedDriver.execute(null, "DROP TRIGGER IF EXISTS trg_catalog_section_scope_insert;", 0)
+                migratedDriver.execute(null, "DROP TRIGGER IF EXISTS trg_catalog_section_scope_update;", 0)
+                migratedDriver.execute(null, "DROP INDEX IF EXISTS idx_catalog_section_country_group;", 0)
+                migratedDriver.execute(null, "ALTER TABLE catalog_section DROP COLUMN applies_to_all_countries;", 0)
+                migratedDriver.execute(null, "ALTER TABLE catalog_section DROP COLUMN country_group_id;", 0)
+                migratedDriver.execute(null, "PRAGMA user_version = 1;", 0)
+                migratedDriver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+
+                migrationManager.migrateIfNeeded(migratedDriver)
+
+                val freshSig = queryCatalogSectionSignature(freshDriver)
+                val migratedSig = queryCatalogSectionSignature(migratedDriver)
+
+                assertEquals(freshSig["columns"], migratedSig["columns"], "catalog_section columns must match fresh v2 schema")
+                assertEquals(freshSig["fks"], migratedSig["fks"], "catalog_section foreign keys must match fresh v2 schema")
+                assertEquals(freshSig["indexes"], migratedSig["indexes"], "catalog_section indexes must match fresh v2 schema")
+                assertEquals(freshSig["triggers"], migratedSig["triggers"], "catalog_section triggers must match fresh v2 schema")
+
+                // Also verify UPDATE trigger enforces scope exclusivity on migrated DB
+                migratedDriver.execute(null, "INSERT INTO category_schema (id, code, name) VALUES ('cat1', 'stamps', 'Stamps');", 0)
+                migratedDriver.execute(null, "INSERT INTO country (id, name) VALUES ('co1', 'Great Britain');", 0)
+                migratedDriver.execute(null, "INSERT INTO country_group (id, name) VALUES ('grp1', 'Commonwealth');", 0)
+                migratedDriver.execute(
+                    null,
+                    "INSERT INTO catalog_section (id, category_id, country_id, name, applies_to_all_countries) VALUES ('s1', 'cat1', 'co1', 'Era', 0);",
+                    0,
+                )
+                assertFailsWith<Exception> {
+                    migratedDriver.execute(
+                        null,
+                        "UPDATE catalog_section SET country_group_id = 'grp1' WHERE id = 's1';",
+                        0,
+                    )
+                }
+                assertFailsWith<Exception> {
+                    migratedDriver.execute(
+                        null,
+                        "UPDATE catalog_section SET applies_to_all_countries = 1 WHERE id = 's1';",
+                        0,
+                    )
+                }
+            }
         }
     }
 }

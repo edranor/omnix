@@ -67,6 +67,7 @@ fun main() {
             savedDatasetsRepository = savedDatasetsRepo,
             conditionsRepository = koinApp.koin.getOrNull(),
             storefrontRepository = koinApp.koin.getOrNull(),
+            countryGroupRepository = koinApp.koin.getOrNull(),
         )
     val importer = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)
 

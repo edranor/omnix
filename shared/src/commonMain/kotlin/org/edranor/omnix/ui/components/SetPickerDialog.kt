@@ -91,6 +91,7 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @param selectedSetId Currently selected set ID, or null if all sets are selected.
  * @param availableSections Candidate catalog sections for the active category and country.
  * @param availableCountries Candidate countries for scoping and filtering sets.
+ * @param availableCountryGroups Candidate country groups for resolving group-scoped sections.
  * @param sectionResolutionEngine Domain engine for mapping sets to catalog sections.
  * @param onSelectSet Callback invoked with the selected set, or null for "All Sets".
  * @param onDismissRequest Callback invoked when the user dismisses the dialog.
@@ -102,6 +103,7 @@ fun SetPickerDialog(
     selectedSetId: String?,
     availableSections: List<CatalogSectionModel> = emptyList(),
     availableCountries: List<CountryModel> = emptyList(),
+    availableCountryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     onSelectSet: (CollectibleSetModel?) -> Unit,
     onDismissRequest: () -> Unit,
@@ -130,11 +132,12 @@ fun SetPickerDialog(
         }
 
     val distinctSections =
-        remember(collectibleSets, availableSections, selectedCountryId) {
+        remember(collectibleSets, availableSections, availableCountryGroups, selectedCountryId) {
             if (availableSections.isNotEmpty()) {
+                val currentCountryId = selectedCountryId
                 val candidateSections =
-                    if (selectedCountryId != null) {
-                        availableSections.filter { it.countryId == null || it.countryId == selectedCountryId }
+                    if (currentCountryId != null) {
+                        availableSections.filter { it.appliesToCountry(currentCountryId, availableCountryGroups) }
                     } else {
                         availableSections
                     }
@@ -161,9 +164,9 @@ fun SetPickerDialog(
 
     // Map each set to its resolved section for filtering and badges
     val setsWithSection =
-        remember(collectibleSets, availableSections) {
+        remember(collectibleSets, availableSections, availableCountryGroups) {
             collectibleSets.map { set ->
-                val resolved = sectionResolutionEngine.resolveSectionForSet(set, availableSections)
+                val resolved = sectionResolutionEngine.resolveSectionForSet(set, availableSections, availableCountryGroups)
                 set to resolved
             }
         }

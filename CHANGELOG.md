@@ -5,6 +5,22 @@ All notable changes to Omnix will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **First-Class Country Group Section Scope (Schema v2)**: Added `country_group_id` (`ON DELETE SET NULL`), `applies_to_all_countries`, index `idx_catalog_section_country_group`, and scope exclusivity triggers (`trg_catalog_section_scope_insert`, `trg_catalog_section_scope_update`) to `catalog_section` with an automatic v1 → v2 SQLDelight migration (`1.sqm`). A single section can now be scoped to a Country Group (e.g., *British Commonwealth*) instead of duplicating one section per member country.
+- **Inline Country Group Creation & Scope Selector**: Updated the Section Inspector (`CreateEditSectionInspectorPane`) with explicit **All Countries**, **Country Group**, **Countries**, and **Unassigned** scope chips. Selecting multiple individual countries now offers inline Country Group creation (with duplicate-name validation) or optional per-country batch creation.
+- **Optional Cascade Delete for Country Groups**: Deleting a Country Group keeps its scoped sections as **Unassigned** (preserving existing item and set links) by default, with an optional confirmation checkbox to also delete the group's scoped sections and nested sub-sections.
+- **Country Group Export & Import Support**: Included `countryGroups` alongside `sections` (with parent-before-child ordering and parent ID remapping) in `JsonExporter` / `OmnixJsonImporter`, and preserved `country_group_id` in both standalone and embedded OCF importers (`tools/ocf_to_omnix.js`, `OcfScript.kt`).
+
+### Changed
+- **Section Precedence & Safe Temporal Reconciliation**: Enforced `Country > Country Group > All Countries` precedence (with child sub-sections taking precedence over parents) across `SectionResolutionEngine`, SQL reconciliation queries, sidebars, `SetSelectorChip`, and `PageCandidateSetsResolver`. Metadata-only section edits, group renames without membership changes, and child sub-section creation preserve manually placed or unassigned item links.
+- **Country Group Duplicate Validation & Query Operators**: Added inline and ViewModel case-insensitive duplicate validation for Country Group `name` and `code` in `CountryGroupsEditor` / `CountryGroupsViewModel`, included overlapping sub-group sections in `getCatalogSectionsByCountryGroupAndCategory`, and expanded `DynamicQueryBuilder` to support `IS NULL`, `IS NOT NULL`, `IN`, `NOT IN`, and pattern operators on `country_group` / `country_group_id` plus `IN` / `NOT IN` on `section` / `section_id`.
+- **Version Bump**: Set development version to `1.3.0-dev` in `gradle.properties`.
+
+### Fixed
+- **Migration Pre-Existing Foreign Key Hygiene**: Cleaned orphaned `inventory_item_financial` and `country_group_member` rows prior to post-migration foreign-key verification in `DatabaseMigrationManager`, and included `fkid` in violation fingerprints so new foreign-key errors on a second column of the same row are always detected.
+
 ## [1.2.0] - 2026-12-30
 
 ### Changed
@@ -52,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial stable release of Omnix.
 
+[Unreleased]: https://github.com/edranor/omnix/compare/v1.2.0...HEAD
 [1.2.0]: https://github.com/edranor/omnix/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/edranor/omnix/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/edranor/omnix/compare/v1.0.0...v1.0.1

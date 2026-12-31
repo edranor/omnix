@@ -336,7 +336,7 @@ fun InventoryListScreen(
                     countryGroups = viewState.countryGroups,
                     selectedCountryId = viewState.selectedCountryId,
                     selectedCountryGroupId = viewState.selectedCountryGroupId,
-                    catalogSections = viewState.catalogSections,
+                    catalogSections = viewState.allSections.ifEmpty { viewState.catalogSections },
                     selectedSectionId = viewState.selectedSectionId,
                 )
             },

@@ -1109,14 +1109,25 @@ object OcfScript {
                             : ((sec.countryId !== undefined && sec.countryId !== null && String(sec.countryId).trim() !== "")
                                 ? String(sec.countryId).trim()
                                 : (sCountryMeta ? sCountryMeta.id : null));
+                        var sCountryGroupIdVal = (sec.country_group_id !== undefined && sec.country_group_id !== null && String(sec.country_group_id).trim() !== "")
+                            ? String(sec.country_group_id).trim()
+                            : ((sec.countryGroupId !== undefined && sec.countryGroupId !== null && String(sec.countryGroupId).trim() !== "")
+                                ? String(sec.countryGroupId).trim()
+                                : null);
                         var sAppliesToAllVal = (sec.appliesToAllCountries !== undefined)
                             ? Boolean(sec.appliesToAllCountries)
-                            : ((sec.applies_to_all_countries !== undefined) ? Boolean(sec.applies_to_all_countries) : (!sCountryIdVal));
+                            : ((sec.applies_to_all_countries !== undefined)
+                                ? Boolean(sec.applies_to_all_countries)
+                                : (!sCountryIdVal && !sCountryGroupIdVal));
                         if (sAppliesToAllVal) {
                             sCountryIdVal = null;
+                            sCountryGroupIdVal = null;
+                        } else if (sCountryIdVal) {
+                            sCountryGroupIdVal = null;
                         }
 
-                        var secIdVal = sIdExplicit || ("sec_" + md5(sNameVal + "_" + (sCountryIdVal || "global") + "_" + sCatIdVal).substring(0, 8));
+                        var sScopeTagVal = sCountryIdVal || sCountryGroupIdVal || (sAppliesToAllVal ? "global" : "unassigned");
+                        var secIdVal = sIdExplicit || ("sec_" + md5(sNameVal + "_" + sScopeTagVal + "_" + sCatIdVal).substring(0, 8));
                         if (declaredSectionIds[secIdVal]) {
                             validationErrors.push("Section[" + vsIdx + "]: duplicate section id '" + secIdVal + "'");
                         }
@@ -1126,9 +1137,10 @@ object OcfScript {
                             name: sNameVal,
                             catId: sCatIdVal,
                             countryId: sCountryIdVal,
+                            countryGroupId: sCountryGroupIdVal,
                             appliesToAllCountries: sAppliesToAllVal
                         };
-                        declaredSectionsByLookup[(sNameVal + "_" + (sCountryIdVal || "global") + "_" + sCatIdVal).toLowerCase()] = secIdVal;
+                        declaredSectionsByLookup[(sNameVal + "_" + sScopeTagVal + "_" + sCatIdVal).toLowerCase()] = secIdVal;
 
                         var secTypeRaw = (sec.section_type !== undefined && sec.section_type !== null)
                             ? String(sec.section_type).trim()
@@ -1582,13 +1594,18 @@ object OcfScript {
                     var sCatId = sCat.toLowerCase().replace(/[^a-z0-9]/g, '_');
                     var regSectionCountry = s.country ? ensureCountryRegistered(s.country, s.country_code || s.countryCode, false) : null;
                     var sCountryId = s.country_id || s.countryId || (regSectionCountry ? regSectionCountry.id : null);
+                    var sCountryGroupId = s.country_group_id || s.countryGroupId || null;
                     var sAppliesToAll = (s.appliesToAllCountries !== undefined) ? Boolean(s.appliesToAllCountries) :
-                        ((s.applies_to_all_countries !== undefined) ? Boolean(s.applies_to_all_countries) : (!sCountryId));
+                        ((s.applies_to_all_countries !== undefined) ? Boolean(s.applies_to_all_countries) : (!sCountryId && !sCountryGroupId));
                     if (sAppliesToAll) {
                         sCountryId = null;
+                        sCountryGroupId = null;
+                    } else if (sCountryId) {
+                        sCountryGroupId = null;
                     }
-                    var secId = s.id ? String(s.id).trim() : ("sec_" + md5(s.name + "_" + (sCountryId || "global") + "_" + sCatId).substring(0, 8));
-                    var sLookupKey = (String(s.name).trim() + "_" + (sCountryId || "global") + "_" + sCatId).toLowerCase();
+                    var sScopeTag = sCountryId || sCountryGroupId || (sAppliesToAll ? "global" : "unassigned");
+                    var secId = s.id ? String(s.id).trim() : ("sec_" + md5(s.name + "_" + sScopeTag + "_" + sCatId).substring(0, 8));
+                    var sLookupKey = (String(s.name).trim() + "_" + sScopeTag + "_" + sCatId).toLowerCase();
                     sectionMap[sLookupKey] = secId;
 
                     var sStartDateStr = s.start_date || s.startDate || null;
@@ -1614,6 +1631,7 @@ object OcfScript {
                         "id": secId,
                         "categoryId": sCatId,
                         "countryId": sCountryId,
+                        "countryGroupId": sCountryGroupId,
                         "appliesToAllCountries": sAppliesToAll,
                         "parentSectionId": s.parent_section_id || s.parentSectionId || null,
                         "name": String(s.name).trim(),

@@ -203,19 +203,26 @@ fun CatalogNavigationSidebar(
                         country = country,
                         parsedFilter = parsedFilter,
                         allSections = allSections,
+                        countryGroups = countryGroups,
                         countrySectionCounts = sectionCountsByCountry[country.id].orEmpty(),
                         selectedCountryId = selectedCountryId,
                     )
                 }
             val countrySectionsMap =
                 matchingCountries.associate { country ->
-                    val countrySections =
-                        allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
-                            .sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
                     val counts =
                         sectionCountsByCountry[country.id]
                             ?: if (sectionCountsByCountry.isEmpty()) itemCountsBySection else emptyMap()
-                    val rawNodes = buildCountrySectionNodes(countrySections, counts, selectedSectionId)
+                    val effectiveSelectedSectionId = if (selectedCountryId == country.id) selectedSectionId else null
+                    val countrySections =
+                        sectionsForCountryBranch(
+                            countryId = country.id,
+                            allSections = allSections,
+                            countryGroups = countryGroups,
+                            countrySectionCounts = counts,
+                            effectiveSelectedSectionId = effectiveSelectedSectionId,
+                        )
+                    val rawNodes = buildCountrySectionNodes(countrySections, counts, effectiveSelectedSectionId)
                     val countryMatchesSelf = matchesCatalogCountrySelf(country, parsedFilter.countryQuery ?: trimmedFilter)
                     val filteredNodes = filterCatalogSectionNodes(rawNodes, parsedFilter, countryMatchesSelf)
                     country.id to filteredNodes
@@ -582,6 +589,7 @@ fun CatalogNavigationSidebar(
                                         country = country,
                                         parsedFilter = parsedFilter,
                                         allSections = allSections,
+                                        countryGroups = countryGroups,
                                         countrySectionCounts = sectionCountsByCountry[country.id].orEmpty(),
                                         selectedCountryId = selectedCountryId,
                                     )
@@ -619,21 +627,24 @@ fun CatalogNavigationSidebar(
                                     if (isGroupExpanded) {
                                         visibleGroupCountries.forEach { country ->
                                             val countryCount = itemCountsByCountry[country.id] ?: 0L
+                                            val countrySectionCounts =
+                                                sectionCountsByCountry[country.id]
+                                                    ?: if (sectionCountsByCountry.isEmpty()) itemCountsBySection else emptyMap()
+                                            val effectiveSelectedSectionId = if (selectedCountryId == country.id) selectedSectionId else null
                                             val countrySections =
-                                                allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
-                                                    .sortedWith(
-                                                        compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }),
-                                                    )
+                                                sectionsForCountryBranch(
+                                                    countryId = country.id,
+                                                    allSections = allSections,
+                                                    countryGroups = countryGroups,
+                                                    countrySectionCounts = countrySectionCounts,
+                                                    effectiveSelectedSectionId = effectiveSelectedSectionId,
+                                                )
                                             val isCountryExpanded =
                                                 if (isSearching) {
                                                     true
                                                 } else {
                                                     expandedCountries[country.id] ?: (selectedCountryId == country.id)
                                                 }
-
-                                            val countrySectionCounts =
-                                                sectionCountsByCountry[country.id]
-                                                    ?: if (sectionCountsByCountry.isEmpty()) itemCountsBySection else emptyMap()
 
                                             CatalogCountryTreeBranch(
                                                 country = country,
@@ -668,6 +679,7 @@ fun CatalogNavigationSidebar(
                                     country = country,
                                     parsedFilter = parsedFilter,
                                     allSections = allSections,
+                                    countryGroups = countryGroups,
                                     countrySectionCounts = sectionCountsByCountry[country.id].orEmpty(),
                                     selectedCountryId = selectedCountryId,
                                 )
@@ -676,19 +688,24 @@ fun CatalogNavigationSidebar(
 
                     visibleUngroupedCountries.forEach { country ->
                         val countryCount = itemCountsByCountry[country.id] ?: 0L
+                        val countrySectionCounts =
+                            sectionCountsByCountry[country.id]
+                                ?: if (sectionCountsByCountry.isEmpty()) itemCountsBySection else emptyMap()
+                        val effectiveSelectedSectionId = if (selectedCountryId == country.id) selectedSectionId else null
                         val countrySections =
-                            allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
-                                .sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
+                            sectionsForCountryBranch(
+                                countryId = country.id,
+                                allSections = allSections,
+                                countryGroups = countryGroups,
+                                countrySectionCounts = countrySectionCounts,
+                                effectiveSelectedSectionId = effectiveSelectedSectionId,
+                            )
                         val isCountryExpanded =
                             if (isSearching) {
                                 true
                             } else {
                                 expandedCountries[country.id] ?: (selectedCountryId == country.id)
                             }
-
-                        val countrySectionCounts =
-                            sectionCountsByCountry[country.id]
-                                ?: if (sectionCountsByCountry.isEmpty()) itemCountsBySection else emptyMap()
 
                         item(key = "country_${country.id}") {
                             CatalogCountryTreeBranch(
@@ -839,17 +856,34 @@ internal fun matchesCatalogCountry(
     country: CountryModel,
     filter: String,
     allSections: List<CatalogSectionModel>,
+    countryGroups: List<CountryGroupModel> = emptyList(),
     countrySectionCounts: Map<String, Long> = emptyMap(),
     selectedCountryId: String? = null,
 ): Boolean {
     val parsed = parseSidebarFilterQuery(filter)
-    return matchesCatalogCountry(country, parsed, allSections, countrySectionCounts, selectedCountryId)
+    return matchesCatalogCountry(country, parsed, allSections, countryGroups, countrySectionCounts, selectedCountryId)
 }
+
+private fun sectionsForCountryBranch(
+    countryId: String,
+    allSections: List<CatalogSectionModel>,
+    countryGroups: List<CountryGroupModel>,
+    countrySectionCounts: Map<String, Long>,
+    effectiveSelectedSectionId: String?,
+): List<CatalogSectionModel> =
+    allSections
+        .filter { sec ->
+            sec.appliesToCountry(countryId, countryGroups) ||
+                (countrySectionCounts[sec.id] ?: 0L) > 0L ||
+                sec.id == effectiveSelectedSectionId
+        }
+        .sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
 
 internal fun matchesCatalogCountry(
     country: CountryModel,
     parsedFilter: ParsedSidebarFilter,
     allSections: List<CatalogSectionModel>,
+    countryGroups: List<CountryGroupModel> = emptyList(),
     countrySectionCounts: Map<String, Long> = emptyMap(),
     selectedCountryId: String? = null,
 ): Boolean {
@@ -857,7 +891,10 @@ internal fun matchesCatalogCountry(
         val query = parsedFilter.rawQuery.trim()
         if (query.isBlank()) return true
         if (matchesCatalogCountrySelf(country, query)) return true
-        val cSections = allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
+        val cSections =
+            allSections.filter { sec ->
+                sec.appliesToCountry(country.id, countryGroups) || (countrySectionCounts[sec.id] ?: 0L) > 0L
+            }
         return cSections.any { sec ->
             val count = countrySectionCounts[sec.id] ?: 0L
             if (countrySectionCounts.isNotEmpty() && count == 0L && sec.countryId.isNullOrBlank()) {
@@ -883,7 +920,10 @@ internal fun matchesCatalogCountry(
         return true
     }
 
-    val cSections = allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
+    val cSections =
+        allSections.filter { sec ->
+            sec.appliesToCountry(country.id, countryGroups) || (countrySectionCounts[sec.id] ?: 0L) > 0L
+        }
     return cSections.any { sec ->
         val count = countrySectionCounts[sec.id] ?: 0L
         if (countrySectionCounts.isNotEmpty() && count == 0L && sec.countryId.isNullOrBlank()) {
@@ -1143,9 +1183,10 @@ private fun CatalogCountryTreeBranch(
     val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
 
     // Build hierarchical tree nodes: root sections with their child sub-sections
+    val effectiveSelectedSectionId = if (selectedCountryId == country.id) selectedSectionId else null
     val sectionNodes =
-        remember(countrySections, itemCountsBySection, selectedSectionId) {
-            buildCountrySectionNodes(countrySections, itemCountsBySection, selectedSectionId)
+        remember(countrySections, itemCountsBySection, effectiveSelectedSectionId) {
+            buildCountrySectionNodes(countrySections, itemCountsBySection, effectiveSelectedSectionId)
         }
 
     val visibleNodes =
@@ -1172,7 +1213,8 @@ private fun CatalogCountryTreeBranch(
             visibleNodes.forEach { node ->
                 val rootSection = node.section
                 val hasSubSections = node.children.isNotEmpty()
-                val hasSelectedChild = node.children.any { it.id == selectedSectionId }
+                val hasSelectedChild =
+                    selectedCountryId == country.id && node.children.any { it.id == selectedSectionId }
                 val isNodeExpanded =
                     if (isSearching || hasSelectedChild) {
                         true

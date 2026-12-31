@@ -88,8 +88,10 @@ import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
  * @param modifier Optional modifier for the component.
  * @param onNavigateToSets Optional callback to navigate to the Sets management screen.
  * @param countryId Optional active country identifier for filtering available sets.
+ * @param countryGroupId Optional active country group identifier for filtering available sets.
  * @param sectionId Optional active section identifier for filtering available sets.
  * @param availableSections Available catalog sections for resolving set sections.
+ * @param countryGroups Available country groups for resolving group-scoped sections.
  * @param sectionResolutionEngine Engine for resolving sections for sets.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,8 +107,10 @@ fun SetSelectorChip(
     modifier: Modifier = Modifier,
     onNavigateToSets: (() -> Unit)? = null,
     countryId: String? = null,
+    countryGroupId: String? = null,
     sectionId: String? = null,
     availableSections: List<CatalogSectionModel> = emptyList(),
+    countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
 ) {
     val currentSet =
@@ -117,16 +121,39 @@ fun SetSelectorChip(
     val isSetActive = currentSet != null
 
     val filteredSets =
-        remember(collectibleSets, countryId, sectionId, availableSections) {
+        remember(collectibleSets, countryId, countryGroupId, sectionId, availableSections, countryGroups) {
+            val groupMemberIds =
+                if (countryId == null && countryGroupId != null) {
+                    countryGroups.find { it.id == countryGroupId }?.memberCountryIds?.toSet().orEmpty()
+                } else {
+                    emptySet()
+                }
             collectibleSets.filter { set ->
                 val matchesCountry =
-                    countryId == null ||
-                        set.countryId == countryId ||
-                        (set.countryId == null && set.sectionId != null && availableSections.any { it.id == set.sectionId && it.countryId == countryId })
+                    when {
+                        countryId != null ->
+                            set.countryId == countryId ||
+                                (
+                                    set.countryId == null &&
+                                        set.sectionId != null &&
+                                        availableSections.any { it.id == set.sectionId && it.countryId == countryId }
+                                )
+                        countryGroupId != null ->
+                            set.countryId in groupMemberIds ||
+                                (
+                                    set.countryId == null &&
+                                        set.sectionId != null &&
+                                        availableSections.any {
+                                            it.id == set.sectionId &&
+                                                (it.effectiveCountryGroupId == countryGroupId || it.countryId in groupMemberIds)
+                                        }
+                                )
+                        else -> true
+                    }
                 val matchesSection =
                     sectionId == null ||
                         run {
-                            val resolved = sectionResolutionEngine.resolveSectionForSet(set, availableSections)
+                            val resolved = sectionResolutionEngine.resolveSectionForSet(set, availableSections, countryGroups)
                             resolved?.id == sectionId || set.sectionId == sectionId
                         }
                 matchesCountry && matchesSection
@@ -153,13 +180,13 @@ fun SetSelectorChip(
     val isGroupedBySection = sectionId == null && availableSections.isNotEmpty()
 
     val setsBySection =
-        remember(displayedSets, availableSections, isGroupedBySection) {
+        remember(displayedSets, availableSections, countryGroups, isGroupedBySection) {
             if (!isGroupedBySection) {
                 emptyMap()
             } else {
                 val map = mutableMapOf<CatalogSectionModel?, MutableList<CollectibleSetModel>>()
                 for (set in displayedSets) {
-                    val resolved = sectionResolutionEngine.resolveSectionForSet(set, availableSections)
+                    val resolved = sectionResolutionEngine.resolveSectionForSet(set, availableSections, countryGroups)
                     map.getOrPut(resolved) { mutableListOf() }.add(set)
                 }
                 val ordered = LinkedHashMap<CatalogSectionModel?, List<CollectibleSetModel>>()
@@ -465,6 +492,7 @@ fun SetSelectorChip(
                 collectibleSets = filteredSets,
                 selectedSetId = currentSet?.id,
                 availableSections = availableSections,
+                availableCountryGroups = countryGroups,
                 sectionResolutionEngine = sectionResolutionEngine,
                 onSelectSet = { set ->
                     if (onSelectSet != null) {

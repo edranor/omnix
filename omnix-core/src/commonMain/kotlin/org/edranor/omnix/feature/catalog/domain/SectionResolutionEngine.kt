@@ -17,6 +17,8 @@
 
 package org.edranor.omnix.feature.catalog.domain
 
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
+
 /**
  * Engine responsible for resolving a catalog section for a collectible set.
  *
@@ -32,11 +34,13 @@ class SectionResolutionEngine {
      *
      * @param set The collectible set to resolve a section for.
      * @param sections The candidate sections (typically ordered by sort_order, start_year, name).
+     * @param countryGroups Available country groups for resolving group-scoped sections.
      * @return The matched [CatalogSectionModel], or null if unassigned.
      */
     fun resolveSectionForSet(
         set: CollectibleSetModel,
         sections: List<CatalogSectionModel>,
+        countryGroups: List<CountryGroupModel> = emptyList(),
     ): CatalogSectionModel? {
         if (set.sectionId != null) {
             return sections.firstOrNull { it.id == set.sectionId }
@@ -44,12 +48,12 @@ class SectionResolutionEngine {
         val setYear = set.startYear ?: return null
         val sortedCandidates =
             sections.sortedWith(
-                compareBy<CatalogSectionModel> { if (it.countryId != null && it.countryId == set.countryId) 0 else 1 }
+                compareBy<CatalogSectionModel> { it.scopePrecedenceForCountry(set.countryId, countryGroups) }
                     .thenBy { if (it.parentSectionId.isNullOrBlank()) 1 else 0 },
             )
         return sortedCandidates.firstOrNull { section ->
             matchesCategory(section, set.categoryId) &&
-                matchesCountry(section, set.countryId) &&
+                matchesCountry(section, set.countryId, countryGroups) &&
                 isTemporalSection(section) &&
                 matchesDateRange(section, null, setYear)
         }
@@ -60,24 +64,27 @@ class SectionResolutionEngine {
      *
      * @param item The reference item to resolve a section for.
      * @param sections Candidate sections.
+     * @param countryGroups Available country groups for resolving group-scoped sections.
      * @return The matched [CatalogSectionModel], or null if unassigned.
      */
     fun resolveSectionForItem(
         item: ReferenceItemModel,
         sections: List<CatalogSectionModel>,
+        countryGroups: List<CountryGroupModel> = emptyList(),
     ): CatalogSectionModel? {
         if (item.sectionId != null) {
             return sections.firstOrNull { it.id == item.sectionId }
         }
         val itemYear = item.issueDateNum?.let { it / 10000 } ?: item.issueYear ?: return null
+        val itemCountryId = item.countryId?.value
         val sortedCandidates =
             sections.sortedWith(
-                compareBy<CatalogSectionModel> { if (it.countryId != null && it.countryId == item.countryId?.value) 0 else 1 }
+                compareBy<CatalogSectionModel> { it.scopePrecedenceForCountry(itemCountryId, countryGroups) }
                     .thenBy { if (it.parentSectionId.isNullOrBlank()) 1 else 0 },
             )
         return sortedCandidates.firstOrNull { section ->
             matchesCategory(section, item.categoryId?.value) &&
-                matchesCountry(section, item.countryId?.value) &&
+                matchesCountry(section, itemCountryId, countryGroups) &&
                 isTemporalSection(section) &&
                 matchesDateRange(section, item.issueDateNum, itemYear)
         }
@@ -94,11 +101,11 @@ class SectionResolutionEngine {
     private fun matchesCountry(
         section: CatalogSectionModel,
         countryId: String?,
+        countryGroups: List<CountryGroupModel>,
     ): Boolean {
+        if (section.isUnassigned) return false
         if (countryId == null || section.appliesToAllCountries) return true
-        if (section.countryId == null && section.countryIds.isEmpty()) return true
-        if (section.countryId != null && countryId == section.countryId) return true
-        return section.countryIds.contains(countryId)
+        return section.appliesToCountry(countryId, countryGroups)
     }
 
     private fun isTemporalSection(section: CatalogSectionModel): Boolean {
@@ -117,7 +124,8 @@ class SectionResolutionEngine {
             val endNum =
                 section.effectiveEndDateNum ?: section.endDateNum
                     ?: section.endYear?.let { if (it in 1000..9999) it * 10000 + 1231 else null }
-            return (startNum == null || itemDateNum >= startNum) &&
+            return (startNum != null || endNum != null) &&
+                (startNum == null || itemDateNum >= startNum) &&
                 (endNum == null || itemDateNum <= endNum)
         }
         val start =
@@ -138,12 +146,14 @@ class SectionResolutionEngine {
      *
      * @param sets The collectible sets to group.
      * @param sections The available sections.
+     * @param countryGroups Available country groups for resolving group-scoped sections.
      * @return A map from [CatalogSectionModel] (or null for ungrouped sets) to list of sets.
      */
     fun groupSetsBySection(
         sets: List<CollectibleSetModel>,
         sections: List<CatalogSectionModel>,
+        countryGroups: List<CountryGroupModel> = emptyList(),
     ): Map<CatalogSectionModel?, List<CollectibleSetModel>> {
-        return sets.groupBy { set -> resolveSectionForSet(set, sections) }
+        return sets.groupBy { set -> resolveSectionForSet(set, sections, countryGroups) }
     }
 }

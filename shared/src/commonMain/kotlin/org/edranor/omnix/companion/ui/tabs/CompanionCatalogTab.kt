@@ -188,7 +188,7 @@ fun CompanionCatalogTab(
             if (state.allSections.isNotEmpty()) state.allSections else state.catalogSections
         }
     val filteredSets =
-        remember(collectibleSets, state.selectedCountryId, state.selectedSectionId, sectionsForResolution) {
+        remember(collectibleSets, state.selectedCountryId, state.selectedSectionId, sectionsForResolution, state.countryGroups) {
             collectibleSets.filter { set ->
                 val matchesCountry =
                     state.selectedCountryId == null ||
@@ -203,7 +203,7 @@ fun CompanionCatalogTab(
                 val matchesSection =
                     state.selectedSectionId == null ||
                         run {
-                            val resolved = sectionResolutionEngine.resolveSectionForSet(set, sectionsForResolution)
+                            val resolved = sectionResolutionEngine.resolveSectionForSet(set, sectionsForResolution, state.countryGroups)
                             resolved?.id == state.selectedSectionId || set.sectionId == state.selectedSectionId
                         }
                 matchesCountry && matchesSection

@@ -675,4 +675,59 @@ class SetSelectorChipTest {
         assertEquals("", removeSetFilter("set_id:\"set-arms-123\"", armsSet))
         assertEquals("year:1951", removeSetFilter("year:1951 AND set:\"KGVI - Arms\"", armsSet))
     }
+
+    @Test
+    fun testSetSelectorChip_groupsSetsUnderGroupScopedSectionAndFiltersByCountryGroup() {
+        val commonwealth =
+            org.edranor.omnix.feature.referencedata.domain.CountryGroupModel(
+                id = "grp_cw",
+                name = "British Commonwealth",
+                memberCountryIds = listOf("co_gb"),
+            )
+        val groupKgvi =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                id = "sec_cw_kgvi",
+                categoryId = "cat-1",
+                name = "King George VI",
+                startYear = 1936L,
+                endYear = 1952L,
+                countryGroupId = "grp_cw",
+            )
+        val gbSet =
+            CollectibleSetModel(
+                id = "set-gb-1940",
+                categoryId = "cat-1",
+                countryId = "co_gb",
+                name = "1940 Stamp Centenary",
+                startYear = 1940L,
+                memberItemsCount = 6,
+            )
+        val usSet =
+            CollectibleSetModel(
+                id = "set-us-1940",
+                categoryId = "cat-1",
+                countryId = "co_us",
+                name = "1940 Famous Americans",
+                startYear = 1940L,
+                memberItemsCount = 35,
+            )
+
+        composeTestRule.setContent {
+            SetSelectorChip(
+                collectibleSets = listOf(gbSet, usSet),
+                searchQuery = "",
+                countryGroupId = "grp_cw",
+                availableSections = listOf(groupKgvi),
+                countryGroups = listOf(commonwealth),
+            )
+        }
+
+        composeTestRule.onNodeWithText("All Sets").performClick()
+        composeTestRule.waitForIdle()
+
+        // GB set should group under the group-scoped King George VI section header, and US set should be filtered out
+        composeTestRule.onNodeWithText("King George VI (1936–1952)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1940 Stamp Centenary").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1940 Famous Americans").assertDoesNotExist()
+    }
 }

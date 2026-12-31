@@ -66,6 +66,7 @@ import org.edranor.omnix.ui.components.DesktopInspectorHeader
  * @param countries List of all available countries.
  * @param editingGroup Country group model currently being edited, or null.
  * @param deletingGroup Country group pending deletion, or null.
+ * @param deletingGroupSectionCount Number of catalog sections scoped to [deletingGroup].
  * @param isAdding Whether the add group dialog is visible.
  * @param appError Optional error message to display in a dialog.
  * @param onSetAdding Callback to toggle the adding state.
@@ -83,12 +84,13 @@ fun CountryGroupsEditor(
     countries: List<CountryModel>,
     editingGroup: CountryGroupModel?,
     deletingGroup: CountryGroupModel?,
+    deletingGroupSectionCount: Int = 0,
     isAdding: Boolean,
     appError: String?,
     onSetAdding: (Boolean) -> Unit,
     onSetEditing: (CountryGroupModel?) -> Unit,
     onAttemptDelete: (CountryGroupModel) -> Unit,
-    onConfirmDelete: () -> Unit,
+    onConfirmDelete: (deleteScopedSections: Boolean) -> Unit,
     onCancelDelete: () -> Unit,
     onSave: (CountryGroupModel) -> Unit,
     onClearError: () -> Unit,
@@ -125,6 +127,7 @@ fun CountryGroupsEditor(
                 {
                     CountryGroupInspectorPane(
                         initialGroup = editingGroup,
+                        existingGroups = groups,
                         countries = countries,
                         onDismissRequest = {
                             onSetAdding(false)
@@ -144,16 +147,45 @@ fun CountryGroupsEditor(
             },
         dialogContent = {
             if (deletingGroup != null) {
+                var deleteScopedSections by remember(deletingGroup) { mutableStateOf(false) }
+                val sectionWord = if (deletingGroupSectionCount == 1) "section" else "sections"
                 AlertDialog(
                     onDismissRequest = onCancelDelete,
                     title = { Text("Delete Country Group") },
                     text = {
-                        Text(
-                            "Are you sure you want to delete '${deletingGroup.name}'? Existing sections linked to this group will no longer resolve through it.",
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                if (deletingGroupSectionCount > 0) {
+                                    "Are you sure you want to delete '${deletingGroup.name}'? " +
+                                        "$deletingGroupSectionCount catalog $sectionWord are scoped to this group and " +
+                                        "will become unassigned (existing item links will be kept)."
+                                } else {
+                                    "Are you sure you want to delete '${deletingGroup.name}'?"
+                                },
+                            )
+                            if (deletingGroupSectionCount > 0) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable { deleteScopedSections = !deleteScopedSections },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = deleteScopedSections,
+                                        onCheckedChange = { deleteScopedSections = it },
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Also delete the $deletingGroupSectionCount $sectionWord scoped to this group (and any nested sub-sections)",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                            }
+                        }
                     },
                     confirmButton = {
-                        Button(onClick = onConfirmDelete) { Text("Delete") }
+                        Button(onClick = { onConfirmDelete(deleteScopedSections) }) { Text("Delete") }
                     },
                     dismissButton = {
                         TextButton(onClick = onCancelDelete) { Text("Cancel") }
@@ -178,6 +210,7 @@ fun CountryGroupsEditor(
 @Composable
 private fun CountryGroupInspectorPane(
     initialGroup: CountryGroupModel?,
+    existingGroups: List<CountryGroupModel>,
     countries: List<CountryModel>,
     onDismissRequest: () -> Unit,
     onSave: (CountryGroupModel) -> Unit,
@@ -193,6 +226,23 @@ private fun CountryGroupInspectorPane(
         mutableStateOf(initialGroup?.memberCountryIds?.toSet() ?: emptySet())
     }
     var countrySearchQuery by remember { mutableStateOf("") }
+
+    val trimmedName = name.trim()
+    val trimmedCode = code.trim()
+    val isDuplicateName =
+        remember(trimmedName, existingGroups, initialGroup) {
+            trimmedName.isNotEmpty() &&
+                existingGroups.any {
+                    it.id != initialGroup?.id && it.name.trim().equals(trimmedName, ignoreCase = true)
+                }
+        }
+    val isDuplicateCode =
+        remember(trimmedCode, existingGroups, initialGroup) {
+            trimmedCode.isNotEmpty() &&
+                existingGroups.any {
+                    it.id != initialGroup?.id && it.code?.trim().equals(trimmedCode, ignoreCase = true)
+                }
+        }
 
     val filteredCountries =
         remember(countries, countrySearchQuery, showOnlySelected, selectedCountryIds) {
@@ -253,6 +303,13 @@ private fun CountryGroupInspectorPane(
                     onValueChange = { name = it },
                     placeholder = "e.g. British Commonwealth",
                 )
+                if (isDuplicateName) {
+                    Text(
+                        text = "A country group with this name already exists.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
 
                 DesktopFormField(
                     label = "Display Name (Short Name)",
@@ -267,6 +324,13 @@ private fun CountryGroupInspectorPane(
                     onValueChange = { code = it },
                     placeholder = "e.g. CW",
                 )
+                if (isDuplicateCode) {
+                    Text(
+                        text = "A country group with this code already exists.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
 
                 DesktopFormField(
                     label = "Description (Optional)",
@@ -401,7 +465,7 @@ private fun CountryGroupInspectorPane(
             },
             onDelete = onDelete,
             saveText = if (initialGroup == null) "Create Group" else "Save Changes",
-            saveEnabled = name.isNotBlank(),
+            saveEnabled = trimmedName.isNotEmpty() && !isDuplicateName && !isDuplicateCode,
         )
     }
 }

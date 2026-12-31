@@ -171,8 +171,10 @@ fun InventoryTopAppBar(
                         onSetSearchQuery = onSetSearchQuery,
                         onNavigateToSets = onNavigateToSets,
                         countryId = selectedCountryId,
+                        countryGroupId = selectedCountryGroupId,
                         sectionId = selectedSectionId,
                         availableSections = catalogSections,
+                        countryGroups = countryGroups,
                         sectionResolutionEngine = sectionResolutionEngine,
                     )
                 }

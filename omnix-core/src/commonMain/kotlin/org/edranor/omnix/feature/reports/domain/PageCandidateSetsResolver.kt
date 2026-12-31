@@ -22,6 +22,7 @@ package org.edranor.omnix.feature.reports.domain
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 
 /**
@@ -43,6 +44,7 @@ object PageCandidateSetsResolver {
      * @param sectionId Scoped section ID from the page set.
      * @param catalogSections Available catalog sections for resolution.
      * @param countries Available country models for name and code resolution.
+     * @param countryGroups Available country groups for resolving group-scoped sections.
      * @param sectionResolutionEngine Engine for dynamic section resolution.
      * @return Filtered candidate sets ordered by name, or all sets if no scoped criteria matched.
      */
@@ -52,6 +54,7 @@ object PageCandidateSetsResolver {
         sectionId: String?,
         catalogSections: List<CatalogSectionModel> = emptyList(),
         countries: List<CountryModel> = emptyList(),
+        countryGroups: List<CountryGroupModel> = emptyList(),
         sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     ): List<CollectibleSetModel> {
         val targetCountryId = countryId?.takeIf { it.isNotBlank() }
@@ -75,93 +78,27 @@ object PageCandidateSetsResolver {
         val filtered =
             collectibleSets.filter { itemSet ->
                 val matchesCountry =
-                    if (targetCountryId == null) {
-                        true
-                    } else {
-                        val matchesDirectId = itemSet.countryId == targetCountryId
-                        val matchesCountryName =
-                            targetCountry != null && (
-                                itemSet.countryName.equals(targetCountry.name, ignoreCase = true) ||
-                                    itemSet.countryName.equals(targetCountry.displayName, ignoreCase = true) ||
-                                    itemSet.countryDisplayName.equals(targetCountry.displayName, ignoreCase = true) ||
-                                    itemSet.countryDisplayName.equals(targetCountry.name, ignoreCase = true) ||
-                                    (targetCountry.code != null && itemSet.countryCode.equals(targetCountry.code, ignoreCase = true)) ||
-                                    (
-                                        targetCountry.effectiveDisplayName.isNotBlank() &&
-                                            itemSet.countryName?.contains(targetCountry.effectiveDisplayName, ignoreCase = true) == true
-                                    ) ||
-                                    (
-                                        itemSet.countryName != null &&
-                                            targetCountry.name.contains(itemSet.countryName, ignoreCase = true)
-                                    )
-                            )
-                        val matchesCountryViaSection =
-                            itemSet.countryId == null && itemSet.sectionId != null &&
-                                catalogSections.any { it.id == itemSet.sectionId && (it.countryId == targetCountryId || it.countryIds.contains(targetCountryId)) }
-
-                        val matchesCountryViaResolvedSection =
-                            if (itemSet.countryId == null) {
-                                val resolvedSec = sectionResolutionEngine.resolveSectionForSet(itemSet, catalogSections)
-                                resolvedSec != null && (resolvedSec.countryId == targetCountryId || resolvedSec.countryIds.contains(targetCountryId))
-                            } else {
-                                false
-                            }
-
-                        matchesDirectId || matchesCountryName || matchesCountryViaSection || matchesCountryViaResolvedSection
-                    }
-
+                    targetCountryId == null ||
+                        matchesCountryScope(
+                            itemSet = itemSet,
+                            targetCountryId = targetCountryId,
+                            targetCountry = targetCountry,
+                            catalogSections = catalogSections,
+                            countryGroups = countryGroups,
+                            sectionResolutionEngine = sectionResolutionEngine,
+                        )
                 val matchesSection =
-                    if (targetSectionId == null) {
-                        true
-                    } else {
-                        // 1. Direct section ID match (including child subsections)
-                        val matchesDirectSectionId = itemSet.sectionId != null && targetSectionIds.contains(itemSet.sectionId)
-
-                        // 2. Dynamic section resolution via SectionResolutionEngine
-                        val resolvedSection =
-                            if (itemSet.sectionId != null) {
-                                catalogSections.find { it.id == itemSet.sectionId }
-                            } else {
-                                sectionResolutionEngine.resolveSectionForSet(itemSet, catalogSections)
-                            }
-                        val matchesResolvedSection =
-                            resolvedSection != null && (targetSectionIds.contains(resolvedSection.id) || resolvedSection.id == targetSectionId)
-
-                        // 3. Section name match
-                        val matchesSectionName =
-                            targetSection != null && (
-                                itemSet.sectionName.equals(targetSection.name, ignoreCase = true) ||
-                                    itemSet.sectionName.equals(targetSection.displayName, ignoreCase = true) ||
-                                    itemSet.sectionDisplayName.equals(targetSection.displayName, ignoreCase = true) ||
-                                    itemSet.sectionDisplayName.equals(targetSection.name, ignoreCase = true)
-                            )
-
-                        // 4. Set name contains section name or child section name
-                        val matchesSetName =
-                            targetSection != null && (
-                                itemSet.name.contains(targetSection.name, ignoreCase = true) ||
-                                    (targetSection.displayName != null && itemSet.name.contains(targetSection.displayName, ignoreCase = true)) ||
-                                    childSectionIds.any { childId ->
-                                        catalogSections.find { it.id == childId }?.name?.let { childName ->
-                                            itemSet.name.contains(childName, ignoreCase = true)
-                                        } == true
-                                    }
-                            )
-
-                        // 5. Temporal date range overlap
-                        val matchesTemporal =
-                            if (targetSection != null && (targetSection.startYear != null || targetSection.endYear != null)) {
-                                val sYear = itemSet.startYear
-                                val secStart = targetSection.startYear ?: Long.MIN_VALUE
-                                val secEnd = targetSection.endYear ?: Long.MAX_VALUE
-                                sYear != null && sYear in secStart..secEnd
-                            } else {
-                                false
-                            }
-
-                        matchesDirectSectionId || matchesResolvedSection || matchesSectionName || matchesSetName || matchesTemporal
-                    }
-
+                    targetSectionId == null ||
+                        matchesSectionScope(
+                            itemSet = itemSet,
+                            targetSectionId = targetSectionId,
+                            targetSection = targetSection,
+                            targetSectionIds = targetSectionIds,
+                            childSectionIds = childSectionIds,
+                            catalogSections = catalogSections,
+                            countryGroups = countryGroups,
+                            sectionResolutionEngine = sectionResolutionEngine,
+                        )
                 matchesCountry && matchesSection
             }
 
@@ -170,5 +107,104 @@ object PageCandidateSetsResolver {
         } else {
             collectibleSets.sortedBy { it.name.lowercase() }
         }
+    }
+
+    private fun matchesCountryScope(
+        itemSet: CollectibleSetModel,
+        targetCountryId: String,
+        targetCountry: CountryModel?,
+        catalogSections: List<CatalogSectionModel>,
+        countryGroups: List<CountryGroupModel>,
+        sectionResolutionEngine: SectionResolutionEngine,
+    ): Boolean {
+        val matchesDirectId = itemSet.countryId == targetCountryId
+        val matchesCountryName =
+            targetCountry != null && (
+                itemSet.countryName.equals(targetCountry.name, ignoreCase = true) ||
+                    itemSet.countryName.equals(targetCountry.displayName, ignoreCase = true) ||
+                    itemSet.countryDisplayName.equals(targetCountry.displayName, ignoreCase = true) ||
+                    itemSet.countryDisplayName.equals(targetCountry.name, ignoreCase = true) ||
+                    (targetCountry.code != null && itemSet.countryCode.equals(targetCountry.code, ignoreCase = true)) ||
+                    (
+                        targetCountry.effectiveDisplayName.isNotBlank() &&
+                            itemSet.countryName?.contains(targetCountry.effectiveDisplayName, ignoreCase = true) == true
+                    ) ||
+                    (
+                        itemSet.countryName != null &&
+                            targetCountry.name.contains(itemSet.countryName, ignoreCase = true)
+                    )
+            )
+        val matchesCountryViaSection =
+            itemSet.countryId == null && itemSet.sectionId != null &&
+                catalogSections.any {
+                    it.id == itemSet.sectionId &&
+                        !it.appliesToAllCountries &&
+                        it.appliesToCountry(targetCountryId, countryGroups)
+                }
+
+        val matchesCountryViaResolvedSection =
+            if (itemSet.countryId == null) {
+                val resolvedSec = sectionResolutionEngine.resolveSectionForSet(itemSet, catalogSections, countryGroups)
+                resolvedSec != null &&
+                    !resolvedSec.appliesToAllCountries &&
+                    resolvedSec.appliesToCountry(targetCountryId, countryGroups)
+            } else {
+                false
+            }
+
+        return matchesDirectId || matchesCountryName || matchesCountryViaSection || matchesCountryViaResolvedSection
+    }
+
+    @Suppress("LongParameterList")
+    private fun matchesSectionScope(
+        itemSet: CollectibleSetModel,
+        targetSectionId: String,
+        targetSection: CatalogSectionModel?,
+        targetSectionIds: Set<String>,
+        childSectionIds: Set<String>,
+        catalogSections: List<CatalogSectionModel>,
+        countryGroups: List<CountryGroupModel>,
+        sectionResolutionEngine: SectionResolutionEngine,
+    ): Boolean {
+        val matchesDirectSectionId = itemSet.sectionId != null && targetSectionIds.contains(itemSet.sectionId)
+        val resolvedSection =
+            if (itemSet.sectionId != null) {
+                catalogSections.find { it.id == itemSet.sectionId }
+            } else {
+                sectionResolutionEngine.resolveSectionForSet(itemSet, catalogSections, countryGroups)
+            }
+        val matchesResolvedSection =
+            resolvedSection != null && (targetSectionIds.contains(resolvedSection.id) || resolvedSection.id == targetSectionId)
+
+        val matchesSectionName =
+            targetSection != null && (
+                itemSet.sectionName.equals(targetSection.name, ignoreCase = true) ||
+                    itemSet.sectionName.equals(targetSection.displayName, ignoreCase = true) ||
+                    itemSet.sectionDisplayName.equals(targetSection.displayName, ignoreCase = true) ||
+                    itemSet.sectionDisplayName.equals(targetSection.name, ignoreCase = true)
+            )
+
+        val matchesSetName =
+            targetSection != null && (
+                itemSet.name.contains(targetSection.name, ignoreCase = true) ||
+                    (targetSection.displayName != null && itemSet.name.contains(targetSection.displayName, ignoreCase = true)) ||
+                    childSectionIds.any { childId ->
+                        catalogSections.find { it.id == childId }?.name?.let { childName ->
+                            itemSet.name.contains(childName, ignoreCase = true)
+                        } == true
+                    }
+            )
+
+        val matchesTemporal =
+            if (targetSection != null && (targetSection.startYear != null || targetSection.endYear != null)) {
+                val sYear = itemSet.startYear
+                val secStart = targetSection.startYear ?: Long.MIN_VALUE
+                val secEnd = targetSection.endYear ?: Long.MAX_VALUE
+                sYear != null && sYear in secStart..secEnd
+            } else {
+                false
+            }
+
+        return matchesDirectSectionId || matchesResolvedSection || matchesSectionName || matchesSetName || matchesTemporal
     }
 }

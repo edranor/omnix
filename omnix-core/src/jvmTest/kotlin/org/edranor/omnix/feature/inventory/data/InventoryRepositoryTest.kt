@@ -1597,6 +1597,8 @@ class InventoryRepositoryTest {
                 sort_order = 0L,
                 section_type = "TEMPORAL",
                 description = null,
+                country_group_id = null,
+                applies_to_all_countries = 0L,
             )
             database.collectiblesQueries.insertReferenceItemWithSection(
                 id = "ref_1",

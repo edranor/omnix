@@ -823,6 +823,7 @@ class AppOrchestrator(
                             conditionsRepository = getOrNull(),
                             storefrontRepository = getOrNull(),
                             valuationRepository = getOrNull(),
+                            countryGroupRepository = getOrNull(),
                         ),
                     )
                 val server =

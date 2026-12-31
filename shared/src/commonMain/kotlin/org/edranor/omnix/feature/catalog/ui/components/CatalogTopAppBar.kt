@@ -208,8 +208,10 @@ fun CatalogTopAppBar(
                     onShowSaveSet = onShowBulkAddToSetDialog,
                     onNavigateToSets = onNavigateToSets,
                     countryId = selectedCountryId,
+                    countryGroupId = selectedCountryGroupId,
                     sectionId = selectedSectionId,
                     availableSections = catalogSections,
+                    countryGroups = countryGroups,
                     sectionResolutionEngine = sectionResolutionEngine,
                     modifier = Modifier.padding(end = 4.dp),
                 )

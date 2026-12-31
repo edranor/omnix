@@ -1421,6 +1421,8 @@ class ItemDetailsViewModelTest {
                 sort_order = 1L,
                 section_type = "TEMPORAL",
                 description = "UK Definitives",
+                country_group_id = null,
+                applies_to_all_countries = 0L,
             )
 
             val item =

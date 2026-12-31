@@ -657,12 +657,15 @@ fun ReferenceDataScreen(
                             countries = countries,
                             editingGroup = state.editingGroup,
                             deletingGroup = state.deletingGroup,
+                            deletingGroupSectionCount = state.deletingGroupSectionCount,
                             isAdding = state.isAddingGroup,
                             appError = state.appError,
                             onSetAdding = { vm.processIntent(CountryGroupsViewModel.Intent.SetAddingGroup(it)) },
                             onSetEditing = { vm.processIntent(CountryGroupsViewModel.Intent.SetEditingGroup(it)) },
                             onAttemptDelete = { vm.processIntent(CountryGroupsViewModel.Intent.AttemptDeleteGroup(it)) },
-                            onConfirmDelete = { vm.processIntent(CountryGroupsViewModel.Intent.ConfirmDeleteGroup) },
+                            onConfirmDelete = { deleteScopedSections ->
+                                vm.processIntent(CountryGroupsViewModel.Intent.ConfirmDeleteGroup(deleteScopedSections))
+                            },
                             onCancelDelete = { vm.processIntent(CountryGroupsViewModel.Intent.CancelDeleteGroup) },
                             onSave = { vm.processIntent(CountryGroupsViewModel.Intent.SaveGroup(it)) },
                             onClearError = { vm.processIntent(CountryGroupsViewModel.Intent.ClearError) },

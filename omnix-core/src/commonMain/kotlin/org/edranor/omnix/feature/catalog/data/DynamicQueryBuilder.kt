@@ -722,6 +722,32 @@ class DynamicQueryBuilder(
             upperOp == "IS NOT NULL" -> {
                 sql.append("($targetSectionId IS NOT NULL)")
             }
+            upperOp == "IN" && value is List<*> -> {
+                val items = value.filterNotNull()
+                if (items.isEmpty()) {
+                    sql.append("0")
+                } else {
+                    sql.append("(")
+                    items.forEachIndexed { idx, item ->
+                        if (idx > 0) sql.append(" OR ")
+                        buildSectionSingleCondition(targetSectionId, targetSectionName, isId, item)
+                    }
+                    sql.append(")")
+                }
+            }
+            upperOp == "NOT IN" && value is List<*> -> {
+                val items = value.filterNotNull()
+                if (items.isEmpty()) {
+                    sql.append("1=1")
+                } else {
+                    sql.append("NOT (")
+                    items.forEachIndexed { idx, item ->
+                        if (idx > 0) sql.append(" OR ")
+                        buildSectionSingleCondition(targetSectionId, targetSectionName, isId, item)
+                    }
+                    sql.append(")")
+                }
+            }
             upperOp == "!=" || upperOp == "<>" -> {
                 sql.append("NOT ")
                 buildSectionSingleCondition(targetSectionId, targetSectionName, isId, value)
@@ -769,7 +795,12 @@ class DynamicQueryBuilder(
                 "  ($targetDateNum IS NULL AND COALESCE(cs.effective_start_date_num / 10000, cs.start_year) IS NOT NULL AND $targetYear >= COALESCE(cs.effective_start_date_num / 10000, cs.start_year) " +
                 "   AND (COALESCE(cs.effective_end_date_num / 10000, cs.end_year) IS NULL OR $targetYear <= COALESCE(cs.effective_end_date_num / 10000, cs.end_year)))" +
                 ") " +
-                "AND (cs.country_id IS NULL OR $targetCountryId IS NULL OR cs.country_id = $targetCountryId))))",
+                "AND (" +
+                "  cs.applies_to_all_countries = 1 " +
+                "  OR ($targetCountryId IS NOT NULL AND cs.country_id = $targetCountryId) " +
+                "  OR ($targetCountryId IS NOT NULL AND cs.country_group_id IS NOT NULL AND EXISTS (" +
+                "      SELECT 1 FROM country_group_member cgm WHERE cgm.group_id = cs.country_group_id AND cgm.country_id = $targetCountryId))" +
+                "))))",
         )
         binds.add(value)
         binds.add(value)
@@ -799,22 +830,84 @@ class DynamicQueryBuilder(
             } else {
                 "country_id"
             }
-        val isNegated = operator == "!=" || operator == "<>" || operator.equals("NOT LIKE", ignoreCase = true)
-        val notClause = if (isNegated) " NOT" else ""
-        val subquery =
-            if (isId) {
-                "SELECT country_id FROM country_group_member WHERE group_id = ?"
-            } else {
-                "SELECT cgm.country_id FROM country_group_member cgm JOIN country_group cg ON cgm.group_id = cg.id WHERE cg.name = ? OR cg.display_name = ?"
+        val upperOp = operator.uppercase()
+
+        when {
+            upperOp == "IS NULL" -> {
+                sql.append("($targetCountryId IS NULL OR $targetCountryId NOT IN (SELECT country_id FROM country_group_member))")
             }
-        if (isNegated) {
-            sql.append("($targetCountryId$notClause IN ($subquery) OR $targetCountryId IS NULL)")
-        } else {
-            sql.append("$targetCountryId IN ($subquery)")
-        }
-        binds.add(value)
-        if (!isId) {
-            binds.add(value)
+            upperOp == "IS NOT NULL" -> {
+                sql.append("$targetCountryId IN (SELECT country_id FROM country_group_member)")
+            }
+            (upperOp == "IN" || upperOp == "NOT IN") && value is List<*> -> {
+                val items = value.filterNotNull()
+                val isNotIn = upperOp == "NOT IN"
+                if (items.isEmpty()) {
+                    sql.append(if (isNotIn) "1=1" else "0")
+                } else {
+                    val placeholders = items.joinToString(", ") { "?" }
+                    val subquery =
+                        if (isId) {
+                            "SELECT country_id FROM country_group_member WHERE group_id IN ($placeholders)"
+                        } else {
+                            "SELECT cgm.country_id FROM country_group_member cgm JOIN country_group cg ON cgm.group_id = cg.id WHERE cg.name IN ($placeholders) OR cg.display_name IN ($placeholders)"
+                        }
+                    if (isNotIn) {
+                        sql.append("($targetCountryId NOT IN ($subquery) OR $targetCountryId IS NULL)")
+                    } else {
+                        sql.append("$targetCountryId IN ($subquery)")
+                    }
+                    binds.addAll(items)
+                    if (!isId) {
+                        binds.addAll(items)
+                    }
+                }
+            }
+            upperOp in PATTERN_OPERATORS -> {
+                val isNegated = upperOp == "NOT LIKE" || upperOp == "NOT GLOB"
+                val matchOp = if (upperOp == "GLOB" || upperOp == "NOT GLOB") "GLOB" else "LIKE"
+                val bindVal =
+                    when (upperOp) {
+                        "STARTSWITH" -> "$value%"
+                        "ENDSWITH" -> "%$value"
+                        "INCLUDES" -> "%$value%"
+                        "LIKE", "NOT LIKE" -> value.toString().replace("*", "%").replace("?", "_")
+                        else -> value.toString()
+                    }
+                val subquery =
+                    if (isId) {
+                        "SELECT country_id FROM country_group_member WHERE group_id $matchOp ?"
+                    } else {
+                        "SELECT cgm.country_id FROM country_group_member cgm JOIN country_group cg ON cgm.group_id = cg.id WHERE (cg.name $matchOp ? OR (cg.display_name IS NOT NULL AND cg.display_name $matchOp ?))"
+                    }
+                if (isNegated) {
+                    sql.append("($targetCountryId NOT IN ($subquery) OR $targetCountryId IS NULL)")
+                } else {
+                    sql.append("$targetCountryId IN ($subquery)")
+                }
+                binds.add(bindVal)
+                if (!isId) {
+                    binds.add(bindVal)
+                }
+            }
+            else -> {
+                val isNegated = operator == "!=" || operator == "<>"
+                val subquery =
+                    if (isId) {
+                        "SELECT country_id FROM country_group_member WHERE group_id = ?"
+                    } else {
+                        "SELECT cgm.country_id FROM country_group_member cgm JOIN country_group cg ON cgm.group_id = cg.id WHERE cg.name = ? OR cg.display_name = ?"
+                    }
+                if (isNegated) {
+                    sql.append("($targetCountryId NOT IN ($subquery) OR $targetCountryId IS NULL)")
+                } else {
+                    sql.append("$targetCountryId IN ($subquery)")
+                }
+                binds.add(value)
+                if (!isId) {
+                    binds.add(value)
+                }
+            }
         }
     }
 

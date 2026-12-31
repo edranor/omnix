@@ -86,6 +86,7 @@ val appModule =
                 getOrNull(),
                 getOrNull(),
                 valuationRepository = getOrNull(),
+                countryGroupRepository = getOrNull(),
             )
         }
         factory {
@@ -220,7 +221,7 @@ val appModule =
         factory { DataSourcesViewModel(get()) }
         factory { DenominationsViewModel(get(), get(), get()) }
         factory { SectionsViewModel(get(), get(), get(), getOrNull()) }
-        factory { CountryGroupsViewModel(get(), get()) }
+        factory { CountryGroupsViewModel(get(), get(), getOrNull()) }
         factory { ThemesViewModel(get()) }
         factory {
             org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel(
@@ -305,6 +306,7 @@ val appModule =
                 currenciesRepository = getOrNull(),
                 itemNotesRepository = getOrNull(),
                 catalogSectionRepository = getOrNull(),
+                countryGroupRepository = getOrNull(),
                 appEventBus = get(),
                 activeItemTracker = getOrNull(),
                 themeRepository = getOrNull(),
@@ -431,6 +433,7 @@ val appModule =
                 transformationRulesManager = getOrNull(),
                 conditionsRepository = getOrNull(),
                 storefrontRepository = getOrNull(),
+                countryGroupRepository = getOrNull(),
             )
         }
         factory {
@@ -458,6 +461,7 @@ val appModule =
                 pageSetExporter = getOrNull(),
                 pageSetImporter = getOrNull(),
                 countriesRepository = getOrNull<CountriesRepository>(),
+                countryGroupRepository = getOrNull(),
                 catalogSectionRepository = getOrNull<CatalogSectionRepository>(),
                 collectibleSetRepository = getOrNull<CollectibleSetRepository>(),
                 themeRepository = getOrNull(),

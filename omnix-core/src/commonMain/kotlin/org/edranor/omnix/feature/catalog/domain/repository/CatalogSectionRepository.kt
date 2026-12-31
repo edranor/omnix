@@ -86,6 +86,20 @@ interface CatalogSectionRepository {
     ): List<String>
 
     /**
+     * Observes catalog sections directly scoped to a specific country group across all categories.
+     *
+     * @param groupId Country group identifier.
+     */
+    fun getSectionsByCountryGroup(groupId: String): Flow<List<CatalogSectionModel>>
+
+    /**
+     * Deletes all catalog sections directly scoped to a specific country group.
+     *
+     * @param groupId Country group identifier.
+     */
+    suspend fun deleteSectionsByCountryGroup(groupId: String)
+
+    /**
      * Deletes a catalog section by its identifier.
      *
      * @param id Section identifier to delete.
