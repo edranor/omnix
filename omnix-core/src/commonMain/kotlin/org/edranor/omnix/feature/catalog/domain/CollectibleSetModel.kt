@@ -93,6 +93,43 @@ data class CollectibleSetModel(
     /** Display name of the country, falling back to countryName if short name is null or blank. */
     val displayCountry: String?
         get() = countryDisplayName?.takeIf { it.isNotBlank() } ?: countryName
+
+    companion object {
+        const val TYPE_SERIES = "SERIES"
+        const val TYPE_DEFINITIVE = "DEFINITIVE"
+        const val TYPE_COMMEMORATIVE = "COMMEMORATIVE"
+        const val TYPE_LOT = "LOT"
+        const val TYPE_CUSTOM = "CUSTOM"
+
+        val VALID_SET_TYPES: List<String> =
+            listOf(
+                TYPE_SERIES,
+                TYPE_DEFINITIVE,
+                TYPE_COMMEMORATIVE,
+                TYPE_LOT,
+                TYPE_CUSTOM,
+            )
+
+        /**
+         * Normalizes a raw set type string to one of the valid database CHECK-constrained values,
+         * defaulting to [TYPE_SERIES] when blank or unrecognized.
+         */
+        fun normalizeSetType(raw: String?): String {
+            val normalized = raw?.trim()?.uppercase().orEmpty()
+            return if (normalized in VALID_SET_TYPES) normalized else TYPE_SERIES
+        }
+
+        /** Human-readable label for a set type value. */
+        fun formatSetTypeLabel(raw: String?): String =
+            when (normalizeSetType(raw)) {
+                TYPE_SERIES -> "Series"
+                TYPE_DEFINITIVE -> "Definitive"
+                TYPE_COMMEMORATIVE -> "Commemorative"
+                TYPE_LOT -> "Lot"
+                TYPE_CUSTOM -> "Custom"
+                else -> "Series"
+            }
+    }
 }
 
 /**

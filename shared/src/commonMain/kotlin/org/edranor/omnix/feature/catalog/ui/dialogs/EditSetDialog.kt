@@ -92,7 +92,7 @@ internal fun EditSetDialog(
     var selectedCountryId by remember { mutableStateOf(set.countryId ?: "") }
     var selectedSectionId by remember { mutableStateOf(set.sectionId) }
     var selectedParentSetId by remember { mutableStateOf(set.parentSetId) }
-    var setType by remember { mutableStateOf(set.setType) }
+    var setType by remember { mutableStateOf(CollectibleSetModel.normalizeSetType(set.setType)) }
     var description by remember { mutableStateOf(set.description ?: "") }
     var startYearText by remember { mutableStateOf(set.startYear?.toString() ?: "") }
     var endYearText by remember { mutableStateOf(set.endYear?.toString() ?: "") }
@@ -112,6 +112,7 @@ internal fun EditSetDialog(
     var countryDropdownExpanded by remember { mutableStateOf(false) }
     var sectionDropdownExpanded by remember { mutableStateOf(false) }
     var parentSetDropdownExpanded by remember { mutableStateOf(false) }
+    var setTypeDropdownExpanded by remember { mutableStateOf(false) }
 
     val candidateParentSets =
         remember(allSets, set, selectedCategoryId) {
@@ -425,13 +426,29 @@ internal fun EditSetDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        DesktopFormField(
+                        DesktopDropdownField(
                             label = "Set Type",
-                            value = setType,
-                            onValueChange = { setType = it },
-                            placeholder = "e.g. SERIES, DEFINITIVE, COMMEMORATIVE",
+                            value = CollectibleSetModel.formatSetTypeLabel(setType),
+                            expanded = setTypeDropdownExpanded,
+                            onExpandedChange = { setTypeDropdownExpanded = it },
                             modifier = Modifier.weight(1f),
-                        )
+                        ) {
+                            CollectibleSetModel.VALID_SET_TYPES.forEach { typeOption ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = CollectibleSetModel.formatSetTypeLabel(typeOption),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    },
+                                    onClick = {
+                                        setType = typeOption
+                                        setTypeDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
                         DesktopFormField(
                             label = "Expected Items Count",
                             value = expectedCountText,

@@ -1385,4 +1385,42 @@ class CollectibleSetRepositoryTest {
             assertNotNull(fetchedLocal)
             assertFalse(fetchedLocal.isImported)
         }
+
+    @Test
+    fun testSaveSetNormalizesSetTypeAgainstDatabaseConstraint() =
+        runTest {
+            val mixedCaseSet =
+                CollectibleSetModel(
+                    id = "set_mixed_case_type",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "1937 Coronation",
+                    setType = "  Commemorative  ",
+                )
+            repository.saveSet(mixedCaseSet)
+
+            val fetchedMixed = repository.getSetById("set_mixed_case_type").first()
+            assertNotNull(fetchedMixed)
+            assertEquals("COMMEMORATIVE", fetchedMixed.setType)
+
+            val invalidTypeSet =
+                CollectibleSetModel(
+                    id = "set_invalid_type",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Unknown Type Set",
+                    setType = "Booklet",
+                )
+            repository.saveSet(invalidTypeSet)
+
+            val fetchedInvalid = repository.getSetById("set_invalid_type").first()
+            assertNotNull(fetchedInvalid)
+            assertEquals("SERIES", fetchedInvalid.setType)
+
+            // Updating an existing set also normalizes setType
+            repository.saveSet(fetchedInvalid.copy(setType = "definitive"))
+            val fetchedUpdated = repository.getSetById("set_invalid_type").first()
+            assertNotNull(fetchedUpdated)
+            assertEquals("DEFINITIVE", fetchedUpdated.setType)
+        }
 }

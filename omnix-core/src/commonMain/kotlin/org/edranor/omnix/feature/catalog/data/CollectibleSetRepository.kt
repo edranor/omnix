@@ -91,6 +91,7 @@ class CollectibleSetRepositoryImpl(
     override suspend fun saveSet(set: CollectibleSetModel): String =
         withContext(dispatcher) {
             val id = if (set.id.isBlank()) generateUuidString() else set.id
+            val normalizedSetType = CollectibleSetModel.normalizeSetType(set.setType)
             val existing = queries.getCollectibleSetById(id).executeAsOneOrNull()
             if (existing != null) {
                 queries.updateCollectibleSet(
@@ -99,7 +100,7 @@ class CollectibleSetRepositoryImpl(
                     parent_set_id = set.parentSetId,
                     name = set.name,
                     code = set.code,
-                    set_type = set.setType,
+                    set_type = normalizedSetType,
                     description = set.description,
                     start_year = set.startYear,
                     end_year = set.endYear,
@@ -116,7 +117,7 @@ class CollectibleSetRepositoryImpl(
                     parent_set_id = set.parentSetId,
                     name = set.name,
                     code = set.code,
-                    set_type = set.setType,
+                    set_type = normalizedSetType,
                     description = set.description,
                     start_year = set.startYear,
                     end_year = set.endYear,

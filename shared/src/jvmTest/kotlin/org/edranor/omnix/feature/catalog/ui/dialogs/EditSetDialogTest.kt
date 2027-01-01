@@ -94,4 +94,52 @@ class EditSetDialogTest {
         composeTestRule.onNodeWithText("Save").performClick()
         assertEquals("co_fr", savedSet?.countryId)
     }
+
+    @Test
+    fun testEditSetDialog_setTypeDropdownSelectsValidType() {
+        val category =
+            CategoryModel(
+                id = "cat_stamps",
+                name = "Stamps",
+                code = "stamps",
+                schemaDefinition = "[]",
+                defaultCatalogId = null,
+            )
+        val newSet =
+            CollectibleSetModel(
+                id = "",
+                categoryId = category.id,
+                name = "1937 Coronation",
+            )
+
+        var savedSet: CollectibleSetModel? = null
+
+        composeTestRule.setContent {
+            EditSetDialog(
+                set = newSet,
+                categories = listOf(category),
+                countries = emptyList(),
+                onSave = { set, _ -> savedSet = set },
+                onDismiss = {},
+            )
+        }
+
+        // Default setType ("SERIES") is displayed as "Series"
+        composeTestRule.onNodeWithText("Series").assertIsDisplayed()
+
+        // Open Set Type dropdown
+        composeTestRule.onNodeWithText("Series").performClick()
+
+        // All five valid options should be visible
+        composeTestRule.onNodeWithText("Definitive").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Commemorative").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Lot").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Custom").assertIsDisplayed()
+
+        // Select Commemorative and save
+        composeTestRule.onNodeWithText("Commemorative").performClick()
+        composeTestRule.onNodeWithText("Save").performClick()
+
+        assertEquals("COMMEMORATIVE", savedSet?.setType)
+    }
 }
