@@ -710,18 +710,13 @@ class InventoryListScreenTest {
             }
             composeTestRule.waitForIdle()
 
-            // Open search bar
+            // Open search bar (defaults to direct text mode and auto-focuses)
             composeTestRule.onNodeWithContentDescription("Toggle Search Bar").performClick()
-            composeTestRule.waitForIdle()
-
-            // Switch to raw text mode
-            composeTestRule.onNodeWithContentDescription("Toggle Search Mode").performClick()
             composeTestRule.waitForIdle()
 
             // Find search text field
             val searchTextFieldMatcher = hasSetTextAction() and !hasText("Filter", substring = true)
             val textField = composeTestRule.onNode(searchTextFieldMatcher)
-            textField.performClick()
             textField.assertIsFocused()
             textField.performTextInput("P")
             composeTestRule.waitForIdle()
