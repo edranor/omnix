@@ -192,6 +192,9 @@ fun main(args: Array<String>) {
             state = windowState,
             title = AppInfo.APP_NAME,
             icon = org.edranor.omnix.ui.omnixLogoPainter(),
+            onPreviewKeyEvent = { event ->
+                org.edranor.omnix.ui.navigation.WindowKeyEventDispatcher.dispatch(event)
+            },
         ) {
             androidx.compose.runtime.LaunchedEffect(window) {
                 org.edranor.omnix.feature.catalog.ui.DesktopExternalDropBridge.installOnWindow(window)

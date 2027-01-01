@@ -168,4 +168,23 @@ class CatalogSearchBarTest {
 
         composeTestRule.onNodeWithContentDescription("Save filter").assertDoesNotExist()
     }
+
+    @Test
+    fun testCatalogSearchBar_autoFocusRequestsFocusWhenEnabled() {
+        composeTestRule.setContent {
+            CatalogSearchBar(
+                searchQuery = "",
+                searchChips = emptyList(),
+                searchModeRawText = true,
+                onSearchModeRawTextChange = {},
+                onSearchQueryChange = {},
+                onShowAdvancedSearch = {},
+                onClose = {},
+                autoFocus = true,
+            )
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasSetTextAction()).assertIsFocused()
+    }
 }

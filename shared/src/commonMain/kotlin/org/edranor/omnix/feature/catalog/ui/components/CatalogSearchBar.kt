@@ -34,12 +34,15 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -69,6 +72,8 @@ import org.jetbrains.compose.resources.stringResource
  * @param onShowAdvancedSearch Callback invoked to display the advanced search builder dialog.
  * @param onSaveFilter Optional callback invoked to save the current non-cascading search filter.
  * @param onClose Optional callback invoked when closing or clearing the search bar.
+ * @param autoFocus Whether to automatically request keyboard focus when raw text mode is active.
+ * @param focusTrigger Monotonic trigger incremented to re-request focus (e.g. repeated Ctrl+F).
  * @param modifier Optional Modifier for positioning and layout.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,10 +87,19 @@ fun CatalogSearchBar(
     onShowAdvancedSearch: () -> Unit,
     onSaveFilter: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
+    autoFocus: Boolean = false,
+    focusTrigger: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val textFieldFocusRequester = remember { FocusRequester() }
     val hasSaveableFilter = removeCascadingFilters(searchQuery).isNotBlank()
+
+    LaunchedEffect(autoFocus, searchModeRawText, focusTrigger) {
+        if (autoFocus && searchModeRawText) {
+            runCatching { textFieldFocusRequester.requestFocus() }
+        }
+    }
 
     val trailingIcons: @Composable () -> Unit = {
         Row(
@@ -252,6 +266,7 @@ fun CatalogSearchBar(
                     modifier =
                         Modifier
                             .weight(1f)
+                            .focusRequester(textFieldFocusRequester)
                             .onFocusChanged { isFocused = it.isFocused },
                     singleLine = true,
                     textStyle =

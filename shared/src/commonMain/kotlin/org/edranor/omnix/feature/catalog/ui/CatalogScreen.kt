@@ -288,7 +288,24 @@ fun CatalogScreen(
     var showSchemaEditor by remember { mutableStateOf(false) }
     var panelOnLeft by remember { mutableStateOf(false) }
     var searchModeRawText by remember { mutableStateOf(true) }
+    var searchFocusTrigger by remember { mutableStateOf(0) }
     var sortModeRawText by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        val unregister =
+            org.edranor.omnix.ui.navigation.WindowKeyEventDispatcher.register { event ->
+                if (isSearchShortcut(event)) {
+                    showSearchBar = true
+                    searchModeRawText = true
+                    searchFocusTrigger++
+                    showSettingsPanel = false
+                    true
+                } else {
+                    false
+                }
+            }
+        onDispose { unregister() }
+    }
 
     val pageSize = viewModel.pageSize
     val totalPages = if (totalCount == 0L) 1 else ((totalCount + pageSize - 1) / pageSize).toInt()
@@ -361,6 +378,7 @@ fun CatalogScreen(
                         if (isSearchShortcut(event)) {
                             showSearchBar = true
                             searchModeRawText = true
+                            searchFocusTrigger++
                             showSettingsPanel = false
                             true
                         } else if (org.edranor.omnix.ui.navigation.ToolShortcutParser.openInBrowserShortcut.matches(event)) {
@@ -687,6 +705,8 @@ fun CatalogScreen(
                                     onShowAdvancedSearch = { showAdvancedSearch = true },
                                     onSaveFilter = { showSaveDatasetDialog = true },
                                     onClose = { showSearchBar = false },
+                                    autoFocus = true,
+                                    focusTrigger = searchFocusTrigger,
                                 )
                             }
 

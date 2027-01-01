@@ -50,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -150,8 +151,25 @@ fun InventoryListScreen(
     var showSearchBar by remember { mutableStateOf(false) }
     var showSortBar by remember { mutableStateOf(false) }
     var searchModeRawText by remember { mutableStateOf(true) }
+    var searchFocusTrigger by remember { mutableStateOf(0) }
     var sortModeRawText by remember { mutableStateOf(false) }
     var showSettingsPanel by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        val unregister =
+            org.edranor.omnix.ui.navigation.WindowKeyEventDispatcher.register { event ->
+                if (isSearchShortcut(event)) {
+                    showSearchBar = true
+                    searchModeRawText = true
+                    searchFocusTrigger++
+                    showSettingsPanel = false
+                    true
+                } else {
+                    false
+                }
+            }
+        onDispose { unregister() }
+    }
     var showSchemaEditor by remember { mutableStateOf(false) }
     var panelOnLeft by remember { mutableStateOf(false) }
 
@@ -305,6 +323,7 @@ fun InventoryListScreen(
                         if (isSearchShortcut(event)) {
                             showSearchBar = true
                             searchModeRawText = true
+                            searchFocusTrigger++
                             showSettingsPanel = false
                             true
                         } else {
@@ -573,6 +592,8 @@ fun InventoryListScreen(
                                     onShowAdvancedSearch = { showAdvancedSearch = true },
                                     onSaveFilter = { showSaveDatasetDialog = true },
                                     onClose = { showSearchBar = false },
+                                    autoFocus = true,
+                                    focusTrigger = searchFocusTrigger,
                                 )
                             }
 
