@@ -17,6 +17,9 @@
 
 package org.edranor.omnix.feature.catalog.ui.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -27,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.catalog.domain.ThemeModel
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.junit.Rule
@@ -216,5 +220,64 @@ class CatalogNavigationSidebarHeaderTest {
 
         composeTestRule.onNodeWithText("Great Britain").assertIsDisplayed()
         composeTestRule.onNodeWithText("King George VI").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCatalogNavigationSidebar_preservesSeparateFilterTextPerMode() {
+        val gb = CountryModel(id = "co_gb", name = "Great Britain", code = "GB", displayName = "Great Britain")
+        val fr = CountryModel(id = "co_fr", name = "France", code = "FR", displayName = "France")
+        val birds = ThemeModel(id = "th_birds", name = "Birds")
+        val trains = ThemeModel(id = "th_trains", name = "Trains")
+
+        var mode by mutableStateOf(CatalogSidebarMode.GEOGRAPHIC)
+
+        composeTestRule.setContent {
+            CatalogNavigationSidebar(
+                countries = listOf(gb, fr),
+                countryGroups = emptyList(),
+                selectedCountryId = null,
+                selectedCountryGroupId = null,
+                selectedSectionId = null,
+                allSections = emptyList(),
+                totalItemsCount = 10,
+                itemCountsByCountry = mapOf("co_gb" to 6L, "co_fr" to 4L),
+                itemCountsBySection = emptyMap(),
+                itemCountsByCountryAndSection = emptyMap(),
+                onSelectAll = {},
+                onSelectCountry = {},
+                onSelectCountryGroup = {},
+                onSelectSection = { _, _ -> },
+                sidebarMode = mode,
+                onSidebarModeChange = { mode = it },
+                themes = listOf(birds, trains),
+                selectedThemeId = null,
+                onSelectTheme = {},
+            )
+        }
+
+        // Filter in Geographic mode
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("Great")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Great Britain").assertIsDisplayed()
+        composeTestRule.onNodeWithText("France").assertDoesNotExist()
+
+        // Switch to Thematic mode: filter should be empty and all themes visible
+        mode = CatalogSidebarMode.THEMATIC
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Filter themes...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Birds").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Trains").assertIsDisplayed()
+
+        // Filter in Thematic mode
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("Bird")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Birds").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Trains").assertDoesNotExist()
+
+        // Switch back to Geographic mode: previous country filter is preserved
+        mode = CatalogSidebarMode.GEOGRAPHIC
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Great Britain").assertIsDisplayed()
+        composeTestRule.onNodeWithText("France").assertDoesNotExist()
     }
 }

@@ -140,7 +140,16 @@ fun CatalogNavigationSidebar(
     val expandedCountries = remember { mutableStateMapOf<String, Boolean>() }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
     val expandedThemes = remember { mutableStateMapOf<String, Boolean>() }
-    var filterQuery by remember { mutableStateOf("") }
+    var geoFilterQuery by remember { mutableStateOf("") }
+    var thematicFilterQuery by remember { mutableStateOf("") }
+    val filterQuery = if (sidebarMode == CatalogSidebarMode.THEMATIC) thematicFilterQuery else geoFilterQuery
+    val updateFilterQuery: (String) -> Unit = { newValue ->
+        if (sidebarMode == CatalogSidebarMode.THEMATIC) {
+            thematicFilterQuery = newValue
+        } else {
+            geoFilterQuery = newValue
+        }
+    }
     val trimmedFilter = filterQuery.trim()
     val isSearching = trimmedFilter.isNotBlank()
     val parsedFilter = remember(filterQuery) { parseSidebarFilterQuery(filterQuery) }
@@ -386,7 +395,7 @@ fun CatalogNavigationSidebar(
                     Spacer(Modifier.width(6.dp))
                     BasicTextField(
                         value = filterQuery,
-                        onValueChange = { filterQuery = it },
+                        onValueChange = updateFilterQuery,
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -394,7 +403,12 @@ fun CatalogNavigationSidebar(
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (filterQuery.isEmpty()) {
                                     Text(
-                                        text = "Filter countries / sections...",
+                                        text =
+                                            if (sidebarMode == CatalogSidebarMode.THEMATIC) {
+                                                "Filter themes..."
+                                            } else {
+                                                "Filter countries / sections..."
+                                            },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                         maxLines = 1,
@@ -424,7 +438,7 @@ fun CatalogNavigationSidebar(
                     )
                     if (filterQuery.isNotBlank()) {
                         IconButton(
-                            onClick = { filterQuery = "" },
+                            onClick = { updateFilterQuery("") },
                             modifier = Modifier.size(20.dp),
                         ) {
                             Icon(
@@ -497,7 +511,7 @@ fun CatalogNavigationSidebar(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                TextButton(onClick = { filterQuery = "" }) {
+                                TextButton(onClick = { updateFilterQuery("") }) {
                                     Text(
                                         text = "Clear filter",
                                         style = MaterialTheme.typography.labelSmall,
@@ -766,7 +780,7 @@ fun CatalogNavigationSidebar(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 TextButton(
-                                    onClick = { filterQuery = "" },
+                                    onClick = { updateFilterQuery("") },
                                 ) {
                                     Text(
                                         text = "Clear filter",
