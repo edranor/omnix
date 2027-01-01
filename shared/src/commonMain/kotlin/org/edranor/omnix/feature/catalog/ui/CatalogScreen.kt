@@ -287,7 +287,7 @@ fun CatalogScreen(
     var showSettingsPanel by remember { mutableStateOf(false) }
     var showSchemaEditor by remember { mutableStateOf(false) }
     var panelOnLeft by remember { mutableStateOf(false) }
-    var searchModeRawText by remember { mutableStateOf(false) }
+    var searchModeRawText by remember { mutableStateOf(true) }
     var sortModeRawText by remember { mutableStateOf(false) }
 
     val pageSize = viewModel.pageSize
@@ -360,6 +360,7 @@ fun CatalogScreen(
                     .onPreviewKeyEvent { event ->
                         if (isSearchShortcut(event)) {
                             showSearchBar = true
+                            searchModeRawText = true
                             showSettingsPanel = false
                             true
                         } else if (org.edranor.omnix.ui.navigation.ToolShortcutParser.openInBrowserShortcut.matches(event)) {

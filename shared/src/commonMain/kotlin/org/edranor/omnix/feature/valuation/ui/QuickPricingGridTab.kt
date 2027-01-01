@@ -149,7 +149,7 @@ internal fun QuickPricingGridTab(
 ) {
     val listState = rememberLazyListState()
     val rowFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
-    var searchModeRawText by remember { mutableStateOf(false) }
+    var searchModeRawText by remember { mutableStateOf(true) }
     var showAdvancedSearch by remember { mutableStateOf(false) }
     var showImportBaselinesDialog by remember { mutableStateOf(false) }
     var pendingTargetChange by remember { mutableStateOf<(() -> Unit)?>(null) }

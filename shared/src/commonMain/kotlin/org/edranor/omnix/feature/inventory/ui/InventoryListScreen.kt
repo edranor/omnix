@@ -149,7 +149,7 @@ fun InventoryListScreen(
     var showAdvancedSort by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(false) }
     var showSortBar by remember { mutableStateOf(false) }
-    var searchModeRawText by remember { mutableStateOf(false) }
+    var searchModeRawText by remember { mutableStateOf(true) }
     var sortModeRawText by remember { mutableStateOf(false) }
     var showSettingsPanel by remember { mutableStateOf(false) }
     var showSchemaEditor by remember { mutableStateOf(false) }
@@ -304,6 +304,7 @@ fun InventoryListScreen(
                     .onPreviewKeyEvent { event ->
                         if (isSearchShortcut(event)) {
                             showSearchBar = true
+                            searchModeRawText = true
                             showSettingsPanel = false
                             true
                         } else {
