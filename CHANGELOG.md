@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Version Bump**: Set development version to `1.3.0-dev` in `gradle.properties`.
 
 ### Fixed
+- **Set Type Dropdown & Constraint Normalization**: Replaced the free-text **Set Type** field in `EditSetDialog` with a `DesktopDropdownField` limited to the five valid types (`Series`, `Definitive`, `Commemorative`, `Lot`, `Custom`) and normalized `setType` in `CollectibleSetRepository.saveSet` (`CollectibleSetModel.normalizeSetType`) so mixed-case or unrecognized values cannot violate the SQLite `CHECK` constraint.
 - **Migration Pre-Existing Foreign Key Hygiene**: Cleaned orphaned `inventory_item_financial` and `country_group_member` rows prior to post-migration foreign-key verification in `DatabaseMigrationManager`, and included `fkid` in violation fingerprints so new foreign-key errors on a second column of the same row are always detected.
 
 ## [1.2.0] - 2026-12-30
