@@ -76,6 +76,34 @@ enum class ValuationWorkbenchTab(val tabIndex: Int) {
 }
 
 /**
+ * Sidebar tab destinations available within [org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog].
+ *
+ * @property tabIndex Zero-based sidebar tab index.
+ */
+enum class InventoryAllocationTab(val tabIndex: Int) {
+    /** Core item allocation details (status, condition, quantity, location). */
+    DETAILS(0),
+
+    /** Purchase price, acquisition, and sale financials. */
+    FINANCIALS(1),
+
+    /** Valuation breakdown and assisted valuation panel. */
+    VALUATION(2),
+
+    /** Third-party grading and certification details. */
+    CERTIFICATION(3),
+
+    /** Item-specific photos. */
+    ITEM_PHOTOS(4),
+
+    /** Allocation notes. */
+    NOTES(5),
+
+    /** Storefront selling options. */
+    SELLING(6),
+}
+
+/**
  * Represents the main navigation destinations within the application.
  */
 sealed class AppDestination {

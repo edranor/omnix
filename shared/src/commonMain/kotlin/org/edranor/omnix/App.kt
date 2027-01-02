@@ -23,6 +23,9 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,13 +34,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.resources.registerComposeBundledResources
 import org.edranor.omnix.core.utils.supportsLocalApiServer
 import org.edranor.omnix.di.appModule
 import org.edranor.omnix.di.repositoryModule
 import org.edranor.omnix.feature.catalog.ui.CatalogScreen
 import org.edranor.omnix.feature.catalog.ui.ItemDetailsScreenHost
 import org.edranor.omnix.feature.referencedata.ui.ReferenceDataScreen
+import org.edranor.omnix.feature.settings.presentation.SettingsViewState
 import org.edranor.omnix.feature.settings.ui.SettingsScreen
 import org.edranor.omnix.theme.DarkColors
 import org.edranor.omnix.theme.LightColors
@@ -46,13 +59,17 @@ import org.edranor.omnix.ui.components.navigation.AppNavigationDrawer
 import org.edranor.omnix.ui.components.navigation.DrawerConfigurationActions
 import org.edranor.omnix.ui.components.navigation.DrawerDatabaseActions
 import org.edranor.omnix.ui.navigation.AppDestination
+import org.edranor.omnix.ui.navigation.InventoryAllocationTab
 import org.edranor.omnix.ui.navigation.ItemDetailsSource
 import org.edranor.omnix.ui.navigation.ItemDetailsTab
+import org.edranor.omnix.ui.navigation.NavigationShortcutsMode
+import org.edranor.omnix.ui.navigation.NavigationStack
 import org.edranor.omnix.ui.navigation.handleNavigationKeyEvent
 import org.edranor.omnix.ui.navigation.rememberNavigationStack
 import org.koin.compose.KoinApplication
 import org.koin.compose.KoinContext
 import org.koin.core.Koin
+import org.koin.dsl.koinConfiguration
 import org.koin.dsl.module
 
 /**
@@ -75,7 +92,7 @@ import org.koin.dsl.module
  * @param koin Pre-built Koin instance to use instead of starting a new one inside the composable. Required on iOS to prevent Koin initialization exceptions.
  * @param onDatabaseReloaded Callback invoked when the active database has been reloaded.
  */
-@Suppress("FunctionName", "DEPRECATION")
+@Suppress("FunctionName")
 @Composable
 fun App(
     platformModule: org.koin.core.module.Module = module { },
@@ -92,7 +109,7 @@ fun App(
     koin: Koin? = null,
     onDatabaseReloaded: () -> Unit = {},
 ) {
-    org.edranor.omnix.core.resources.registerComposeBundledResources()
+    RegisterBundledResourcesOnce()
     val isDark = isSystemInDarkTheme()
     val colors =
         if (isDark) {
@@ -123,8 +140,10 @@ fun App(
         val bundledPluginsManager = org.koin.compose.koinInject<org.edranor.omnix.core.domain.tools.BundledPluginsManager>()
         val customToolsManager = org.koin.compose.koinInject<org.edranor.omnix.core.domain.tools.CustomToolsManager>()
         androidx.compose.runtime.LaunchedEffect(bundledPluginsManager, customToolsManager) {
-            bundledPluginsManager.extractPlugins(overwrite = false)
-            bundledPluginsManager.syncBuiltInCategories(customToolsManager)
+            initializeBundledPlugins(
+                extractPlugins = { bundledPluginsManager.extractPlugins(overwrite = false) },
+                syncBuiltInCategories = { bundledPluginsManager.syncBuiltInCategories(customToolsManager) },
+            )
         }
 
         val coreSchemaManager = org.koin.compose.koinInject<org.edranor.omnix.feature.catalog.domain.CoreSchemaManager>()
@@ -133,8 +152,8 @@ fun App(
         var showCoreSchemaEditor by remember { mutableStateOf(false) }
         var showImportOverridesEditor by remember { mutableStateOf(false) }
 
-        val settingsState by settingsViewModel.state.collectAsState()
-        val fontScale = settingsState.fontScaleMultiplier
+        val appShellSettings by collectAppShellSettings(settingsViewModel.state)
+        val fontScale = appShellSettings.fontScaleMultiplier
 
         val scaledTypography =
             remember(fontScale) {
@@ -208,16 +227,12 @@ fun App(
                 )
             }
 
-            val shortcutsMode = settingsState.navigationShortcutsMode
+            val shortcutsMode = appShellSettings.navigationShortcutsMode
             val navigateToDestination: (AppDestination) -> Unit = { dest ->
                 if (drawerState.isOpen) {
                     scope.launch { drawerState.close() }
                 }
-                if (dest is AppDestination.Catalog) {
-                    navigationStack.resetTo(AppDestination.Catalog)
-                } else {
-                    navigationStack.navigateTo(dest)
-                }
+                navigateFromAppShell(navigationStack, dest)
             }
             var isCompanionModeActive by remember { mutableStateOf(false) }
             var directEditInventoryItemId by remember { mutableStateOf<String?>(null) }
@@ -332,9 +347,7 @@ fun App(
                                     onViewItem = { itemId, edit ->
                                         navigationStack.navigateTo(AppDestination.ItemDetails(itemId, edit))
                                     },
-                                    onImportRequested = {
-                                        scope.launch { onImportRequested() }
-                                    },
+                                    onImportRequested = { onImportRequested() },
                                     onExportCsvRequested = onExportRequested,
                                     onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Inventory(clearThemeFilter = true)) },
                                     onNavigateToSets = {
@@ -628,7 +641,12 @@ fun App(
                                             dest.copy(
                                                 initialTab = returnTab,
                                                 initialInventoryItemIdToEdit = invId,
-                                                initialAllocationTabIndex = if (invId != null) 2 else 0,
+                                                initialAllocationTabIndex =
+                                                    if (invId != null) {
+                                                        InventoryAllocationTab.VALUATION.tabIndex
+                                                    } else {
+                                                        InventoryAllocationTab.DETAILS.tabIndex
+                                                    },
                                                 openRequestId = if (invId != null) dest.openRequestId + 1 else dest.openRequestId,
                                             )
                                         navigationStack.replaceCurrent(returnDest)
@@ -677,7 +695,7 @@ fun App(
                                     },
                                     onManageTemplates = {
                                         navigationStack.navigateTo(
-                                            AppDestination.Templates(returnDestination = AppDestination.PageSets(dest.returnDestination)),
+                                            templatesDestinationFrom(dest),
                                         )
                                     },
                                 )
@@ -706,31 +724,107 @@ fun App(
         }
     }
 
-    val currentViewModelStoreOwner = androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current
-    val fallbackViewModelStore = remember { androidx.lifecycle.ViewModelStore() }
-    val fallbackViewModelStoreOwner =
-        remember {
-            object : androidx.lifecycle.ViewModelStoreOwner {
-                override val viewModelStore = fallbackViewModelStore
-            }
-        }
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose { fallbackViewModelStore.clear() }
-    }
-    val effectiveViewModelStoreOwner = currentViewModelStoreOwner ?: fallbackViewModelStoreOwner
-
-    androidx.compose.runtime.CompositionLocalProvider(
-        androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides effectiveViewModelStoreOwner,
-    ) {
+    EnsureViewModelStoreOwner {
         if (koin != null) {
+            @Suppress("DEPRECATION")
             KoinContext(koin, content = koinContent)
         } else {
             KoinApplication(
-                application = {
-                    modules(appModule, repositoryModule, platformModule)
-                },
+                configuration =
+                    koinConfiguration {
+                        modules(appModule, repositoryModule, platformModule)
+                    },
                 content = koinContent,
             )
+        }
+    }
+}
+
+internal data class AppShellSettings(
+    val fontScaleMultiplier: Float,
+    val navigationShortcutsMode: NavigationShortcutsMode,
+)
+
+@Composable
+internal fun collectAppShellSettings(settingsFlow: StateFlow<SettingsViewState>): State<AppShellSettings> =
+    remember(settingsFlow) {
+        settingsFlow
+            .map { state ->
+                AppShellSettings(
+                    fontScaleMultiplier = state.fontScaleMultiplier,
+                    navigationShortcutsMode = state.navigationShortcutsMode,
+                )
+            }.distinctUntilChanged()
+    }.collectAsState(
+        initial =
+            AppShellSettings(
+                fontScaleMultiplier = settingsFlow.value.fontScaleMultiplier,
+                navigationShortcutsMode = settingsFlow.value.navigationShortcutsMode,
+            ),
+    )
+
+@Suppress("FunctionName")
+@Composable
+internal fun RegisterBundledResourcesOnce(register: () -> Unit = ::registerComposeBundledResources) {
+    remember {
+        register()
+        Unit
+    }
+}
+
+internal suspend fun initializeBundledPlugins(
+    extractPlugins: suspend () -> Unit,
+    syncBuiltInCategories: suspend () -> Unit,
+    onError: (Exception) -> Unit = { e ->
+        OmnixLogger.e("App", "Failed to initialize bundled plugins: ${e.message}", e)
+    },
+) {
+    try {
+        extractPlugins()
+        syncBuiltInCategories()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        onError(e)
+    }
+}
+
+internal fun navigateFromAppShell(
+    navigationStack: NavigationStack,
+    destination: AppDestination,
+) {
+    if (destination is AppDestination.Catalog) {
+        navigationStack.resetTo(destination)
+    } else {
+        navigationStack.navigateTo(destination)
+    }
+}
+
+internal fun templatesDestinationFrom(source: AppDestination.PageSetEditor): AppDestination.Templates =
+    AppDestination.Templates(returnDestination = source)
+
+@Suppress("FunctionName")
+@Composable
+internal fun EnsureViewModelStoreOwner(
+    existingOwner: ViewModelStoreOwner? = LocalViewModelStoreOwner.current,
+    createFallbackStore: () -> ViewModelStore = { ViewModelStore() },
+    content: @Composable () -> Unit,
+) {
+    if (existingOwner != null) {
+        content()
+    } else {
+        val fallbackViewModelStore = remember { createFallbackStore() }
+        val fallbackViewModelStoreOwner =
+            remember(fallbackViewModelStore) {
+                object : ViewModelStoreOwner {
+                    override val viewModelStore: ViewModelStore = fallbackViewModelStore
+                }
+            }
+        DisposableEffect(fallbackViewModelStore) {
+            onDispose { fallbackViewModelStore.clear() }
+        }
+        CompositionLocalProvider(LocalViewModelStoreOwner provides fallbackViewModelStoreOwner) {
+            content()
         }
     }
 }
