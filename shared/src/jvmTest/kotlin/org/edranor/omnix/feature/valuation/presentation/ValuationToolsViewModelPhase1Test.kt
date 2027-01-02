@@ -374,4 +374,47 @@ class ValuationToolsViewModelPhase1Test {
             assertNotNull(failedState.statusMessage)
             assertTrue(failedState.statusMessage.contains("database offline"))
         }
+
+    @Test
+    fun saveAndDeleteRule_recoverFromRepositoryFailure() =
+        runBlocking {
+            val f = createFixture()
+            val failingValuationRepo =
+                object : org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository by f.valuationRepo {
+                    override suspend fun saveValuationRule(rule: ValuationRuleModel): String = error("write failed")
+
+                    override suspend fun deleteValuationRule(id: String) {
+                        error("delete failed")
+                    }
+                }
+
+            val vm =
+                ValuationToolsViewModel(
+                    valuationRepository = failingValuationRepo,
+                    inventoryRepository = f.inventoryRepo,
+                    referenceItemsRepository = f.referenceRepo,
+                    categoriesRepository = f.categoriesRepo,
+                    countriesRepository = f.countriesRepo,
+                    ioDispatcher = testDispatcher,
+                    computeDispatcher = testDispatcher,
+                )
+
+            withTimeout(5_000) {
+                vm.state.first { !it.isLoading }
+            }
+
+            vm.saveRule(ValuationRuleModel(name = "Broken Rule", multiplier = 0.5))
+            val saveFailed =
+                withTimeout(5_000) {
+                    vm.state.first { it.statusMessage.orEmpty().contains("write failed") }
+                }
+            assertTrue(saveFailed.statusMessage.orEmpty().contains("write failed"))
+
+            vm.deleteRule("rule-1")
+            val deleteFailed =
+                withTimeout(5_000) {
+                    vm.state.first { it.statusMessage.orEmpty().contains("delete failed") }
+                }
+            assertTrue(deleteFailed.statusMessage.orEmpty().contains("delete failed"))
+        }
 }

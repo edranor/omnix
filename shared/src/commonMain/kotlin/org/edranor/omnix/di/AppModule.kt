@@ -56,6 +56,8 @@ import org.edranor.omnix.feature.referencedata.presentation.DenominationsViewMod
 import org.edranor.omnix.feature.referencedata.presentation.SectionsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.ThemesViewModel
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
+import org.edranor.omnix.feature.valuation.presentation.ValuationToolsOptionalRepos
+import org.edranor.omnix.feature.valuation.presentation.ValuationToolsPlatformDeps
 import org.koin.dsl.module
 
 /**
@@ -243,7 +245,7 @@ val appModule =
                 categoriesRepository = get(),
                 countriesRepository = get(),
                 optionalRepos =
-                    org.edranor.omnix.feature.valuation.presentation.ValuationToolsOptionalRepos(
+                    ValuationToolsOptionalRepos(
                         currenciesRepository = getOrNull(),
                         publishersRepository = getOrNull(),
                         imageRepository = getOrNull(),
@@ -253,7 +255,7 @@ val appModule =
                         databaseSettingsRepository = getOrNull(),
                     ),
                 platformDeps =
-                    org.edranor.omnix.feature.valuation.presentation.ValuationToolsPlatformDeps(
+                    ValuationToolsPlatformDeps(
                         metalSpotRateService = getOrNull(),
                         externalToolsLauncher = getOrNull(),
                         customToolsManager = getOrNull(),

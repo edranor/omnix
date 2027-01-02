@@ -90,6 +90,7 @@ import org.edranor.omnix.feature.valuation.domain.ValuationPortfolioSummary
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
+import kotlin.concurrent.Volatile
 
 /** Builds the composite draft key for a reference item and market state in Catalog Pricing. */
 fun quickPricingDraftKey(
@@ -221,6 +222,7 @@ class ValuationToolsViewModel(
         MutableStateFlow(ValuationToolsUiState(canFetchSpotRatesOnline = platformDeps.metalSpotRateService != null))
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
 
+    @Volatile
     private var cache: ValuationCacheSnapshot = ValuationCacheSnapshot()
     private var refreshJob: Job? = null
 
@@ -466,26 +468,48 @@ class ValuationToolsViewModel(
     /** Returns live match count for [query] in the Quick-Pricing Search Builder dialog. */
     suspend fun fetchQuickPricingMatchCount(query: String): Long = quickPricing.fetchMatchCount(query)
 
+    private fun launchValuationMutation(
+        actionLabel: String,
+        block: suspend () -> Unit,
+    ) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                OmnixLogger.e("ValuationToolsViewModel", "Failed to $actionLabel: ${e.message}", e)
+                _state.update {
+                    it.copy(statusMessage = "Failed to $actionLabel: ${e.message ?: "Unknown error"}")
+                }
+            }
+        }
+    }
+
     /** Saves or updates a realization % or bulk-floor valuation rule and recomputes previews. */
     fun saveRule(rule: ValuationRuleModel) {
-        viewModelScope.launch {
-            valuationRepository.saveValuationRule(rule)
+        launchValuationMutation("save valuation rule") {
+            withContext(ioDispatcher) { valuationRepository.saveValuationRule(rule) }
             refresh()
         }
     }
 
     /** Deletes a valuation rule by [id] and recomputes previews. */
     fun deleteRule(id: String) {
-        viewModelScope.launch {
-            valuationRepository.deleteValuationRule(id)
+        launchValuationMutation("delete valuation rule") {
+            withContext(ioDispatcher) { valuationRepository.deleteValuationRule(id) }
             refresh()
         }
     }
 
     /** Applies all applicable previewed batch rule updates (automatically skipping locked and Storefront-protected items). */
     fun applyBatchPreview(selectedInventoryIds: Set<String>? = null) {
-        viewModelScope.launch {
-            val applied = executeBatchPreviewUpdates(_state.value.batchPreviewItems, selectedInventoryIds, valuationRepository)
+        val previewItems = _state.value.batchPreviewItems
+        launchValuationMutation("apply batch valuation rules") {
+            val applied =
+                withContext(ioDispatcher) {
+                    executeBatchPreviewUpdates(previewItems, selectedInventoryIds, valuationRepository)
+                }
             refreshInventoryMetricsInPlace("Updated $applied item(s) via valuation rules.", PortfolioSnapshotTrigger.BATCH_APPLY)
         }
     }
@@ -494,17 +518,19 @@ class ValuationToolsViewModel(
     fun applyMeltFloorToItem(item: TriageItem) {
         val floor = item.suggestedFloorValue ?: return
         val existingLocked = cache.inventory.firstOrNull { it.id == item.inventoryItemId }?.valuationLocked ?: false
-        viewModelScope.launch {
-            valuationRepository.applyInventoryValuation(
-                inventoryItemId = item.inventoryItemId,
-                value = floor,
-                currencyCode = item.currencyCode,
-                basis = ValuationBasis.MELT_FLOOR,
-                reviewedAt = "",
-                locked = existingLocked,
-                notes = item.reason,
-                recordHistory = true,
-            )
+        launchValuationMutation("apply melt floor") {
+            withContext(ioDispatcher) {
+                valuationRepository.applyInventoryValuation(
+                    inventoryItemId = item.inventoryItemId,
+                    value = floor,
+                    currencyCode = item.currencyCode,
+                    basis = ValuationBasis.MELT_FLOOR,
+                    reviewedAt = "",
+                    locked = existingLocked,
+                    notes = item.reason,
+                    recordHistory = true,
+                )
+            }
             refreshInventoryMetricsInPlace("Applied melt floor (${item.currencyCode} $floor) to ${item.title}.")
         }
     }
@@ -515,8 +541,11 @@ class ValuationToolsViewModel(
             _state.value.triageItems.filter { it.category == TriageCategory.BELOW_MELT && it.suggestedFloorValue != null }
         if (meltItems.isEmpty()) return
         val snapshot = cache
-        viewModelScope.launch {
-            val applied = executeMeltFloors(meltItems, snapshot.inventory, valuationRepository)
+        launchValuationMutation("apply melt floors") {
+            val applied =
+                withContext(ioDispatcher) {
+                    executeMeltFloors(meltItems, snapshot.inventory, valuationRepository)
+                }
             refreshInventoryMetricsInPlace("Applied melt floor to $applied item(s).", PortfolioSnapshotTrigger.BATCH_APPLY)
         }
     }
@@ -537,16 +566,18 @@ class ValuationToolsViewModel(
         val effectiveCurrency = currencyCode.trim().uppercase().ifBlank { _state.value.baseCurrency }
         val effectiveNotes = notes?.trim()?.takeIf { it.isNotEmpty() } ?: "Bulk floor applied from Needs Attention"
         val snapshot = cache
-        viewModelScope.launch {
+        launchValuationMutation("apply bulk floor") {
             val message =
-                executeBulkFloorCandidates(
-                    candidates = candidates,
-                    floorValue = floorValue,
-                    effectiveCurrency = effectiveCurrency,
-                    effectiveNotes = effectiveNotes,
-                    cache = snapshot,
-                    valuationRepository = valuationRepository,
-                )
+                withContext(ioDispatcher) {
+                    executeBulkFloorCandidates(
+                        candidates = candidates,
+                        floorValue = floorValue,
+                        effectiveCurrency = effectiveCurrency,
+                        effectiveNotes = effectiveNotes,
+                        cache = snapshot,
+                        valuationRepository = valuationRepository,
+                    )
+                }
             refreshInventoryMetricsInPlace(message, PortfolioSnapshotTrigger.BATCH_APPLY)
         }
     }
@@ -558,17 +589,19 @@ class ValuationToolsViewModel(
     ) {
         if (!value.isFinite() || value < 0.0) return
         val existing = cache.inventory.firstOrNull { it.id == item.inventoryItemId }
-        viewModelScope.launch {
-            valuationRepository.applyInventoryValuation(
-                inventoryItemId = item.inventoryItemId,
-                value = value,
-                currencyCode = item.currencyCode,
-                basis = ValuationBasis.MANUAL,
-                reviewedAt = "",
-                locked = existing?.valuationLocked ?: false,
-                notes = "Set via Needs Attention",
-                recordHistory = true,
-            )
+        launchValuationMutation("save valuation") {
+            withContext(ioDispatcher) {
+                valuationRepository.applyInventoryValuation(
+                    inventoryItemId = item.inventoryItemId,
+                    value = value,
+                    currencyCode = item.currencyCode,
+                    basis = ValuationBasis.MANUAL,
+                    reviewedAt = "",
+                    locked = existing?.valuationLocked ?: false,
+                    notes = "Set via Needs Attention",
+                    recordHistory = true,
+                )
+            }
             refreshInventoryMetricsInPlace("Saved valuation (${item.currencyCode} $value) for ${item.title}.")
         }
     }
@@ -578,17 +611,19 @@ class ValuationToolsViewModel(
         val existing = cache.inventory.firstOrNull { it.id == item.inventoryItemId }
         val currentVal = item.currentValue ?: existing?.currentValue ?: return
         val basis = ValuationBasis.fromCode(existing?.valuationBasis)
-        viewModelScope.launch {
-            valuationRepository.applyInventoryValuation(
-                inventoryItemId = item.inventoryItemId,
-                value = currentVal,
-                currencyCode = item.currencyCode,
-                basis = basis,
-                reviewedAt = "",
-                locked = existing?.valuationLocked ?: false,
-                notes = null,
-                recordHistory = false,
-            )
+        launchValuationMutation("mark valuation reviewed") {
+            withContext(ioDispatcher) {
+                valuationRepository.applyInventoryValuation(
+                    inventoryItemId = item.inventoryItemId,
+                    value = currentVal,
+                    currencyCode = item.currencyCode,
+                    basis = basis,
+                    reviewedAt = "",
+                    locked = existing?.valuationLocked ?: false,
+                    notes = null,
+                    recordHistory = false,
+                )
+            }
             refreshInventoryMetricsInPlace("Marked ${item.title} as reviewed.")
         }
     }
@@ -648,7 +683,7 @@ class ValuationToolsViewModel(
 
     /** Records a manual portfolio snapshot with optional [notes]. */
     fun recordManualPortfolioSnapshot(notes: String? = null) {
-        viewModelScope.launch {
+        launchValuationMutation("record portfolio snapshot") {
             val currentState = _state.value
             val snapshot = cache
             val todayIso = withContext(ioDispatcher) { valuationRepository.getCurrentUtcDate() }
@@ -674,9 +709,12 @@ class ValuationToolsViewModel(
 
     /** Deletes a persisted portfolio valuation snapshot by [snapshotId]. */
     fun deletePortfolioSnapshot(snapshotId: String) {
-        viewModelScope.launch {
-            valuationRepository.deletePortfolioSnapshot(snapshotId)
-            val updated = valuationRepository.getAllPortfolioSnapshots().firstOrNull().orEmpty()
+        launchValuationMutation("delete portfolio snapshot") {
+            val updated =
+                withContext(ioDispatcher) {
+                    valuationRepository.deletePortfolioSnapshot(snapshotId)
+                    valuationRepository.getAllPortfolioSnapshots().firstOrNull().orEmpty()
+                }
             _state.update { it.copy(portfolioSnapshots = updated, statusMessage = "Deleted portfolio snapshot.") }
         }
     }
@@ -685,17 +723,19 @@ class ValuationToolsViewModel(
     fun applyCompMedianToItem(item: CompValuationDriftItem) {
         val invId = item.ownedInventoryItemId ?: return
         if (item.isLockedOrProtected) return
-        viewModelScope.launch {
-            valuationRepository.applyInventoryValuation(
-                inventoryItemId = invId,
-                value = item.medianValue,
-                currencyCode = item.currencyCode,
-                basis = ValuationBasis.COMPS_MEDIAN,
-                reviewedAt = "",
-                locked = false,
-                notes = "Applied median of ${item.compCount} comparable sale(s) (${item.marketState})",
-                recordHistory = true,
-            )
+        launchValuationMutation("apply comparable sales median") {
+            withContext(ioDispatcher) {
+                valuationRepository.applyInventoryValuation(
+                    inventoryItemId = invId,
+                    value = item.medianValue,
+                    currencyCode = item.currencyCode,
+                    basis = ValuationBasis.COMPS_MEDIAN,
+                    reviewedAt = "",
+                    locked = false,
+                    notes = "Applied median of ${item.compCount} comparable sale(s) (${item.marketState})",
+                    recordHistory = true,
+                )
+            }
             refreshInventoryMetricsInPlace("Applied comparable sales median (${item.currencyCode} ${item.medianValue}) to ${item.title}.")
         }
     }

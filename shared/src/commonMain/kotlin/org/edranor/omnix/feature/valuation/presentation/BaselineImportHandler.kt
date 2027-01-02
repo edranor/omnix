@@ -174,8 +174,9 @@ internal fun splitImportFilePath(fullPath: String): Pair<String, String>? {
     val sepIdx = maxOf(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\'))
     val dir =
         when {
+            sepIdx == 0 -> normalized.substring(0, 1)
+            sepIdx == 2 && normalized[1] == ':' -> normalized.substring(0, 3)
             sepIdx > 0 -> normalized.substring(0, sepIdx)
-            sepIdx == 0 -> "/"
             else -> "."
         }
     val fileName = if (sepIdx >= 0) normalized.substring(sepIdx + 1) else normalized

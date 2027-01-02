@@ -409,8 +409,11 @@ class ValuationToolsDelegatesTest {
     fun splitImportFilePath_handlesRootNestedRelativeAndBlankPaths() {
         assertNull(splitImportFilePath("   "))
         assertNull(splitImportFilePath("/"))
+        assertNull(splitImportFilePath("C:\\"))
         assertEquals("." to "baselines.csv", splitImportFilePath("baselines.csv"))
         assertEquals("/" to "baselines.csv", splitImportFilePath("/baselines.csv"))
+        assertEquals("C:\\" to "baselines.csv", splitImportFilePath("C:\\baselines.csv"))
+        assertEquals("C:/" to "baselines.csv", splitImportFilePath("C:/baselines.csv"))
         assertEquals("/tmp/imports" to "baselines.json", splitImportFilePath("/tmp/imports/baselines.json"))
         assertEquals("C:\\imports" to "data.csv", splitImportFilePath("C:\\imports\\data.csv"))
     }
