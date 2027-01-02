@@ -44,4 +44,10 @@
     <string name="add">Add</string>
     <string name="edit">Edit</string>
     <string name="back">Back</string>
+    <string name="about_omnix">About Omnix</string>
+    <string name="about_app_name">Omnix</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_schema_version">Database Schema v%1$d</string>
+    <string name="about_third_party_heading">Open Source &amp; Third-Party Software:</string>
+    <string name="about_license_notice">Licensed under GNU GPL v3</string>
 </resources>
