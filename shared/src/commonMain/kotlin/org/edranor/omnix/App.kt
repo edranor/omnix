@@ -149,9 +149,6 @@ fun App(
         val coreSchemaManager = org.koin.compose.koinInject<org.edranor.omnix.feature.catalog.domain.CoreSchemaManager>()
         val settingsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.settings.presentation.SettingsViewModel>()
 
-        var showCoreSchemaEditor by remember { mutableStateOf(false) }
-        var showImportOverridesEditor by remember { mutableStateOf(false) }
-
         val appShellSettings by collectAppShellSettings(settingsViewModel.state)
         val fontScale = appShellSettings.fontScaleMultiplier
 
@@ -161,70 +158,75 @@ fun App(
             }
 
         MaterialTheme(colorScheme = colors, typography = scaledTypography) {
-            if (showCoreSchemaEditor) {
-                val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
-                org.edranor.omnix.feature.settings.ui.CoreSchemaEditorDialog(
-                    coreSchemaManager = coreSchemaManager,
-                    onSaved = {
-                        catalogViewModel.triggerReapplySchema()
-                        showCoreSchemaEditor = false
-                    },
-                    onDismissRequest = { showCoreSchemaEditor = false },
-                )
-            }
-            if (showImportOverridesEditor) {
-                androidx.compose.ui.window.Dialog(
-                    onDismissRequest = { showImportOverridesEditor = false },
-                    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-                ) {
-                    androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize()) {
-                        org.edranor.omnix.feature.referencedata.ui.ImportOverridesEditor(
-                            onClose = { showImportOverridesEditor = false },
-                        )
-                    }
-                }
-            }
             val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
             val scope = rememberCoroutineScope()
             val navigationStack = rememberNavigationStack(AppDestination.Catalog)
             val currentDestination = navigationStack.currentDestination
-            var showExportDialog by remember { mutableStateOf(false) }
-            var showMobileSyncDialog by remember { mutableStateOf(false) }
+            var shellState by remember { mutableStateOf(AppShellState()) }
 
-            if (showMobileSyncDialog) {
-                if (supportsLocalApiServer) {
-                    org.edranor.omnix.feature.sync.ui.MobileSyncDialog(
-                        onDismiss = { showMobileSyncDialog = false },
-                    )
-                } else {
-                    org.edranor.omnix.feature.sync.ui.MobileSyncReceiverDialog(
-                        onDismiss = { showMobileSyncDialog = false },
-                        onDatabaseReloaded = onDatabaseReloaded,
+            when (val activeDialog = shellState.activeDialog) {
+                AppDialog.CoreSchemaEditor -> {
+                    val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
+                    org.edranor.omnix.feature.settings.ui.CoreSchemaEditorDialog(
+                        coreSchemaManager = coreSchemaManager,
+                        onSaved = {
+                            catalogViewModel.triggerReapplySchema()
+                            shellState = shellState.dismissDialog()
+                        },
+                        onDismissRequest = { shellState = shellState.dismissDialog() },
                     )
                 }
-            }
-            var showAboutDialog by remember { mutableStateOf(false) }
-            var showEZEntryDialog by remember { mutableStateOf(false) }
-
-            if (showExportDialog) {
-                val exportCatalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
-                val datasetsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel>()
-                org.edranor.omnix.feature.catalog.ui.ExportDialog(
-                    viewModel = exportCatalogViewModel,
-                    datasetsViewModel = datasetsViewModel,
-                    onDismiss = { showExportDialog = false },
-                    onExportRequested = onExportRequested,
-                )
-            }
-
-            if (showAboutDialog) {
-                AboutDialog(onDismiss = { showAboutDialog = false })
-            }
-
-            if (showEZEntryDialog) {
-                org.edranor.omnix.feature.inventory.ui.ezentry.EZEntryDialog(
-                    onDismiss = { showEZEntryDialog = false },
-                )
+                AppDialog.ImportOverridesEditor -> {
+                    androidx.compose.ui.window.Dialog(
+                        onDismissRequest = { shellState = shellState.dismissDialog() },
+                        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+                    ) {
+                        androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize()) {
+                            org.edranor.omnix.feature.referencedata.ui.ImportOverridesEditor(
+                                onClose = { shellState = shellState.dismissDialog() },
+                            )
+                        }
+                    }
+                }
+                AppDialog.MobileSync -> {
+                    if (supportsLocalApiServer) {
+                        org.edranor.omnix.feature.sync.ui.MobileSyncDialog(
+                            onDismiss = { shellState = shellState.dismissDialog() },
+                        )
+                    } else {
+                        org.edranor.omnix.feature.sync.ui.MobileSyncReceiverDialog(
+                            onDismiss = { shellState = shellState.dismissDialog() },
+                            onDatabaseReloaded = onDatabaseReloaded,
+                        )
+                    }
+                }
+                AppDialog.Export -> {
+                    val exportCatalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
+                    val datasetsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel>()
+                    org.edranor.omnix.feature.catalog.ui.ExportDialog(
+                        viewModel = exportCatalogViewModel,
+                        datasetsViewModel = datasetsViewModel,
+                        onDismiss = { shellState = shellState.dismissDialog() },
+                        onExportRequested = onExportRequested,
+                    )
+                }
+                AppDialog.About -> {
+                    AboutDialog(onDismiss = { shellState = shellState.dismissDialog() })
+                }
+                AppDialog.EZEntry -> {
+                    org.edranor.omnix.feature.inventory.ui.ezentry.EZEntryDialog(
+                        onDismiss = { shellState = shellState.dismissDialog() },
+                    )
+                }
+                is AppDialog.DirectEditInventory -> {
+                    org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog(
+                        referenceItemId = "",
+                        inventoryItemId = activeDialog.inventoryItemId,
+                        initialStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                        onDismiss = { shellState = shellState.dismissDialog() },
+                    )
+                }
+                null -> Unit
             }
 
             val shortcutsMode = appShellSettings.navigationShortcutsMode
@@ -234,59 +236,20 @@ fun App(
                 }
                 navigateFromAppShell(navigationStack, dest)
             }
-            var isCompanionModeActive by remember { mutableStateOf(false) }
-            var directEditInventoryItemId by remember { mutableStateOf<String?>(null) }
 
             val appEventBus = org.koin.compose.koinInject<org.edranor.omnix.core.eventbus.AppEventBus>()
             androidx.compose.runtime.LaunchedEffect(appEventBus) {
                 appEventBus.openItemEvents.collect { event ->
-                    isCompanionModeActive = false
                     if (drawerState.isOpen) {
                         scope.launch { drawerState.close() }
                     }
-                    val refId = event.referenceItemId?.takeIf { it.isNotBlank() }
-                    val invId = event.inventoryItemId?.takeIf { it.isNotBlank() }
-                    if (refId != null) {
-                        directEditInventoryItemId = null
-                        val activeDest = navigationStack.currentDestination
-                        val target =
-                            AppDestination.ItemDetails(
-                                itemId = refId,
-                                startInEditMode = invId == null && event.openEditDialog,
-                                source = if (invId != null) ItemDetailsSource.Inventory else ItemDetailsSource.Catalog,
-                                initialTab = if (invId != null) ItemDetailsTab.Inventory else ItemDetailsTab.Details,
-                                returnDestination =
-                                    if (activeDest is AppDestination.ItemDetails) {
-                                        activeDest.returnDestination ?: AppDestination.Catalog
-                                    } else {
-                                        activeDest
-                                    },
-                                initialInventoryItemIdToEdit = if (event.openEditDialog) invId else null,
-                                openRequestId = event.requestId,
-                            )
-                        if (activeDest is AppDestination.ItemDetails) {
-                            navigationStack.replaceCurrent(target)
-                        } else {
-                            navigationStack.navigateTo(target)
-                        }
-                    } else if (invId != null) {
-                        directEditInventoryItemId = invId
-                    }
+                    shellState = handleOpenItemEvent(shellState, navigationStack, event)
                 }
             }
 
-            directEditInventoryItemId?.let { invId ->
-                org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog(
-                    referenceItemId = "",
-                    inventoryItemId = invId,
-                    initialStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
-                    onDismiss = { directEditInventoryItemId = null },
-                )
-            }
-
-            if (isCompanionModeActive) {
+            if (shellState.isCompanionModeActive) {
                 org.edranor.omnix.companion.ui.CompanionShell(
-                    onExitCompanionMode = { isCompanionModeActive = false },
+                    onExitCompanionMode = { shellState = shellState.exitCompanionMode() },
                     onDatabaseReloaded = onDatabaseReloaded,
                 )
             } else {
@@ -299,7 +262,7 @@ fun App(
                                     keyEvent = event,
                                     mode = shortcutsMode,
                                     onNavigate = navigateToDestination,
-                                    onOpenEZEntry = { showEZEntryDialog = true },
+                                    onOpenEZEntry = { shellState = shellState.openDialog(AppDialog.EZEntry) },
                                 )
                             },
                     color = MaterialTheme.colorScheme.background,
@@ -309,25 +272,25 @@ fun App(
                         currentDestination = currentDestination,
                         onNavigate = navigateToDestination,
                         navigationShortcutsMode = shortcutsMode,
-                        onEnterCompanionMode = { isCompanionModeActive = true },
-                        onOpenEZEntry = { showEZEntryDialog = true },
+                        onEnterCompanionMode = { shellState = shellState.enterCompanionMode() },
+                        onOpenEZEntry = { shellState = shellState.openDialog(AppDialog.EZEntry) },
                         databaseActions =
                             DrawerDatabaseActions(
                                 onImportRequested = onImportRequested,
                                 onBulkImageImportRequested = onBulkImageImportRequested,
-                                onExportRequested = { showExportDialog = true },
+                                onExportRequested = { shellState = shellState.openDialog(AppDialog.Export) },
                                 onBackupRequested = onBackupRequested,
                                 onRestoreRequested = onRestoreRequested,
                                 onSwitchDatabaseRequested = onSwitchDatabaseRequested,
                                 onDeleteDatabaseRequested = onDeleteDatabaseRequested,
-                                onSyncRequested = { showMobileSyncDialog = true },
+                                onSyncRequested = { shellState = shellState.openDialog(AppDialog.MobileSync) },
                             ),
                         configurationActions =
                             DrawerConfigurationActions(
-                                onShowCoreSchemaEditor = { showCoreSchemaEditor = true },
-                                onShowImportOverridesEditor = { showImportOverridesEditor = true },
+                                onShowCoreSchemaEditor = { shellState = shellState.openDialog(AppDialog.CoreSchemaEditor) },
+                                onShowImportOverridesEditor = { shellState = shellState.openDialog(AppDialog.ImportOverridesEditor) },
                             ),
-                        onShowAboutDialog = { showAboutDialog = true },
+                        onShowAboutDialog = { shellState = shellState.openDialog(AppDialog.About) },
                         onExitRequested = onExitRequested,
                     ) {
                         when (val dest = currentDestination) {
@@ -379,7 +342,7 @@ fun App(
                                             if (drawerState.isOpen) drawerState.close() else drawerState.open()
                                         }
                                     },
-                                    onOpenEZEntry = { showEZEntryDialog = true },
+                                    onOpenEZEntry = { shellState = shellState.openDialog(AppDialog.EZEntry) },
                                     onBack =
                                         if (dest.hasReturnPath) {
                                             { navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog) }
