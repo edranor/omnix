@@ -225,6 +225,7 @@ fun ValuationWorkbenchScreen(
                                     onSelectImportFile = onSelectFile,
                                     onReadImportFile = { path -> viewModel.readImportTextFile(path) },
                                     onExtractBaselinesFromImage = { req -> viewModel.extractBaselinesFromImage(req) },
+                                    onFetchOpenCodeModels = { url -> viewModel.fetchOpenCodeModels(url) },
                                     onBindCatalogPagePhotoBridge = { cb -> viewModel.bindCatalogPagePhotoBridge(cb) },
                                     onUnbindCatalogPagePhotoBridge = { viewModel.unbindCatalogPagePhotoBridge() },
                                     onPreviewBaselineImport = { raw, opts -> viewModel.previewBaselineImport(raw, opts) },

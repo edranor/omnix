@@ -289,7 +289,7 @@ class ValuationToolsViewModelPhase1Test {
                     referenceItemsRepository = f.referenceRepo,
                     categoriesRepository = f.categoriesRepo,
                     countriesRepository = f.countriesRepo,
-                    publishersRepository = f.publishersRepo,
+                    optionalRepos = ValuationToolsOptionalRepos(publishersRepository = f.publishersRepo),
                     ioDispatcher = testDispatcher,
                     computeDispatcher = testDispatcher,
                 )
@@ -329,7 +329,7 @@ class ValuationToolsViewModelPhase1Test {
                                     referenceItemsRepository = f.referenceRepo,
                                     categoriesRepository = f.categoriesRepo,
                                     countriesRepository = f.countriesRepo,
-                                    activeItemTracker = tracker,
+                                    platformDeps = ValuationToolsPlatformDeps(activeItemTracker = tracker),
                                     ioDispatcher = testDispatcher,
                                     computeDispatcher = testDispatcher,
                                 ) as T

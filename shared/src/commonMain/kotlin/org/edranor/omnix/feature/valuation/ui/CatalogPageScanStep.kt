@@ -133,6 +133,7 @@ internal fun CatalogPageScanStep(
     onUnbindPhotoBridge: (() -> Unit)?,
     onPickImageFile: (() -> Unit)?,
     onViewImage: () -> Unit,
+    onFetchOpenCodeModels: (suspend (opencodeUrl: String) -> Result<List<String>>)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val latestPhotoContext by rememberUpdatedState(photoContextLabel)
@@ -332,9 +333,10 @@ internal fun CatalogPageScanStep(
                         value = scanForm.aiModel,
                         onValueChange = { value -> onUpdateScanForm { it.copy(aiModel = value) } },
                         opencodeUrl = scanForm.opencodeUrl,
-                        apiKey = state.opencodeApiKey,
                         label = "Model",
                         enabled = !scanForm.isExtracting,
+                        hasApiKey = state.hasOpenCodeApiKey,
+                        onFetchModels = onFetchOpenCodeModels?.let { fetch -> { fetch(scanForm.opencodeUrl) } },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 else ->

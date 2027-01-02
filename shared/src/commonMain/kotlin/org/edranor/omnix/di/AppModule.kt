@@ -242,21 +242,27 @@ val appModule =
                 referenceItemsRepository = get(),
                 categoriesRepository = get(),
                 countriesRepository = get(),
-                currenciesRepository = getOrNull(),
-                publishersRepository = getOrNull(),
-                imageRepository = getOrNull(),
-                metalSpotRateService = getOrNull(),
-                settingsRepository = getOrNull(),
-                databaseSettingsRepository = getOrNull(),
-                externalToolsLauncher = getOrNull(),
-                customToolsManager = getOrNull(),
-                bundledPluginsManager = getOrNull(),
-                activeItemTracker = getOrNull(),
-                apiServer = getOrNull(),
-                conditionsRepository = getOrNull(),
-                collectibleSetRepository = getOrNull(),
-                processLauncher = getOrNull(),
-                fileSystemManager = getOrNull(),
+                optionalRepos =
+                    org.edranor.omnix.feature.valuation.presentation.ValuationToolsOptionalRepos(
+                        currenciesRepository = getOrNull(),
+                        publishersRepository = getOrNull(),
+                        imageRepository = getOrNull(),
+                        conditionsRepository = getOrNull(),
+                        collectibleSetRepository = getOrNull(),
+                        settingsRepository = getOrNull(),
+                        databaseSettingsRepository = getOrNull(),
+                    ),
+                platformDeps =
+                    org.edranor.omnix.feature.valuation.presentation.ValuationToolsPlatformDeps(
+                        metalSpotRateService = getOrNull(),
+                        externalToolsLauncher = getOrNull(),
+                        customToolsManager = getOrNull(),
+                        bundledPluginsManager = getOrNull(),
+                        activeItemTracker = getOrNull(),
+                        apiServer = getOrNull(),
+                        processLauncher = getOrNull(),
+                        fileSystemManager = getOrNull(),
+                    ),
             )
         }
         factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull(), exchangeRateService = getOrNull()) }

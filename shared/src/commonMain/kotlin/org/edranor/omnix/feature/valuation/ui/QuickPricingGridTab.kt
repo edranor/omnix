@@ -121,6 +121,7 @@ internal data class QuickPricingGridCallbacks(
         suspend (org.edranor.omnix.feature.valuation.domain.BaselineExtractorRequest) ->
         org.edranor.omnix.feature.valuation.domain.BaselineExtractorResponse
     )? = null,
+    val onFetchOpenCodeModels: (suspend (opencodeUrl: String) -> Result<List<String>>)? = null,
     val onBindCatalogPagePhotoBridge: (((bytes: ByteArray, filename: String) -> Unit) -> Unit)? = null,
     val onUnbindCatalogPagePhotoBridge: (() -> Unit)? = null,
     val onPreviewBaselineImport: (
@@ -363,6 +364,7 @@ internal fun QuickPricingGridTab(
                     onSelectFile = callbacks.onSelectImportFile,
                     onReadFile = { path -> callbacks.onReadImportFile?.invoke(path) },
                     onExtractFromImage = callbacks.onExtractBaselinesFromImage,
+                    onFetchOpenCodeModels = callbacks.onFetchOpenCodeModels,
                     onBindPhotoBridge = callbacks.onBindCatalogPagePhotoBridge,
                     onUnbindPhotoBridge = callbacks.onUnbindCatalogPagePhotoBridge,
                     onPreview = callbacks.onPreviewBaselineImport,

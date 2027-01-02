@@ -89,6 +89,7 @@ internal data class BaselineImportDialogCallbacks(
     val onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     val onReadFile: suspend (String) -> String?,
     val onExtractFromImage: (suspend (BaselineExtractorRequest) -> BaselineExtractorResponse)? = null,
+    val onFetchOpenCodeModels: (suspend (opencodeUrl: String) -> Result<List<String>>)? = null,
     val onBindPhotoBridge: (((bytes: ByteArray, filename: String) -> Unit) -> Unit)? = null,
     val onUnbindPhotoBridge: (() -> Unit)? = null,
     val onPreview: suspend (String, BaselineImportOptions) -> CatalogBaselineImportPreview,
@@ -395,6 +396,7 @@ internal fun CatalogBaselineImportDialog(
                                         }
                                     },
                                 onViewImage = { showImagePreview = true },
+                                onFetchOpenCodeModels = callbacks.onFetchOpenCodeModels,
                             )
                         } else {
                             BaselineImportTextStep(

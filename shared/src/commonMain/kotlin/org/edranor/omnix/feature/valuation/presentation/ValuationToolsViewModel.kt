@@ -36,7 +36,6 @@ import kotlinx.coroutines.withContext
 import org.edranor.omnix.core.domain.tools.BundledPluginsManager
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
-import org.edranor.omnix.core.domain.tools.ToolHook
 import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.DefaultFileSystemManager
 import org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher
@@ -44,12 +43,10 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.FileSystemManager
 import org.edranor.omnix.core.utils.PlatformProcessLauncher
 import org.edranor.omnix.core.utils.formatTwoDecimals
-import org.edranor.omnix.core.utils.tokenizeCommandLine
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.api.ActiveItemTracker
 import org.edranor.omnix.feature.api.ApiServer
-import org.edranor.omnix.feature.api.ApiServerStatus
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -75,7 +72,6 @@ import org.edranor.omnix.feature.valuation.domain.BaselineImportOptions
 import org.edranor.omnix.feature.valuation.domain.BaselineImportPreferences
 import org.edranor.omnix.feature.valuation.domain.BaselineImportPreviewRow
 import org.edranor.omnix.feature.valuation.domain.BatchRulePreviewItem
-import org.edranor.omnix.feature.valuation.domain.CatalogBaselineImportEngine
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineImportPreview
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.CompValuationDriftItem
@@ -158,7 +154,6 @@ data class ValuationToolsUiState(
     val defaultOllamaModel: String = BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
     val defaultOllamaUrl: String = BaselineExtractorRequest.DEFAULT_OLLAMA_URL,
     val hasOpenCodeApiKey: Boolean = false,
-    val opencodeApiKey: String = "",
     val defaultOpenCodeModel: String = BaselineExtractorRequest.DEFAULT_OPENCODE_MODEL,
     val defaultOpenCodeUrl: String = BaselineExtractorRequest.DEFAULT_OPENCODE_URL,
     val cameraBridgeUrl: String? = null,
@@ -185,52 +180,98 @@ data class ValuationToolsUiState(
         ),
 )
 
+/** Optional secondary repositories used by [ValuationToolsViewModel]. */
+data class ValuationToolsOptionalRepos(
+    val currenciesRepository: CurrenciesRepository? = null,
+    val publishersRepository: PublishersRepository? = null,
+    val imageRepository: ImageRepository? = null,
+    val conditionsRepository: ConditionsRepository? = null,
+    val collectibleSetRepository: CollectibleSetRepository? = null,
+    val settingsRepository: SettingsRepository? = null,
+    val databaseSettingsRepository: DatabaseSettingsRepository? = null,
+)
+
+/** Optional platform, plugin, and bridge dependencies used by [ValuationToolsViewModel]. */
+data class ValuationToolsPlatformDeps(
+    val metalSpotRateService: MetalSpotRateService? = null,
+    val externalToolsLauncher: ExternalToolsLauncher? = null,
+    val customToolsManager: CustomToolsManager? = null,
+    val bundledPluginsManager: BundledPluginsManager? = null,
+    val activeItemTracker: ActiveItemTracker? = null,
+    val apiServer: ApiServer? = null,
+    val processLauncher: PlatformProcessLauncher? = null,
+    val fileSystemManager: FileSystemManager? = null,
+)
+
 /**
  * ViewModel powering `Tools > Valuation Workbench` (80/20 Triage Queue, Rules & Batch Apply, and Quick-Pricing Grid).
  */
-@Suppress("LongParameterList")
 class ValuationToolsViewModel(
     private val valuationRepository: ValuationRepository,
     private val inventoryRepository: InventoryRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val categoriesRepository: CategoriesRepository,
     private val countriesRepository: CountriesRepository,
-    private val currenciesRepository: CurrenciesRepository? = null,
-    private val publishersRepository: PublishersRepository? = null,
-    private val imageRepository: ImageRepository? = null,
-    private val metalSpotRateService: MetalSpotRateService? = null,
-    private val settingsRepository: SettingsRepository? = null,
-    private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
-    private val externalToolsLauncher: ExternalToolsLauncher? = null,
-    private val customToolsManager: CustomToolsManager? = null,
-    private val bundledPluginsManager: BundledPluginsManager? = null,
-    private val activeItemTracker: ActiveItemTracker? = null,
-    private val apiServer: ApiServer? = null,
-    private val conditionsRepository: ConditionsRepository? = null,
-    private val collectibleSetRepository: CollectibleSetRepository? = null,
-    private val processLauncher: PlatformProcessLauncher? = null,
-    private val fileSystemManager: FileSystemManager? = null,
+    private val optionalRepos: ValuationToolsOptionalRepos = ValuationToolsOptionalRepos(),
+    private val platformDeps: ValuationToolsPlatformDeps = ValuationToolsPlatformDeps(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(ValuationToolsUiState(canFetchSpotRatesOnline = metalSpotRateService != null))
+    private val _state =
+        MutableStateFlow(ValuationToolsUiState(canFetchSpotRatesOnline = platformDeps.metalSpotRateService != null))
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
 
     private var cache: ValuationCacheSnapshot = ValuationCacheSnapshot()
     private var refreshJob: Job? = null
-    private var quickPricingSearchJob: Job? = null
-    private var lastAppliedInitialCategoryId: String? = null
+
+    /** Delegate handling Quick-Pricing Grid search, filter state, and in-place baseline persistence. */
+    val quickPricing: QuickPricingGridHandler by lazy {
+        QuickPricingGridHandler(
+            scope = viewModelScope,
+            stateFlow = _state,
+            referenceItemsRepository = referenceItemsRepository,
+            valuationRepository = valuationRepository,
+            settingsRepository = optionalRepos.settingsRepository,
+            ioDispatcher = ioDispatcher,
+            onRefreshBaselinesInPlace = ::refreshBaselinesInPlace,
+        )
+    }
+
+    /** Delegate handling CSV/JSON baseline imports, vision page extraction, photo bridge, and OpenCode models. */
+    val baselineImport: BaselineImportHandler by lazy {
+        BaselineImportHandler(
+            scope = viewModelScope,
+            stateFlow = _state,
+            deps =
+                BaselineImportDeps(
+                    externalToolsLauncher = platformDeps.externalToolsLauncher,
+                    bundledPluginsManager = platformDeps.bundledPluginsManager,
+                    customToolsManager = platformDeps.customToolsManager,
+                    settingsRepository = optionalRepos.settingsRepository,
+                    activeItemTracker = platformDeps.activeItemTracker,
+                    apiServer = platformDeps.apiServer,
+                ),
+            ioDispatcher = ioDispatcher,
+            computeDispatcher = computeDispatcher,
+            onCommitBaselines = { baselines -> quickPricing.saveBaselinesBatch(baselines) },
+        )
+    }
 
     init {
-        OmcImportCoordinator.observeOmcConverters(viewModelScope, _state, customToolsManager, bundledPluginsManager)
+        OmcImportCoordinator.observeOmcConverters(
+            viewModelScope,
+            _state,
+            platformDeps.customToolsManager,
+            platformDeps.bundledPluginsManager,
+        )
         refresh()
     }
 
     override fun onCleared() {
         super.onCleared()
         refreshJob?.cancel()
-        quickPricingSearchJob?.cancel()
-        unbindCatalogPagePhotoBridge()
+        quickPricing.cancel()
+        baselineImport.unbindPhotoBridge()
     }
 
     private fun applyScannerSettings(
@@ -240,20 +281,17 @@ class ValuationToolsViewModel(
         applyScannerSettingsToState(
             state = state,
             countryDefaults = countryDefaults,
-            settingsRepository = settingsRepository,
-            cameraBridgeUrl = resolveCameraBridgeUrlForServer(apiServer),
-            fallbackImportDir = externalToolsLauncher?.getImportDir().orEmpty(),
+            settingsRepository = optionalRepos.settingsRepository,
+            cameraBridgeUrl = resolveCameraBridgeUrlForServer(platformDeps.apiServer),
+            fallbackImportDir = platformDeps.externalToolsLauncher?.getImportDir().orEmpty(),
         )
 
     /** Persists the user's last-used Import Catalog Baselines / Scan Page Image selections. */
-    fun saveBaselineImportPreferences(prefs: BaselineImportPreferences) {
-        _state.update { it.copy(baselineImportPrefs = prefs) }
-        ValuationPreferencesStore.saveBaselineImportPreferences(settingsRepository, prefs)
-    }
+    fun saveBaselineImportPreferences(prefs: BaselineImportPreferences) = baselineImport.savePreferences(prefs)
 
     private suspend fun loadReplacementSettings(): ResolvedReplacementSettings =
         withContext(ioDispatcher) {
-            ReplacementValuationSettings.load(databaseSettingsRepository, settingsRepository)
+            ReplacementValuationSettings.load(optionalRepos.databaseSettingsRepository, optionalRepos.settingsRepository)
         }
 
     /** Reloads inventory, reference items, baselines, rules, spot rates, and Storefront protections. */
@@ -299,14 +337,15 @@ class ValuationToolsViewModel(
             }
         val (qpResults, qpCount) =
             withContext(ioDispatcher) {
-                loadQuickPricingResultsFromRepo(
-                    referenceItemsRepository,
-                    refreshQuery,
-                    refreshCategoryId,
-                    refreshCountryId,
-                    loaded.countries,
-                    loaded.allRefs,
-                    QUICK_PRICING_LIMIT,
+                quickPricing.loadSearchResults(
+                    QuickPricingSearchRequest(
+                        query = refreshQuery,
+                        categoryId = refreshCategoryId,
+                        countryId = refreshCountryId,
+                        countries = loaded.countries,
+                        fallbackAll = loaded.allRefs,
+                        limit = QUICK_PRICING_LIMIT,
+                    ),
                 )
             }
         val snapshots =
@@ -353,8 +392,8 @@ class ValuationToolsViewModel(
                 val categoriesDeferred = async { categoriesRepository.getAllCategories().firstOrNull().orEmpty() }
                 val countriesDeferred = async { countriesRepository.getAllCountries().firstOrNull().orEmpty() }
                 val countryDefaultCatalogsDeferred = async { countriesRepository.getAllCountryDefaultCatalogs() }
-                val publishersDeferred = async { publishersRepository?.getAllPublishers()?.firstOrNull().orEmpty() }
-                val currenciesDeferred = async { currenciesRepository?.getAllCurrencies()?.firstOrNull().orEmpty() }
+                val publishersDeferred = async { optionalRepos.publishersRepository?.getAllPublishers()?.firstOrNull().orEmpty() }
+                val currenciesDeferred = async { optionalRepos.currenciesRepository?.getAllCurrencies()?.firstOrNull().orEmpty() }
                 val rulesDeferred = async { valuationRepository.getAllValuationRules().firstOrNull().orEmpty() }
                 val spotRatesDeferred = async { valuationRepository.getAllMetalSpotRates().firstOrNull().orEmpty() }
                 val baselinesDeferred = async { valuationRepository.getAllCatalogBaselines().firstOrNull().orEmpty() }
@@ -362,8 +401,8 @@ class ValuationToolsViewModel(
                 val inventoryDeferred = async { inventoryRepository.getAllInventoryItems().firstOrNull().orEmpty() }
                 val protectedIdsDeferred = async { valuationRepository.getProtectedStorefrontInventoryIds() }
                 val conditionsDeferred =
-                    async { conditionsRepository?.getAllConditions()?.firstOrNull().orEmpty().associateBy { it.id } }
-                val setsDeferred = async { collectibleSetRepository?.getAllSets()?.firstOrNull().orEmpty() }
+                    async { optionalRepos.conditionsRepository?.getAllConditions()?.firstOrNull().orEmpty().associateBy { it.id } }
+                val setsDeferred = async { optionalRepos.collectibleSetRepository?.getAllSets()?.firstOrNull().orEmpty() }
                 val todayIsoDeferred = async { valuationRepository.getCurrentUtcDate() }
                 val replacementSettingsDeferred = async { loadReplacementSettings() }
 
@@ -409,89 +448,23 @@ class ValuationToolsViewModel(
         }
 
     /** Syncs the Quick-Pricing Grid category filter when the host's active [categoryId] changes. */
-    fun applyInitialCategory(categoryId: String?) {
-        val cleanId = categoryId?.trim()?.takeIf { it.isNotEmpty() } ?: return
-        if (lastAppliedInitialCategoryId == cleanId) return
-        lastAppliedInitialCategoryId = cleanId
-        if (_state.value.quickPricingCategoryId == cleanId) return
-        updateQuickPricingSearch(
-            query = _state.value.quickPricingQuery,
-            categoryId = cleanId,
-            countryId = _state.value.quickPricingCountryId,
-        )
-    }
+    fun applyInitialCategory(categoryId: String?) = quickPricing.applyInitialCategory(categoryId)
 
     /** Executes a Catalog-style dynamic search query for the Quick-Pricing Grid. */
     fun updateQuickPricingSearch(
         query: String,
         categoryId: String? = _state.value.quickPricingCategoryId,
         countryId: String? = _state.value.quickPricingCountryId,
-    ) {
-        quickPricingSearchJob?.cancel()
-        _state.update {
-            it.copy(
-                quickPricingQuery = query,
-                quickPricingCategoryId = categoryId,
-                quickPricingCountryId = countryId,
-                isSearchingQuickPricing = true,
-            )
-        }
-        quickPricingSearchJob =
-            viewModelScope.launch {
-                try {
-                    val (results, total) =
-                        withContext(ioDispatcher) {
-                            loadQuickPricingResultsFromRepo(
-                                referenceItemsRepository = referenceItemsRepository,
-                                query = query,
-                                categoryId = categoryId,
-                                countryId = countryId,
-                                countries = _state.value.countries,
-                                fallbackAll = _state.value.referenceItems,
-                                limit = QUICK_PRICING_LIMIT,
-                            )
-                        }
-                    _state.update {
-                        it.copy(
-                            quickPricingResults = results,
-                            quickPricingTotalCount = total,
-                            isSearchingQuickPricing = false,
-                        )
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    OmnixLogger.e("ValuationToolsViewModel", "Quick pricing search failed: ${e.message}", e)
-                    _state.update {
-                        it.copy(
-                            isSearchingQuickPricing = false,
-                            statusMessage = "Search failed: ${e.message ?: "Unknown error"}",
-                        )
-                    }
-                }
-            }
-    }
+    ) = quickPricing.updateSearch(query, categoryId, countryId)
 
     /** Returns autocomplete value suggestions for [field] in the Quick-Pricing Search Builder dialog. */
     suspend fun fetchQuickPricingSuggestions(
         field: String,
         prefix: String,
-    ): List<String> =
-        referenceItemsRepository.getFieldSuggestions(
-            field = field,
-            query = prefix,
-            categoryId = _state.value.quickPricingCategoryId,
-        )
+    ): List<String> = quickPricing.fetchSuggestions(field, prefix)
 
     /** Returns live match count for [query] in the Quick-Pricing Search Builder dialog. */
-    suspend fun fetchQuickPricingMatchCount(query: String): Long {
-        val effective = buildEffectiveQuickPricingQuery(query, _state.value.quickPricingCountryId, _state.value.countries)
-        return referenceItemsRepository
-            .searchReferenceItemsCount(
-                query = effective,
-                categoryId = _state.value.quickPricingCategoryId,
-            ).firstOrNull() ?: 0L
-    }
+    suspend fun fetchQuickPricingMatchCount(query: String): Long = quickPricing.fetchMatchCount(query)
 
     /** Saves or updates a realization % or bulk-floor valuation rule and recomputes previews. */
     fun saveRule(rule: ValuationRuleModel) {
@@ -662,6 +635,7 @@ class ValuationToolsViewModel(
         _state.update {
             it.copy(
                 todayIso = todayIso.take(10),
+                ownedReferenceItemIds = computed.ownedReferenceItemIds,
                 triageItems = computed.triage,
                 portfolioSummary = computed.summary,
                 batchPreviewItems = computed.preview,
@@ -728,7 +702,7 @@ class ValuationToolsViewModel(
 
     /** Fetches live precious-metal spot rates online, converts to base currency, and updates melt alerts. */
     fun fetchSpotRatesOnline() {
-        val service = metalSpotRateService ?: return
+        val service = platformDeps.metalSpotRateService ?: return
         if (_state.value.isFetchingSpotRates) return
         val baseCurrency = _state.value.baseCurrency.ifBlank { MetalSpotRateService.DEFAULT_CURRENCY }
         _state.update { it.copy(isFetchingSpotRates = true) }
@@ -768,92 +742,43 @@ class ValuationToolsViewModel(
         catalogValue: Double,
         currencyCode: String,
         catalogSource: String,
-    ) {
-        saveQuickBaselinesBatch(
-            listOf(
-                CatalogBaselineModel(
-                    referenceItemId = referenceItemId,
-                    marketState = marketState,
-                    catalogValue = catalogValue,
-                    currencyCode = currencyCode,
-                    catalogSource = catalogSource,
-                ),
-            ),
-        )
-    }
+    ) = quickPricing.saveBaseline(referenceItemId, marketState, catalogValue, currencyCode, catalogSource)
 
     /** Binds the transient mobile `/camera` receiver so phone photos route to the baseline import dialog. */
-    fun bindCatalogPagePhotoBridge(onPhotoReceived: (bytes: ByteArray, filename: String) -> Unit) {
-        activeItemTracker?.setSpecimenPhotoReceiver { bytes, filename ->
-            viewModelScope.launch(Dispatchers.Main) {
-                onPhotoReceived(bytes, filename)
-            }
-        }
-        _state.update { it.copy(cameraBridgeUrl = resolveCameraBridgeUrlForServer(apiServer)) }
-    }
+    fun bindCatalogPagePhotoBridge(onPhotoReceived: (bytes: ByteArray, filename: String) -> Unit) =
+        baselineImport.bindPhotoBridge(onPhotoReceived)
 
     /** Releases the transient mobile `/camera` receiver when the baseline import dialog closes. */
-    fun unbindCatalogPagePhotoBridge() {
-        activeItemTracker?.setSpecimenPhotoReceiver(null)
-    }
+    fun unbindCatalogPagePhotoBridge() = baselineImport.unbindPhotoBridge()
 
-    /**
-     * Executes the active [ToolHook.BASELINE_EXTRACTOR] plugin (defaulting to the bundled
-     * `catalog_page_extractor.py`) on [Dispatchers.IO] to clean a catalog page photo and extract
-     * structured JSON/CSV catalog baselines.
-     */
+    /** Executes the active baseline extractor plugin on [ioDispatcher] to extract catalog baselines from an image. */
     suspend fun extractBaselinesFromImage(request: BaselineExtractorRequest): BaselineExtractorResponse =
-        executeBaselineExtractorPlugin(
-            request = request,
-            externalToolsLauncher = externalToolsLauncher,
-            bundledPluginsManager = bundledPluginsManager,
-            customToolsManager = customToolsManager,
-            settingsRepository = settingsRepository,
-            tokenizeCommandLine = ::tokenizeCommandLine,
-        )
+        baselineImport.extractFromImage(request)
 
-    /** Reads a UTF-8 text file from disk on [Dispatchers.IO] for CSV/JSON catalog baseline imports. */
-    suspend fun readImportTextFile(fullPath: String): String? =
-        withContext(Dispatchers.IO) {
-            val normalized = fullPath.trim()
-            if (normalized.isEmpty()) return@withContext null
-            val sepIdx = maxOf(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\'))
-            val dir = if (sepIdx > 0) normalized.substring(0, sepIdx) else "."
-            val fileName = if (sepIdx >= 0) normalized.substring(sepIdx + 1) else normalized
-            externalToolsLauncher?.readTextFile(dir, fileName)
-        }
+    /** Fetches available OpenCode models on demand using the API key from settings. */
+    suspend fun fetchOpenCodeModels(opencodeUrl: String): Result<List<String>> = baselineImport.fetchOpenCodeModels(opencodeUrl)
+
+    /** Reads a UTF-8 text file from disk on [ioDispatcher] for CSV/JSON catalog baseline imports. */
+    suspend fun readImportTextFile(fullPath: String): String? = baselineImport.readImportTextFile(fullPath)
 
     /** Parses CSV or JSON baseline content and matches rows off the main thread. */
     suspend fun previewBaselineImport(
         rawContent: String,
         options: BaselineImportOptions,
-    ): CatalogBaselineImportPreview =
-        withContext(Dispatchers.Default) {
-            val currentState = _state.value
-            val allRefs = (currentState.referenceItems + currentState.quickPricingResults).distinctBy { it.id }
-            val parsed = CatalogBaselineImportEngine.parseAuto(rawContent, options)
-            CatalogBaselineImportEngine.buildPreview(
-                parseResult = parsed,
-                referenceItems = allRefs,
-                baselinesByRefId = currentState.baselinesByRefId,
-                options = options,
-            )
-        }
+    ): CatalogBaselineImportPreview = baselineImport.preview(rawContent, options)
 
     /** Commits approved [rows] from a CSV/JSON baseline import preview and refreshes in place. */
-    fun commitBaselineImport(rows: List<BaselineImportPreviewRow>) {
-        if (rows.isEmpty()) return
-        saveQuickBaselinesBatch(mapPreviewRowsToBaselines(rows, _state.value.baselinesByRefId))
-    }
+    fun commitBaselineImport(rows: List<BaselineImportPreviewRow>) = baselineImport.commit(rows)
 
     /** Delegate handling Omnix Market Comps (OMC) matching, converter plugins, and inventory apply. */
     val omcImport: OmcImportHandler by lazy {
         OmcImportHandler(
             viewModelScope, { _state.value }, { cache.inventory }, { cache.comps }, { cache.conditionsById },
-            { cache.protectedIds }, valuationRepository, collectibleSetRepository, referenceItemsRepository,
-            publishersRepository, processLauncher ?: externalToolsLauncher?.let(::DefaultPlatformProcessLauncher),
-            fileSystemManager ?: externalToolsLauncher?.let(::DefaultFileSystemManager), bundledPluginsManager,
-            settingsRepository,
+            { cache.protectedIds }, valuationRepository, optionalRepos.collectibleSetRepository, referenceItemsRepository,
+            optionalRepos.publishersRepository,
+            platformDeps.processLauncher ?: platformDeps.externalToolsLauncher?.let(::DefaultPlatformProcessLauncher),
+            platformDeps.fileSystemManager ?: platformDeps.externalToolsLauncher?.let(::DefaultFileSystemManager),
+            platformDeps.bundledPluginsManager, optionalRepos.settingsRepository,
         ) { msg ->
             val updatedComps = withContext(ioDispatcher) { valuationRepository.getAllMarketComps().firstOrNull().orEmpty() }
             cache = cache.copy(comps = updatedComps)
@@ -869,52 +794,28 @@ class ValuationToolsViewModel(
             deps =
                 EbaySoldSearchDeps(
                     referenceItemsRepository,
-                    processLauncher ?: externalToolsLauncher?.let(::DefaultPlatformProcessLauncher),
-                    fileSystemManager ?: externalToolsLauncher?.let(::DefaultFileSystemManager),
-                    bundledPluginsManager,
-                    settingsRepository,
-                    customToolsManager,
+                    platformDeps.processLauncher ?: platformDeps.externalToolsLauncher?.let(::DefaultPlatformProcessLauncher),
+                    platformDeps.fileSystemManager ?: platformDeps.externalToolsLauncher?.let(::DefaultFileSystemManager),
+                    platformDeps.bundledPluginsManager,
+                    optionalRepos.settingsRepository,
+                    platformDeps.customToolsManager,
                 ),
             onStatusMessage = { msg -> _state.update { it.copy(statusMessage = msg) } },
         )
     }
 
     /** Loads an image blob from local/database storage for reference item thumbnails. */
-    suspend fun loadImageBlob(id: String): ByteArray? = imageRepository?.getImageBlob(id)
+    suspend fun loadImageBlob(id: String): ByteArray? = optionalRepos.imageRepository?.getImageBlob(id)
 
     /** Saves one or more state-based catalog baselines in place and updates batch previews silently. */
-    fun saveQuickBaselinesBatch(baselines: List<CatalogBaselineModel>) {
-        if (baselines.isEmpty()) return
-        viewModelScope.launch {
-            baselines.forEach { valuationRepository.saveCatalogBaseline(it) }
-            val msg =
-                if (baselines.size == 1) {
-                    val b = baselines.first()
-                    "Saved baseline (${b.catalogSource}) for ${b.marketState}."
-                } else {
-                    "Saved ${baselines.size} catalog baselines."
-                }
-            refreshBaselinesInPlace(
-                clearedDraftKeys = baselines.map { quickPricingDraftKey(it.referenceItemId, it.marketState) }.toSet(),
-                message = msg,
-            )
-        }
-    }
+    fun saveQuickBaselinesBatch(baselines: List<CatalogBaselineModel>) = quickPricing.saveBaselinesBatch(baselines)
 
     /** Deletes a catalog baseline in place without resetting scroll or triggering a full reload. */
     fun deleteQuickBaseline(
         baselineId: String,
         referenceItemId: String,
         marketState: String,
-    ) {
-        viewModelScope.launch {
-            valuationRepository.deleteCatalogBaseline(baselineId)
-            refreshBaselinesInPlace(
-                clearedDraftKeys = setOf(quickPricingDraftKey(referenceItemId, marketState)),
-                message = "Deleted catalog baseline.",
-            )
-        }
-    }
+    ) = quickPricing.deleteBaseline(baselineId, referenceItemId, marketState)
 
     private suspend fun refreshBaselinesInPlace(
         clearedDraftKeys: Set<String>,
@@ -954,34 +855,7 @@ class ValuationToolsViewModel(
     }
 
     /** Updates persistent Quick-Pricing Grid selections or unsaved draft values. */
-    fun updateQuickPricingGrid(transform: (QuickPricingGridState) -> QuickPricingGridState) {
-        val currentState = _state.value
-        val previous = currentState.quickPricingGrid
-        var updated = transform(previous)
-        if (updated.selectedPublisherId != previous.selectedPublisherId &&
-            updated.selectedEditionYear == previous.selectedEditionYear
-        ) {
-            val settingsDefaultYear =
-                settingsRepository
-                    ?.getSetting(BaselineImportPreferences.KEY_DEFAULT_EDITION_YEAR)
-                    ?.trim()
-                    ?.toIntOrNull()
-            val cascadeYear =
-                ValuationPreferencesStore.resolveDefaultEditionYear(
-                    publisherId = updated.selectedPublisherId,
-                    categoryId = currentState.quickPricingCategoryId,
-                    countryId = currentState.quickPricingCountryId,
-                    publishers = currentState.publishers,
-                    categories = currentState.categories,
-                    countryDefaultCatalogs = currentState.countryDefaultCatalogs,
-                    settingsDefaultYear = settingsDefaultYear,
-                    fallbackYear = currentState.currentYear,
-                )
-            updated = updated.copy(selectedEditionYear = cascadeYear, editionYearInitialized = true)
-        }
-        _state.update { it.copy(quickPricingGrid = updated) }
-        ValuationPreferencesStore.persistQuickPricingSelections(settingsRepository, previous, updated)
-    }
+    fun updateQuickPricingGrid(transform: (QuickPricingGridState) -> QuickPricingGridState) = quickPricing.updateGrid(transform)
 
     /** Clears the transient status banner message. */
     fun clearStatusMessage() {
@@ -990,7 +864,7 @@ class ValuationToolsViewModel(
 
     /** Persists dismissal of the first-run getting-started card. */
     fun dismissGettingStarted() {
-        ValuationPreferencesStore.setGettingStartedDismissed(settingsRepository, true)
+        ValuationPreferencesStore.setGettingStartedDismissed(optionalRepos.settingsRepository, true)
         _state.update { it.copy(isGettingStartedDismissed = true) }
     }
 
@@ -1085,26 +959,6 @@ private suspend fun executeBulkFloorCandidates(
     val skipNote = if (skippedProtected > 0) " ($skippedProtected protected/locked skipped)" else ""
     return "Applied bulk floor ($effectiveCurrency $formattedFloor) to $applied item(s).$skipNote"
 }
-
-private fun mapPreviewRowsToBaselines(
-    rows: List<BaselineImportPreviewRow>,
-    existingByRef: Map<String, List<CatalogBaselineModel>>,
-): List<CatalogBaselineModel> =
-    rows.map { row ->
-        val existing =
-            existingByRef[row.referenceItemId].orEmpty().firstOrNull { b ->
-                b.marketState.equals(row.marketState, ignoreCase = true) &&
-                    b.catalogSource.equals(row.catalogSource, ignoreCase = true)
-            }
-        CatalogBaselineModel(
-            id = existing?.id ?: "",
-            referenceItemId = row.referenceItemId,
-            marketState = row.marketState,
-            catalogValue = row.newValue,
-            currencyCode = row.currencyCode,
-            catalogSource = row.catalogSource,
-        )
-    }
 
 private data class RefreshLoadedInputs(
     val categories: List<CategoryModel>,
@@ -1256,16 +1110,6 @@ private fun readSettingOrDefault(
     default: String,
 ): String = settingsRepository?.getSetting(key, default)?.trim()?.ifEmpty { default } ?: default
 
-private fun resolveCameraBridgeUrlForServer(apiServer: ApiServer?): String? {
-    val srv = apiServer ?: return null
-    if (srv.status.value != ApiServerStatus.RUNNING) return null
-    val ip =
-        srv.availableLanIpAddresses.firstOrNull()
-            ?: srv.localIpAddress?.takeIf { it.isNotBlank() }
-            ?: "127.0.0.1"
-    return "http://$ip:${srv.boundPort.value}/camera?mode=clip&itemId=__catalog_page__"
-}
-
 private suspend fun loadAllReferenceItemsForCategories(
     referenceItemsRepository: ReferenceItemsRepository,
     categories: List<CategoryModel>,
@@ -1281,49 +1125,6 @@ private suspend fun loadAllReferenceItemsForCategories(
             addAll(catItems)
         }
     }
-
-@Suppress("LongParameterList")
-private suspend fun loadQuickPricingResultsFromRepo(
-    referenceItemsRepository: ReferenceItemsRepository,
-    query: String,
-    categoryId: String?,
-    countryId: String?,
-    countries: List<CountryModel>,
-    fallbackAll: List<ReferenceItemModel>,
-    limit: Long,
-): Pair<List<ReferenceItemModel>, Long> {
-    val effectiveQuery = buildEffectiveQuickPricingQuery(query, countryId, countries)
-    if (effectiveQuery.isBlank() && categoryId == null) {
-        return fallbackAll to fallbackAll.size.toLong()
-    }
-    val found =
-        referenceItemsRepository
-            .searchReferenceItemsPaged(
-                query = effectiveQuery,
-                limit = limit,
-                offset = 0L,
-                categoryId = categoryId,
-            ).firstOrNull()
-            .orEmpty()
-    val count =
-        referenceItemsRepository
-            .searchReferenceItemsCount(query = effectiveQuery, categoryId = categoryId)
-            .firstOrNull() ?: found.size.toLong()
-    return found to count
-}
-
-private fun buildEffectiveQuickPricingQuery(
-    query: String,
-    countryId: String?,
-    countries: List<CountryModel>,
-): String {
-    val trimmed = query.trim()
-    val countryName = countryId?.let { id -> countries.firstOrNull { it.id == id }?.name }?.trim()
-    if (countryName.isNullOrBlank()) return trimmed
-    val escapedCountry = countryName.replace("\"", "\\\"")
-    val countryClause = "country = \"$escapedCountry\""
-    return if (trimmed.isBlank()) countryClause else "$countryClause AND ($trimmed)"
-}
 
 private fun applyScannerSettingsToState(
     state: ValuationToolsUiState,
@@ -1357,8 +1158,6 @@ private fun applyScannerSettingsToState(
             ),
         hasOpenCodeApiKey =
             !settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_OPENCODE_API_KEY).isNullOrBlank(),
-        opencodeApiKey =
-            settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_OPENCODE_API_KEY).orEmpty(),
         defaultOpenCodeModel =
             readSettingOrDefault(
                 settingsRepository,

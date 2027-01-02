@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -277,5 +278,92 @@ class CatalogBaselineImportDialogTest {
         composeTestRule.waitForIdle()
 
         assertEquals(null, capturedRequests[1].saveImagePath)
+    }
+
+    @Test
+    fun scanStep_openCodeProviderWithoutApiKeyShowsPreconditionAndSkipsFetch() {
+        var fetchCalls = 0
+        val state =
+            ValuationToolsUiState(
+                hasOpenCodeApiKey = false,
+                defaultOpenCodeUrl = "https://opencode.ai/zen/go/v1",
+            )
+        var form =
+            CatalogPageScanFormState(
+                aiProvider = BaselineExtractorRequest.PROVIDER_OPENCODE,
+                aiModel = "kimi-k2.5",
+                opencodeUrl = "https://opencode.ai/zen/go/v1",
+                showQrCode = false,
+            )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                CatalogPageScanStep(
+                    state = state,
+                    scanForm = form,
+                    onUpdateScanForm = { form = it(form) },
+                    onBindPhotoBridge = null,
+                    onUnbindPhotoBridge = null,
+                    onPickImageFile = null,
+                    onViewImage = {},
+                    onFetchOpenCodeModels = {
+                        fetchCalls += 1
+                        Result.success(listOf("kimi-k2.5"))
+                    },
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        assertEquals(0, fetchCalls)
+        composeTestRule.onNodeWithContentDescription("Select OpenCode model").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule
+            .onNodeWithText("OpenCode unavailable (Add OpenCode API key in Settings)")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun scanStep_openCodeProviderWithApiKeyFetchesViaCallbackAndSelectsModel() {
+        var fetchedUrl: String? = null
+        val state =
+            ValuationToolsUiState(
+                hasOpenCodeApiKey = true,
+                defaultOpenCodeUrl = "https://opencode.ai/zen/go/v1",
+            )
+        var form =
+            CatalogPageScanFormState(
+                aiProvider = BaselineExtractorRequest.PROVIDER_OPENCODE,
+                aiModel = "kimi-k2.5",
+                opencodeUrl = "https://opencode.ai/zen/go/v1",
+                showQrCode = false,
+            )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                CatalogPageScanStep(
+                    state = state,
+                    scanForm = form,
+                    onUpdateScanForm = { form = it(form) },
+                    onBindPhotoBridge = null,
+                    onUnbindPhotoBridge = null,
+                    onPickImageFile = null,
+                    onViewImage = {},
+                    onFetchOpenCodeModels = { url ->
+                        fetchedUrl = url
+                        Result.success(listOf("kimi-k2.5", "glm-5"))
+                    },
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        assertEquals("https://opencode.ai/zen/go/v1", fetchedUrl)
+        composeTestRule.onNodeWithContentDescription("Select OpenCode model").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("glm-5").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("glm-5", form.aiModel)
     }
 }

@@ -30,11 +30,13 @@ internal fun OpenCodeModelDropdownField(
     value: String,
     onValueChange: (String) -> Unit,
     opencodeUrl: String,
-    apiKey: String?,
+    apiKey: String? = null,
     label: String,
     modifier: Modifier = Modifier,
     placeholder: String = "e.g. kimi-k2.5",
     enabled: Boolean = true,
+    hasApiKey: Boolean = !apiKey.isNullOrBlank(),
+    onFetchModels: (suspend () -> Result<List<String>>)? = null,
 ) {
     RemoteModelDropdownField(
         value = value,
@@ -45,10 +47,12 @@ internal fun OpenCodeModelDropdownField(
                 providerName = "OpenCode",
                 placeholder = placeholder,
                 emptyMessage = "No models returned by OpenCode",
-                preConditionError = if (apiKey.isNullOrBlank()) "Add OpenCode API key in Settings" else null,
+                preConditionError = if (!hasApiKey) "Add OpenCode API key in Settings" else null,
             ),
-        reloadKey = opencodeUrl to apiKey,
-        fetchModels = { OpenCodeModelsClient.fetchAvailableModels(opencodeUrl, apiKey) },
+        reloadKey = opencodeUrl to (apiKey ?: hasApiKey),
+        fetchModels = {
+            onFetchModels?.invoke() ?: OpenCodeModelsClient.fetchAvailableModels(opencodeUrl, apiKey)
+        },
         modifier = modifier,
         enabled = enabled,
     )

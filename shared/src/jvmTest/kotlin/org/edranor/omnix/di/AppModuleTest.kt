@@ -155,6 +155,9 @@ class AppModuleTest {
         val valuationRepo = koin.get<org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository>()
         assertNotNull(valuationRepo)
 
+        val valuationToolsVm = koin.get<org.edranor.omnix.feature.valuation.presentation.ValuationToolsViewModel>()
+        assertNotNull(valuationToolsVm)
+
         val generateReportUseCase = koin.get<org.edranor.omnix.feature.reports.domain.GenerateReportUseCase>()
         assertNotNull(generateReportUseCase)
 
@@ -173,6 +176,7 @@ class AppModuleTest {
                 countryGroupsVm,
                 themesVm,
                 pageSetListVm,
+                valuationToolsVm,
             )
         runBlocking {
             vms.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
