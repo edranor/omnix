@@ -49,12 +49,15 @@ class MainActivity : ComponentActivity() {
             } else {
                 App(
                     platformModule = platformModule,
-                    onDatabaseReloaded = {
-                        app?.restartApp() ?: run {
-                            app?.closeDatabase()
-                            recreate()
-                        }
-                    },
+                    hostActions =
+                        AppHostActions(
+                            onDatabaseReloaded = {
+                                app?.restartApp() ?: run {
+                                    app?.closeDatabase()
+                                    recreate()
+                                }
+                            },
+                        ),
                 )
             }
         }

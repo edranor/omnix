@@ -1,4 +1,10 @@
 #!/bin/bash
+if ! git diff --cached --name-only --diff-filter=ACMR | grep -qx "CHANGELOG.md"; then
+    echo "❌ CHANGELOG.md is not staged for commit."
+    echo "   Please document your changes under '## [Unreleased]' in CHANGELOG.md and stage it."
+    exit 1
+fi
+
 STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACMR -- '*.kt' '*.kts' '*.sq')
 
 if [ -z "$STAGED_FILES" ]; then

@@ -30,8 +30,11 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import kotlinx.coroutines.flow.MutableStateFlow
+import omnix.shared.generated.resources.Res
+import omnix.shared.generated.resources.back
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
 import org.edranor.omnix.ui.navigation.NavigationShortcutsMode
+import org.jetbrains.compose.resources.stringResource
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -183,5 +186,17 @@ class AppComposeHelpersTest {
         showContent = false
         composeRule.waitForIdle()
         assertTrue(cleared)
+    }
+
+    @Test
+    fun backStringResource_resolvesToBack() {
+        var resolvedLabel: String? = null
+
+        composeRule.setContent {
+            resolvedLabel = stringResource(Res.string.back)
+        }
+
+        composeRule.waitForIdle()
+        assertEquals("Back", resolvedLabel)
     }
 }

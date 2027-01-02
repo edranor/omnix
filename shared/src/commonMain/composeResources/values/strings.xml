@@ -43,4 +43,5 @@
     <string name="actions">Actions</string>
     <string name="add">Add</string>
     <string name="edit">Edit</string>
+    <string name="back">Back</string>
 </resources>

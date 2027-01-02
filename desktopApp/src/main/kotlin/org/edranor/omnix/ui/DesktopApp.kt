@@ -197,48 +197,56 @@ fun FrameWindowScope.DesktopApp(
         CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelStoreOwner) {
             App(
                 platformModule = platformModule,
-                onImportRequested = {
-                    showImportDialog = true
-                    true
-                },
-                onBulkImageImportRequested = {
-                    val dialog = java.awt.FileDialog(window, "Select ANY image to import its ENTIRE folder", java.awt.FileDialog.LOAD)
-                    dialog.isMultipleMode = true
-                    dialog.isVisible = true
-                    val selectedFiles = dialog.files
-                    val imagesToProcess =
-                        org.edranor.omnix.feature.catalog.domain.BulkImportFileFilter.resolveImagesToProcess(
-                            selectedFiles,
-                        )
-                    if (imagesToProcess.isNotEmpty()) {
-                        bulkImportFiles = imagesToProcess
-                    }
-                },
-                onBackupRequested = {
-                    javax.swing.SwingUtilities.invokeLater { backupPath = appOrchestrator.handleBackup() }
-                },
-                onRestoreRequested = {
-                    javax.swing.SwingUtilities.invokeLater {
-                        if (appOrchestrator.handleRestore()) {
-                            appOrchestrator.closeDatabase()
-                            org.koin.core.context.stopKoin()
-                            databaseRestartTrigger++
-                            restoreComplete = true
-                        }
-                    }
-                },
-                onExportRequested = { content, defaultName ->
-                    exportedPath = appOrchestrator.handleExport(content, defaultName)
-                },
-                onSwitchDatabaseRequested = { showSwitchDatabaseDialog = true },
-                onDeleteDatabaseRequested = { showDeleteDatabaseDialog = true },
-                onExitRequested = onExitRequested,
-                onSelectDirectory = { title, current, onSelected ->
-                    javax.swing.SwingUtilities.invokeLater { appOrchestrator.handleDirectorySelection(title, current, onSelected) }
-                },
-                onSelectFile = { title, current, onSelected ->
-                    javax.swing.SwingUtilities.invokeLater { appOrchestrator.handleFileSelection(title, current, onSelected) }
-                },
+                hostActions =
+                    org.edranor.omnix.AppHostActions(
+                        onImportRequested = {
+                            showImportDialog = true
+                            true
+                        },
+                        onBulkImageImportRequested = {
+                            val dialog =
+                                java.awt.FileDialog(
+                                    window,
+                                    "Select ANY image to import its ENTIRE folder",
+                                    java.awt.FileDialog.LOAD,
+                                )
+                            dialog.isMultipleMode = true
+                            dialog.isVisible = true
+                            val selectedFiles = dialog.files
+                            val imagesToProcess =
+                                org.edranor.omnix.feature.catalog.domain.BulkImportFileFilter.resolveImagesToProcess(
+                                    selectedFiles,
+                                )
+                            if (imagesToProcess.isNotEmpty()) {
+                                bulkImportFiles = imagesToProcess
+                            }
+                        },
+                        onBackupRequested = {
+                            javax.swing.SwingUtilities.invokeLater { backupPath = appOrchestrator.handleBackup() }
+                        },
+                        onRestoreRequested = {
+                            javax.swing.SwingUtilities.invokeLater {
+                                if (appOrchestrator.handleRestore()) {
+                                    appOrchestrator.closeDatabase()
+                                    org.koin.core.context.stopKoin()
+                                    databaseRestartTrigger++
+                                    restoreComplete = true
+                                }
+                            }
+                        },
+                        onExportRequested = { content, defaultName ->
+                            exportedPath = appOrchestrator.handleExport(content, defaultName)
+                        },
+                        onSwitchDatabaseRequested = { showSwitchDatabaseDialog = true },
+                        onDeleteDatabaseRequested = { showDeleteDatabaseDialog = true },
+                        onExitRequested = onExitRequested,
+                        onSelectDirectory = { title, current, onSelected ->
+                            javax.swing.SwingUtilities.invokeLater { appOrchestrator.handleDirectorySelection(title, current, onSelected) }
+                        },
+                        onSelectFile = { title, current, onSelected ->
+                            javax.swing.SwingUtilities.invokeLater { appOrchestrator.handleFileSelection(title, current, onSelected) }
+                        },
+                    ),
             )
         }
 

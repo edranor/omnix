@@ -88,8 +88,7 @@ internal fun AppDialogsHost(
     activeDialog: AppDialog?,
     coreSchemaManager: CoreSchemaManager,
     onDismiss: () -> Unit,
-    onExportRequested: (String, String) -> Unit,
-    onDatabaseReloaded: () -> Unit,
+    hostActions: AppHostActions,
 ) {
     when (activeDialog) {
         AppDialog.CoreSchemaEditor -> {
@@ -119,7 +118,7 @@ internal fun AppDialogsHost(
             } else {
                 MobileSyncReceiverDialog(
                     onDismiss = onDismiss,
-                    onDatabaseReloaded = onDatabaseReloaded,
+                    onDatabaseReloaded = hostActions.onDatabaseReloaded,
                 )
             }
         }
@@ -130,7 +129,7 @@ internal fun AppDialogsHost(
                 viewModel = exportCatalogViewModel,
                 datasetsViewModel = datasetsViewModel,
                 onDismiss = onDismiss,
-                onExportRequested = onExportRequested,
+                onExportRequested = hostActions.onExportRequested,
             )
         }
         AppDialog.About -> {

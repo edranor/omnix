@@ -193,22 +193,25 @@ fun MainViewController(
             androidx.compose.runtime.key(reloadTrigger) {
                 App(
                     koin = currentKoin,
-                    onImportRequested = {
-                        println("[Omnix] onImportRequested triggered from UI")
-                        onImportRequested()
-                    },
-                    onBulkImageImportRequested = {
-                        println("[Omnix] onBulkImageImportRequested triggered from UI")
-                        onBulkImageImportRequested()
-                    },
-                    onExportRequested = onExportRequested,
-                    onBackupRequested = onBackupRequested,
-                    onRestoreRequested = onRestoreRequested,
-                    onSwitchDatabaseRequested = { showSwitchDatabaseDialog = true },
-                    onDeleteDatabaseRequested = { showDeleteDatabaseDialog = true },
-                    onDatabaseReloaded = {
-                        reloadIosDatabase()
-                    },
+                    hostActions =
+                        AppHostActions(
+                            onImportRequested = {
+                                println("[Omnix] onImportRequested triggered from UI")
+                                onImportRequested()
+                            },
+                            onBulkImageImportRequested = {
+                                println("[Omnix] onBulkImageImportRequested triggered from UI")
+                                onBulkImageImportRequested()
+                            },
+                            onExportRequested = onExportRequested,
+                            onBackupRequested = onBackupRequested,
+                            onRestoreRequested = onRestoreRequested,
+                            onSwitchDatabaseRequested = { showSwitchDatabaseDialog = true },
+                            onDeleteDatabaseRequested = { showDeleteDatabaseDialog = true },
+                            onDatabaseReloaded = {
+                                reloadIosDatabase()
+                            },
+                        ),
                 )
             }
 

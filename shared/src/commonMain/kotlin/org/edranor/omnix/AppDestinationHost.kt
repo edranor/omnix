@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import omnix.shared.generated.resources.Res
+import omnix.shared.generated.resources.back
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.ui.BlueprintManagerScreen
 import org.edranor.omnix.feature.catalog.ui.CatalogScreen
@@ -50,6 +52,7 @@ import org.edranor.omnix.ui.navigation.ItemDetailsSource
 import org.edranor.omnix.ui.navigation.ItemDetailsTab
 import org.edranor.omnix.ui.navigation.NavigationStack
 import org.edranor.omnix.ui.navigation.ValuationWorkbenchTab
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -62,11 +65,9 @@ internal fun AppDestinationHost(
     navigationStack: NavigationStack,
     onOpenDrawer: () -> Unit,
     onOpenEZEntry: () -> Unit,
-    onImportRequested: () -> Boolean,
-    onExportRequested: (String, String) -> Unit,
-    onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)?,
-    onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)?,
+    hostActions: AppHostActions,
 ) {
+    val backLabel = stringResource(Res.string.back)
     when (val dest = currentDestination) {
         is AppDestination.Catalog ->
             CatalogScreen(
@@ -80,8 +81,8 @@ internal fun AppDestinationHost(
                 onViewItem = { itemId, edit ->
                     navigationStack.navigateTo(AppDestination.ItemDetails(itemId, edit))
                 },
-                onImportRequested = { onImportRequested() },
-                onExportCsvRequested = onExportRequested,
+                onImportRequested = { hostActions.onImportRequested() },
+                onExportCsvRequested = hostActions.onExportRequested,
                 onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Inventory(clearThemeFilter = true)) },
                 onNavigateToSets = {
                     navigationStack.navigateTo(
@@ -155,7 +156,7 @@ internal fun AppDestinationHost(
                 initialSearchQuery = dest.initialSearchQuery,
                 initialCategoryId = dest.initialCategoryId,
                 clearThemeFilter = dest.clearThemeFilter,
-                onExportRequested = onExportRequested,
+                onExportRequested = hostActions.onExportRequested,
                 onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Catalog(clearThemeFilter = true)) },
             )
 
@@ -165,7 +166,7 @@ internal fun AppDestinationHost(
                 onBack = {
                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                 },
-                backLabel = "Back",
+                backLabel = backLabel,
                 initialCategoryId = dest.initialCategoryId,
                 initialSetId = dest.initialSetId,
                 onViewInCatalog = { set ->
@@ -194,7 +195,7 @@ internal fun AppDestinationHost(
                 onBack = {
                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                 },
-                backLabel = "Back",
+                backLabel = backLabel,
             )
 
         is AppDestination.Themes ->
@@ -203,7 +204,7 @@ internal fun AppDestinationHost(
                 onBack = {
                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                 },
-                backLabel = "Back",
+                backLabel = backLabel,
             )
 
         is AppDestination.Locations ->
@@ -212,7 +213,7 @@ internal fun AppDestinationHost(
                 onBack = {
                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                 },
-                backLabel = "Back",
+                backLabel = backLabel,
             )
 
         is AppDestination.ReferenceData ->
@@ -221,7 +222,7 @@ internal fun AppDestinationHost(
                 onBack = {
                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                 },
-                backLabel = "Back",
+                backLabel = backLabel,
             )
 
         is AppDestination.DefaultGrading ->
@@ -230,7 +231,7 @@ internal fun AppDestinationHost(
                 onNavigateBack = {
                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                 },
-                backLabel = "Back",
+                backLabel = backLabel,
             )
 
         is AppDestination.BlueprintManager ->
@@ -246,14 +247,14 @@ internal fun AppDestinationHost(
                 onBack = {
                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                 },
-                backLabel = "Back",
+                backLabel = backLabel,
                 onManageRules = {
                     navigationStack.navigateTo(
                         AppDestination.TransformationRules(returnDestination = AppDestination.Settings),
                     )
                 },
-                onSelectDirectory = onSelectDirectory,
-                onSelectFile = onSelectFile,
+                onSelectDirectory = hostActions.onSelectDirectory,
+                onSelectFile = hostActions.onSelectFile,
             )
 
         is AppDestination.Templates ->
@@ -269,17 +270,17 @@ internal fun AppDestinationHost(
                 onBack = {
                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                 },
-                backLabel = "Back",
+                backLabel = backLabel,
                 initialCategoryId = dest.initialCategoryId,
-                onExportRequested = onExportRequested,
+                onExportRequested = hostActions.onExportRequested,
             )
 
         is AppDestination.ValuationWorkbench ->
             ValuationWorkbenchDestinationHost(
                 dest = dest,
                 navigationStack = navigationStack,
-                onSelectFile = onSelectFile,
-                onSelectDirectory = onSelectDirectory,
+                onSelectFile = hostActions.onSelectFile,
+                onSelectDirectory = hostActions.onSelectDirectory,
             )
 
         is AppDestination.TransformationRules ->
@@ -343,6 +344,7 @@ internal fun AppDestinationHost(
                 initialPageSetId = null,
                 returnDestination = dest.returnDestination,
                 templatesReturnDestination = AppDestination.PageSets(dest.returnDestination),
+                backLabel = backLabel,
                 navigationStack = navigationStack,
                 onOpenDrawer = onOpenDrawer,
             )
@@ -352,6 +354,7 @@ internal fun AppDestinationHost(
                 initialPageSetId = dest.pageSetId,
                 returnDestination = dest.returnDestination,
                 templatesReturnDestination = templatesDestinationFrom(dest).returnDestination,
+                backLabel = backLabel,
                 navigationStack = navigationStack,
                 onOpenDrawer = onOpenDrawer,
             )
@@ -382,6 +385,7 @@ private fun PageSetListDestinationHost(
     initialPageSetId: String?,
     returnDestination: AppDestination?,
     templatesReturnDestination: AppDestination?,
+    backLabel: String,
     navigationStack: NavigationStack,
     onOpenDrawer: () -> Unit,
 ) {
@@ -389,7 +393,7 @@ private fun PageSetListDestinationHost(
         initialPageSetId = initialPageSetId,
         onOpenDrawer = onOpenDrawer,
         onBack = { navigationStack.popBack(fallback = returnDestination ?: AppDestination.Catalog) },
-        backLabel = "Back",
+        backLabel = backLabel,
         onOpenPage = { pageId, pageSetId ->
             navigationStack.navigateTo(AppDestination.PageEditor(pageId, pageSetId))
         },

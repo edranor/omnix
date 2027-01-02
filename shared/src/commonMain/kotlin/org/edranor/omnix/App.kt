@@ -76,41 +76,51 @@ import org.koin.dsl.koinConfiguration
 import org.koin.dsl.module
 
 /**
+ * Host platform callbacks supplied to [App] for file/directory pickers, database lifecycle,
+ * and import/export operations.
+ *
+ * @property onImportRequested Callback invoked when the user selects the import action.
+ * @property onBulkImageImportRequested Callback invoked when the user selects the bulk image import action.
+ * @property onBackupRequested Callback invoked when the user requests a database backup.
+ * @property onRestoreRequested Callback invoked when the user requests a database restore.
+ * @property onExportRequested Callback invoked when the user requests a database export.
+ * @property onSwitchDatabaseRequested Callback invoked to switch to a different database.
+ * @property onDeleteDatabaseRequested Callback invoked to delete a database.
+ * @property onExitRequested Callback invoked to exit the application.
+ * @property onSelectDirectory Callback invoked to select a directory for settings or exports.
+ * @property onSelectFile Callback invoked to select a file for settings or imports.
+ * @property onDatabaseReloaded Callback invoked when the active database has been reloaded.
+ */
+data class AppHostActions(
+    val onImportRequested: () -> Boolean = { false },
+    val onBulkImageImportRequested: () -> Unit = {},
+    val onBackupRequested: () -> Unit = {},
+    val onRestoreRequested: () -> Unit = {},
+    val onExportRequested: (String, String) -> Unit = { _, _ -> },
+    val onSwitchDatabaseRequested: (() -> Unit)? = null,
+    val onDeleteDatabaseRequested: (() -> Unit)? = null,
+    val onExitRequested: (() -> Unit)? = null,
+    val onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+    val onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+    val onDatabaseReloaded: () -> Unit = {},
+)
+
+/**
  * The main entry point composable for the Omnix application.
  *
  * It sets up the material theme, navigation drawer, DI context, and routing between
  * the primary screens (Catalog, Inventory, Reference Data, and Settings).
  *
  * @param platformModule Platform-specific Koin module to inject dependencies.
- * @param onImportRequested Callback invoked when the user selects the import action.
- * @param onBulkImageImportRequested Callback invoked when the user selects the bulk image import action.
- * @param onBackupRequested Callback invoked when the user requests a database backup.
- * @param onRestoreRequested Callback invoked when the user requests a database restore.
- * @param onExportRequested Callback invoked when the user requests a database export.
- * @param onSwitchDatabaseRequested Callback invoked to switch to a different database.
- * @param onDeleteDatabaseRequested Callback invoked to delete a database.
- * @param onExitRequested Callback invoked to exit the application.
- * @param onSelectDirectory Callback invoked to select a directory for settings or exports.
- * @param onSelectFile Callback invoked to select a file for settings or imports.
  * @param koin Pre-built Koin instance to use instead of starting a new one inside the composable. Required on iOS to prevent Koin initialization exceptions.
- * @param onDatabaseReloaded Callback invoked when the active database has been reloaded.
+ * @param hostActions Platform callbacks for import/export, database management, and file pickers.
  */
 @Suppress("FunctionName")
 @Composable
 fun App(
     platformModule: Module = module { },
-    onImportRequested: () -> Boolean = { false },
-    onBulkImageImportRequested: () -> Unit = {},
-    onBackupRequested: () -> Unit = {},
-    onRestoreRequested: () -> Unit = {},
-    onExportRequested: (String, String) -> Unit = { _, _ -> },
-    onSwitchDatabaseRequested: (() -> Unit)? = null,
-    onDeleteDatabaseRequested: (() -> Unit)? = null,
-    onExitRequested: (() -> Unit)? = null,
-    onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
-    onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     koin: Koin? = null,
-    onDatabaseReloaded: () -> Unit = {},
+    hostActions: AppHostActions = AppHostActions(),
 ) {
     RegisterBundledResourcesOnce()
     val colors = if (isSystemInDarkTheme()) DarkColors else LightColors
@@ -119,17 +129,7 @@ fun App(
         val renderContent: @Composable () -> Unit = {
             AppContent(
                 colors = colors,
-                onImportRequested = onImportRequested,
-                onBulkImageImportRequested = onBulkImageImportRequested,
-                onBackupRequested = onBackupRequested,
-                onRestoreRequested = onRestoreRequested,
-                onExportRequested = onExportRequested,
-                onSwitchDatabaseRequested = onSwitchDatabaseRequested,
-                onDeleteDatabaseRequested = onDeleteDatabaseRequested,
-                onExitRequested = onExitRequested,
-                onSelectDirectory = onSelectDirectory,
-                onSelectFile = onSelectFile,
-                onDatabaseReloaded = onDatabaseReloaded,
+                hostActions = hostActions,
             )
         }
 
@@ -148,21 +148,11 @@ fun App(
     }
 }
 
-@Suppress("FunctionName", "LongParameterList")
+@Suppress("FunctionName")
 @Composable
 private fun AppContent(
     colors: ColorScheme,
-    onImportRequested: () -> Boolean,
-    onBulkImageImportRequested: () -> Unit,
-    onBackupRequested: () -> Unit,
-    onRestoreRequested: () -> Unit,
-    onExportRequested: (String, String) -> Unit,
-    onSwitchDatabaseRequested: (() -> Unit)?,
-    onDeleteDatabaseRequested: (() -> Unit)?,
-    onExitRequested: (() -> Unit)?,
-    onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)?,
-    onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)?,
-    onDatabaseReloaded: () -> Unit,
+    hostActions: AppHostActions,
 ) {
     AppLifecycleEffects()
 
@@ -207,8 +197,7 @@ private fun AppContent(
             activeDialog = shellState.activeDialog,
             coreSchemaManager = coreSchemaManager,
             onDismiss = { shellState = shellState.dismissDialog() },
-            onExportRequested = onExportRequested,
-            onDatabaseReloaded = onDatabaseReloaded,
+            hostActions = hostActions,
         )
 
         val appEventBus = koinInject<AppEventBus>()
@@ -224,7 +213,7 @@ private fun AppContent(
         if (shellState.isCompanionModeActive) {
             CompanionShell(
                 onExitCompanionMode = { shellState = shellState.exitCompanionMode() },
-                onDatabaseReloaded = onDatabaseReloaded,
+                onDatabaseReloaded = hostActions.onDatabaseReloaded,
             )
         } else {
             Surface(
@@ -250,13 +239,13 @@ private fun AppContent(
                     onOpenEZEntry = { shellState = shellState.openDialog(AppDialog.EZEntry) },
                     databaseActions =
                         DrawerDatabaseActions(
-                            onImportRequested = onImportRequested,
-                            onBulkImageImportRequested = onBulkImageImportRequested,
+                            onImportRequested = hostActions.onImportRequested,
+                            onBulkImageImportRequested = hostActions.onBulkImageImportRequested,
                             onExportRequested = { shellState = shellState.openDialog(AppDialog.Export) },
-                            onBackupRequested = onBackupRequested,
-                            onRestoreRequested = onRestoreRequested,
-                            onSwitchDatabaseRequested = onSwitchDatabaseRequested,
-                            onDeleteDatabaseRequested = onDeleteDatabaseRequested,
+                            onBackupRequested = hostActions.onBackupRequested,
+                            onRestoreRequested = hostActions.onRestoreRequested,
+                            onSwitchDatabaseRequested = hostActions.onSwitchDatabaseRequested,
+                            onDeleteDatabaseRequested = hostActions.onDeleteDatabaseRequested,
                             onSyncRequested = { shellState = shellState.openDialog(AppDialog.MobileSync) },
                         ),
                     configurationActions =
@@ -265,17 +254,14 @@ private fun AppContent(
                             onShowImportOverridesEditor = { shellState = shellState.openDialog(AppDialog.ImportOverridesEditor) },
                         ),
                     onShowAboutDialog = { shellState = shellState.openDialog(AppDialog.About) },
-                    onExitRequested = onExitRequested,
+                    onExitRequested = hostActions.onExitRequested,
                 ) {
                     AppDestinationHost(
                         currentDestination = currentDestination,
                         navigationStack = navigationStack,
                         onOpenDrawer = toggleDrawer,
                         onOpenEZEntry = { shellState = shellState.openDialog(AppDialog.EZEntry) },
-                        onImportRequested = onImportRequested,
-                        onExportRequested = onExportRequested,
-                        onSelectDirectory = onSelectDirectory,
-                        onSelectFile = onSelectFile,
+                        hostActions = hostActions,
                     )
                 }
             }

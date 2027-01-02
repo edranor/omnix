@@ -204,4 +204,15 @@ class AppHelpersTest {
             ),
         )
     }
+
+    @Test
+    fun appHostActions_defaultsAreSafeNoOps() {
+        val actions = AppHostActions()
+        assertEquals(false, actions.onImportRequested())
+        assertNull(actions.onSwitchDatabaseRequested)
+        assertNull(actions.onDeleteDatabaseRequested)
+        assertNull(actions.onExitRequested)
+        assertNull(actions.onSelectDirectory)
+        assertNull(actions.onSelectFile)
+    }
 }

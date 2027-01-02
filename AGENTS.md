@@ -12,3 +12,6 @@ Whenever changes are made to the Colnect or OCF import parsing or transformation
 
 ## UI Copy & Spelling Convention
 Use **US English** (`Catalog`, `Color`, `Center`, `Organize`, `Customize`, `Canceled`, etc.) consistently for all default user-facing UI strings, documentation, and base `values/strings.xml` resources. Future regional locales (such as UK English via `values-en-rGB/strings.xml`) will override the base US English strings.
+
+## Changelog Maintenance
+You MUST update `CHANGELOG.md` (under `## [Unreleased]` in the appropriate `Added`, `Changed`, or `Fixed` section) on every commit. This requirement is also enforced by `.githooks/pre-commit`.
