@@ -58,7 +58,7 @@ import org.koin.compose.viewmodel.koinViewModel
 /**
  * Routes [currentDestination] to the corresponding feature screen.
  */
-@Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod")
+@Suppress("FunctionName")
 @Composable
 internal fun AppDestinationHost(
     currentDestination: AppDestination,
@@ -70,187 +70,79 @@ internal fun AppDestinationHost(
     val backLabel = stringResource(Res.string.back)
     when (val dest = currentDestination) {
         is AppDestination.Catalog ->
-            CatalogScreen(
+            CatalogDestinationHost(
+                dest = dest,
+                navigationStack = navigationStack,
                 onOpenDrawer = onOpenDrawer,
-                onBack =
-                    if (dest.hasReturnPath) {
-                        { navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog) }
-                    } else {
-                        null
-                    },
-                onViewItem = { itemId, edit ->
-                    navigationStack.navigateTo(AppDestination.ItemDetails(itemId, edit))
-                },
-                onImportRequested = { hostActions.onImportRequested() },
-                onExportCsvRequested = hostActions.onExportRequested,
-                onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Inventory(clearThemeFilter = true)) },
-                onNavigateToSets = {
-                    navigationStack.navigateTo(
-                        AppDestination.Sets(
-                            initialCategoryId = dest.initialCategoryId,
-                            returnDestination = dest,
-                        ),
-                    )
-                },
-                onOpenValuationComps = { categoryId ->
-                    navigationStack.navigateTo(
-                        AppDestination.ValuationWorkbench(
-                            initialCategoryId = categoryId ?: dest.initialCategoryId,
-                            initialTab = ValuationWorkbenchTab.COMPARABLE_SALES,
-                            returnDestination = dest,
-                        ),
-                    )
-                },
-                initialSearchQuery = dest.initialSearchQuery,
-                initialCategoryId = dest.initialCategoryId,
-                clearThemeFilter = dest.clearThemeFilter,
+                hostActions = hostActions,
             )
 
         is AppDestination.Inventory ->
-            InventoryListScreen(
+            InventoryDestinationHost(
+                dest = dest,
+                navigationStack = navigationStack,
                 onOpenDrawer = onOpenDrawer,
                 onOpenEZEntry = onOpenEZEntry,
-                onBack =
-                    if (dest.hasReturnPath) {
-                        { navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog) }
-                    } else {
-                        null
-                    },
-                onViewItem = { itemId ->
-                    navigationStack.navigateTo(
-                        AppDestination.ItemDetails(
-                            itemId = itemId,
-                            startInEditMode = false,
-                            source = ItemDetailsSource.Inventory,
-                            initialTab = ItemDetailsTab.Inventory,
-                            returnDestination = dest,
-                        ),
-                    )
-                },
-                onNavigateToSets = {
-                    navigationStack.navigateTo(
-                        AppDestination.Sets(
-                            initialCategoryId = dest.initialCategoryId,
-                            returnDestination = dest,
-                        ),
-                    )
-                },
-                onOpenValuationAssistant = { categoryId, _ ->
-                    navigationStack.navigateTo(
-                        AppDestination.ValuationWorkbench(
-                            initialCategoryId = categoryId ?: dest.initialCategoryId,
-                            initialTab = ValuationWorkbenchTab.RULES_AND_BATCH,
-                            returnDestination = dest,
-                        ),
-                    )
-                },
-                onOpenValuationComps = { categoryId ->
-                    navigationStack.navigateTo(
-                        AppDestination.ValuationWorkbench(
-                            initialCategoryId = categoryId ?: dest.initialCategoryId,
-                            initialTab = ValuationWorkbenchTab.COMPARABLE_SALES,
-                            returnDestination = dest,
-                        ),
-                    )
-                },
-                initialSearchQuery = dest.initialSearchQuery,
-                initialCategoryId = dest.initialCategoryId,
-                clearThemeFilter = dest.clearThemeFilter,
-                onExportRequested = hostActions.onExportRequested,
-                onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Catalog(clearThemeFilter = true)) },
+                hostActions = hostActions,
             )
 
         is AppDestination.Sets ->
-            SetsScreen(
+            SetsDestinationHost(
+                dest = dest,
+                navigationStack = navigationStack,
                 onOpenDrawer = onOpenDrawer,
-                onBack = {
-                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
-                },
                 backLabel = backLabel,
-                initialCategoryId = dest.initialCategoryId,
-                initialSetId = dest.initialSetId,
-                onViewInCatalog = { set ->
-                    navigationStack.navigateTo(
-                        AppDestination.Catalog(
-                            initialSearchQuery = "set:\"${set.name}\"",
-                            initialCategoryId = set.categoryId,
-                            returnDestination = dest,
-                        ),
-                    )
-                },
-                onViewInInventory = { set ->
-                    navigationStack.navigateTo(
-                        AppDestination.Inventory(
-                            initialSearchQuery = "set:\"${set.name}\"",
-                            initialCategoryId = set.categoryId,
-                            returnDestination = dest,
-                        ),
-                    )
-                },
             )
 
         is AppDestination.Sections ->
             SectionsScreen(
                 onOpenDrawer = onOpenDrawer,
-                onBack = {
-                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
-                },
+                onBack = { navigationStack.popBackOrCatalog(dest.returnDestination) },
                 backLabel = backLabel,
             )
 
         is AppDestination.Themes ->
             ThemesScreen(
                 onOpenDrawer = onOpenDrawer,
-                onBack = {
-                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
-                },
+                onBack = { navigationStack.popBackOrCatalog(dest.returnDestination) },
                 backLabel = backLabel,
             )
 
         is AppDestination.Locations ->
             LocationsScreen(
                 onOpenDrawer = onOpenDrawer,
-                onBack = {
-                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
-                },
+                onBack = { navigationStack.popBackOrCatalog(dest.returnDestination) },
                 backLabel = backLabel,
             )
 
         is AppDestination.ReferenceData ->
             ReferenceDataScreen(
                 onOpenDrawer = onOpenDrawer,
-                onBack = {
-                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
-                },
+                onBack = { navigationStack.popBackOrCatalog(dest.returnDestination) },
                 backLabel = backLabel,
             )
 
         is AppDestination.DefaultGrading ->
             DefaultGradingScreen(
                 onOpenDrawer = onOpenDrawer,
-                onNavigateBack = {
-                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
-                },
+                onNavigateBack = { navigationStack.popBackOrCatalog(dest.returnDestination) },
                 backLabel = backLabel,
             )
 
         is AppDestination.BlueprintManager ->
             BlueprintManagerScreen(
-                viewModel = koinViewModel(),
                 modifier = Modifier.fillMaxSize(),
-                onClose = { navigationStack.popBack(fallback = AppDestination.Catalog) },
+                onClose = { navigationStack.popBackOrCatalog() },
             )
 
         is AppDestination.Settings ->
             SettingsScreen(
                 onOpenDrawer = onOpenDrawer,
-                onBack = {
-                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
-                },
+                onBack = { navigationStack.popBackOrCatalog(dest.returnDestination) },
                 backLabel = backLabel,
                 onManageRules = {
                     navigationStack.navigateTo(
-                        AppDestination.TransformationRules(returnDestination = AppDestination.Settings),
+                        AppDestination.TransformationRules(returnDestination = dest),
                     )
                 },
                 onSelectDirectory = hostActions.onSelectDirectory,
@@ -259,17 +151,13 @@ internal fun AppDestinationHost(
 
         is AppDestination.Templates ->
             TemplateManagementScreen(
-                onBack = {
-                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
-                },
+                onBack = { navigationStack.popBackOrCatalog(dest.returnDestination) },
             )
 
         is AppDestination.Reports ->
             ReportsScreen(
                 onOpenDrawer = onOpenDrawer,
-                onBack = {
-                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
-                },
+                onBack = { navigationStack.popBackOrCatalog(dest.returnDestination) },
                 backLabel = backLabel,
                 initialCategoryId = dest.initialCategoryId,
                 onExportRequested = hostActions.onExportRequested,
@@ -279,64 +167,18 @@ internal fun AppDestinationHost(
             ValuationWorkbenchDestinationHost(
                 dest = dest,
                 navigationStack = navigationStack,
-                onSelectFile = hostActions.onSelectFile,
-                onSelectDirectory = hostActions.onSelectDirectory,
+                hostActions = hostActions,
             )
 
         is AppDestination.TransformationRules ->
             TransformationRulesScreen(
-                onBack = {
-                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
-                },
+                onBack = { navigationStack.popBackOrCatalog(dest.returnDestination) },
             )
 
         is AppDestination.ItemDetails ->
-            ItemDetailsScreenHost(
+            ItemDetailsDestinationHost(
                 dest = dest,
-                onBack = {
-                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
-                },
-                onSearchInCatalog = { query ->
-                    navigationStack.navigateTo(
-                        AppDestination.Catalog(
-                            initialSearchQuery = query,
-                        ),
-                    )
-                },
-                onViewInInventory = { invId, categoryId, searchQuery ->
-                    val returnDest = dest.copy(initialTab = ItemDetailsTab.Inventory)
-                    navigationStack.replaceCurrent(returnDest)
-                    navigationStack.navigateTo(
-                        AppDestination.Inventory(
-                            initialSearchQuery = searchQuery ?: "id:\"${invId.trim().replace("\"", "")}\"",
-                            initialCategoryId = categoryId,
-                            returnDestination = returnDest,
-                            clearThemeFilter = true,
-                        ),
-                    )
-                },
-                onOpenValuationAssistant = { categoryId, workbenchTab, returnTab, invId ->
-                    val returnDest =
-                        dest.copy(
-                            initialTab = returnTab,
-                            initialInventoryItemIdToEdit = invId,
-                            initialAllocationTabIndex =
-                                if (invId != null) {
-                                    InventoryAllocationTab.VALUATION.tabIndex
-                                } else {
-                                    InventoryAllocationTab.DETAILS.tabIndex
-                                },
-                            openRequestId = if (invId != null) dest.openRequestId + 1 else dest.openRequestId,
-                        )
-                    navigationStack.replaceCurrent(returnDest)
-                    navigationStack.navigateTo(
-                        AppDestination.ValuationWorkbench(
-                            initialCategoryId = categoryId,
-                            initialTab = workbenchTab,
-                            returnDestination = returnDest,
-                        ),
-                    )
-                },
+                navigationStack = navigationStack,
             )
 
         is AppDestination.PageSets ->
@@ -381,6 +223,192 @@ internal fun AppDestinationHost(
 
 @Suppress("FunctionName")
 @Composable
+private fun CatalogDestinationHost(
+    dest: AppDestination.Catalog,
+    navigationStack: NavigationStack,
+    onOpenDrawer: () -> Unit,
+    hostActions: AppHostActions,
+) {
+    CatalogScreen(
+        onOpenDrawer = onOpenDrawer,
+        onBack =
+            if (dest.hasReturnPath) {
+                { navigationStack.popBackOrCatalog(dest.returnDestination) }
+            } else {
+                null
+            },
+        onViewItem = { itemId, edit ->
+            navigationStack.navigateTo(
+                AppDestination.ItemDetails(
+                    itemId = itemId,
+                    startInEditMode = edit,
+                    returnDestination = dest,
+                ),
+            )
+        },
+        onImportRequested = { hostActions.onImportRequested() },
+        onExportCsvRequested = hostActions.onExportRequested,
+        onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Inventory(clearThemeFilter = true)) },
+        onNavigateToSets = {
+            openSetsFrom(
+                navigationStack = navigationStack,
+                initialCategoryId = dest.initialCategoryId,
+                returnDestination = dest,
+            )
+        },
+        onOpenValuationComps = { categoryId ->
+            openValuationWorkbenchFrom(
+                navigationStack = navigationStack,
+                categoryId = categoryId,
+                fallbackCategoryId = dest.initialCategoryId,
+                tab = ValuationWorkbenchTab.COMPARABLE_SALES,
+                returnDestination = dest,
+            )
+        },
+        initialSearchQuery = dest.initialSearchQuery,
+        initialCategoryId = dest.initialCategoryId,
+        clearThemeFilter = dest.clearThemeFilter,
+    )
+}
+
+@Suppress("FunctionName")
+@Composable
+private fun InventoryDestinationHost(
+    dest: AppDestination.Inventory,
+    navigationStack: NavigationStack,
+    onOpenDrawer: () -> Unit,
+    onOpenEZEntry: () -> Unit,
+    hostActions: AppHostActions,
+) {
+    InventoryListScreen(
+        onOpenDrawer = onOpenDrawer,
+        onOpenEZEntry = onOpenEZEntry,
+        onBack =
+            if (dest.hasReturnPath) {
+                { navigationStack.popBackOrCatalog(dest.returnDestination) }
+            } else {
+                null
+            },
+        onViewItem = { itemId ->
+            navigationStack.navigateTo(
+                AppDestination.ItemDetails(
+                    itemId = itemId,
+                    startInEditMode = false,
+                    source = ItemDetailsSource.Inventory,
+                    initialTab = ItemDetailsTab.Inventory,
+                    returnDestination = dest,
+                ),
+            )
+        },
+        onNavigateToSets = {
+            openSetsFrom(
+                navigationStack = navigationStack,
+                initialCategoryId = dest.initialCategoryId,
+                returnDestination = dest,
+            )
+        },
+        onOpenValuationAssistant = { categoryId, _ ->
+            openValuationWorkbenchFrom(
+                navigationStack = navigationStack,
+                categoryId = categoryId,
+                fallbackCategoryId = dest.initialCategoryId,
+                tab = ValuationWorkbenchTab.RULES_AND_BATCH,
+                returnDestination = dest,
+            )
+        },
+        onOpenValuationComps = { categoryId ->
+            openValuationWorkbenchFrom(
+                navigationStack = navigationStack,
+                categoryId = categoryId,
+                fallbackCategoryId = dest.initialCategoryId,
+                tab = ValuationWorkbenchTab.COMPARABLE_SALES,
+                returnDestination = dest,
+            )
+        },
+        initialSearchQuery = dest.initialSearchQuery,
+        initialCategoryId = dest.initialCategoryId,
+        clearThemeFilter = dest.clearThemeFilter,
+        onExportRequested = hostActions.onExportRequested,
+        onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Catalog(clearThemeFilter = true)) },
+    )
+}
+
+@Suppress("FunctionName")
+@Composable
+private fun SetsDestinationHost(
+    dest: AppDestination.Sets,
+    navigationStack: NavigationStack,
+    onOpenDrawer: () -> Unit,
+    backLabel: String,
+) {
+    SetsScreen(
+        onOpenDrawer = onOpenDrawer,
+        onBack = { navigationStack.popBackOrCatalog(dest.returnDestination) },
+        backLabel = backLabel,
+        initialCategoryId = dest.initialCategoryId,
+        initialSetId = dest.initialSetId,
+        onViewInCatalog = { set ->
+            navigationStack.navigateTo(
+                AppDestination.Catalog(
+                    initialSearchQuery = buildQuotedFilterQuery("set", set.name),
+                    initialCategoryId = set.categoryId,
+                    returnDestination = dest,
+                ),
+            )
+        },
+        onViewInInventory = { set ->
+            navigationStack.navigateTo(
+                AppDestination.Inventory(
+                    initialSearchQuery = buildQuotedFilterQuery("set", set.name),
+                    initialCategoryId = set.categoryId,
+                    returnDestination = dest,
+                ),
+            )
+        },
+    )
+}
+
+@Suppress("FunctionName")
+@Composable
+private fun ItemDetailsDestinationHost(
+    dest: AppDestination.ItemDetails,
+    navigationStack: NavigationStack,
+) {
+    ItemDetailsScreenHost(
+        dest = dest,
+        onBack = { navigationStack.popBackOrCatalog(dest.returnDestination) },
+        onSearchInCatalog = { query ->
+            navigationStack.navigateTo(
+                AppDestination.Catalog(
+                    initialSearchQuery = query,
+                    returnDestination = dest,
+                ),
+            )
+        },
+        onViewInInventory = { invId, categoryId, searchQuery ->
+            openInventoryFromItemDetails(
+                navigationStack = navigationStack,
+                dest = dest,
+                invId = invId,
+                categoryId = categoryId,
+                searchQuery = searchQuery,
+            )
+        },
+        onOpenValuationAssistant = { categoryId, workbenchTab, returnTab, invId ->
+            openValuationFromItemDetails(
+                navigationStack = navigationStack,
+                dest = dest,
+                categoryId = categoryId,
+                workbenchTab = workbenchTab,
+                returnTab = returnTab,
+                invId = invId,
+            )
+        },
+    )
+}
+
+@Suppress("FunctionName")
+@Composable
 private fun PageSetListDestinationHost(
     initialPageSetId: String?,
     returnDestination: AppDestination?,
@@ -392,7 +420,7 @@ private fun PageSetListDestinationHost(
     PageSetListScreen(
         initialPageSetId = initialPageSetId,
         onOpenDrawer = onOpenDrawer,
-        onBack = { navigationStack.popBack(fallback = returnDestination ?: AppDestination.Catalog) },
+        onBack = { navigationStack.popBackOrCatalog(returnDestination) },
         backLabel = backLabel,
         onOpenPage = { pageId, pageSetId ->
             navigationStack.navigateTo(AppDestination.PageEditor(pageId, pageSetId))
@@ -410,8 +438,7 @@ private fun PageSetListDestinationHost(
 private fun ValuationWorkbenchDestinationHost(
     dest: AppDestination.ValuationWorkbench,
     navigationStack: NavigationStack,
-    onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)?,
-    onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)?,
+    hostActions: AppHostActions,
 ) {
     val catalogViewModel = koinViewModel<CatalogViewModel>()
     val inventoryViewModel = koinViewModel<InventoryListViewModel>()
@@ -433,9 +460,7 @@ private fun ValuationWorkbenchDestinationHost(
         )
 
     ValuationWorkbenchScreen(
-        onBack = {
-            navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
-        },
+        onBack = { navigationStack.popBackOrCatalog(dest.returnDestination) },
         onOpenReferenceItem = { refId ->
             navigationStack.navigateTo(
                 AppDestination.ItemDetails(
@@ -446,8 +471,8 @@ private fun ValuationWorkbenchDestinationHost(
         },
         initialCategoryId = activeCategoryId,
         initialTab = dest.initialTab,
-        onSelectFile = onSelectFile,
-        onSelectDirectory = onSelectDirectory,
+        onSelectFile = hostActions.onSelectFile,
+        onSelectDirectory = hostActions.onSelectDirectory,
     )
 }
 
@@ -468,3 +493,90 @@ internal fun resolveValuationActiveCategoryId(
 
 internal fun templatesDestinationFrom(source: AppDestination.PageSetEditor): AppDestination.Templates =
     AppDestination.Templates(returnDestination = source)
+
+internal fun NavigationStack.popBackOrCatalog(fallback: AppDestination? = null): Boolean =
+    popBack(fallback = fallback ?: AppDestination.Catalog)
+
+internal fun buildQuotedFilterQuery(
+    field: String,
+    value: String,
+): String = "$field:\"${value.trim().replace("\"", "")}\""
+
+internal fun openSetsFrom(
+    navigationStack: NavigationStack,
+    initialCategoryId: String?,
+    returnDestination: AppDestination,
+) {
+    navigationStack.navigateTo(
+        AppDestination.Sets(
+            initialCategoryId = initialCategoryId,
+            returnDestination = returnDestination,
+        ),
+    )
+}
+
+internal fun openValuationWorkbenchFrom(
+    navigationStack: NavigationStack,
+    categoryId: String?,
+    fallbackCategoryId: String?,
+    tab: ValuationWorkbenchTab,
+    returnDestination: AppDestination,
+) {
+    navigationStack.navigateTo(
+        AppDestination.ValuationWorkbench(
+            initialCategoryId = categoryId ?: fallbackCategoryId,
+            initialTab = tab,
+            returnDestination = returnDestination,
+        ),
+    )
+}
+
+internal fun openInventoryFromItemDetails(
+    navigationStack: NavigationStack,
+    dest: AppDestination.ItemDetails,
+    invId: String,
+    categoryId: String?,
+    searchQuery: String?,
+) {
+    val returnDest = dest.copy(initialTab = ItemDetailsTab.Inventory)
+    navigationStack.replaceCurrent(returnDest)
+    navigationStack.navigateTo(
+        AppDestination.Inventory(
+            initialSearchQuery = searchQuery ?: buildQuotedFilterQuery("id", invId),
+            initialCategoryId = categoryId,
+            returnDestination = returnDest,
+            clearThemeFilter = true,
+        ),
+    )
+}
+
+@Suppress("LongParameterList")
+internal fun openValuationFromItemDetails(
+    navigationStack: NavigationStack,
+    dest: AppDestination.ItemDetails,
+    categoryId: String?,
+    workbenchTab: ValuationWorkbenchTab,
+    returnTab: ItemDetailsTab,
+    invId: String?,
+) {
+    val returnDest =
+        dest.copy(
+            initialTab = returnTab,
+            initialInventoryItemIdToEdit = invId,
+            initialAllocationTabIndex =
+                if (invId != null) {
+                    InventoryAllocationTab.VALUATION.tabIndex
+                } else {
+                    InventoryAllocationTab.DETAILS.tabIndex
+                },
+            openRequestId = if (invId != null) dest.openRequestId + 1 else dest.openRequestId,
+        )
+    navigationStack.replaceCurrent(returnDest)
+    navigationStack.navigateTo(
+        AppDestination.ValuationWorkbench(
+            initialCategoryId = categoryId,
+            initialTab = workbenchTab,
+            returnDestination = returnDest,
+        ),
+    )
+}

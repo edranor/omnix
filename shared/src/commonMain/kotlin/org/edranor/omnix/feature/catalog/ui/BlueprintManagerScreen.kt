@@ -80,6 +80,7 @@ import org.edranor.omnix.feature.catalog.presentation.BlueprintConfigSelection
 import org.edranor.omnix.feature.catalog.presentation.BlueprintManagerViewModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Modern desktop master-detail screen for importing and exporting UI layout blueprints
@@ -88,7 +89,7 @@ import org.edranor.omnix.ui.components.TooltipIconButton
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BlueprintManagerScreen(
-    viewModel: BlueprintManagerViewModel,
+    viewModel: BlueprintManagerViewModel = koinViewModel(),
     modifier: Modifier = Modifier,
     onClose: () -> Unit = {},
 ) {
