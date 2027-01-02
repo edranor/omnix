@@ -140,4 +140,68 @@ class AppHelpersTest {
         assertEquals(2, InventoryAllocationTab.VALUATION.tabIndex)
         assertEquals(3, InventoryAllocationTab.CERTIFICATION.tabIndex)
     }
+
+    @Test
+    fun resolveValuationActiveCategoryId_prefersExplicitInitialCategory() {
+        val result =
+            resolveValuationActiveCategoryId(
+                initialCategoryId = "coins",
+                returnDestination = AppDestination.Inventory(),
+                catalogActiveCategoryId = "stamps",
+                inventoryActiveCategoryId = "banknotes",
+            )
+        assertEquals("coins", result)
+    }
+
+    @Test
+    fun resolveValuationActiveCategoryId_fromInventoryPrefersInventoryThenCatalog() {
+        assertEquals(
+            "banknotes",
+            resolveValuationActiveCategoryId(
+                initialCategoryId = null,
+                returnDestination = AppDestination.Inventory(),
+                catalogActiveCategoryId = "stamps",
+                inventoryActiveCategoryId = "banknotes",
+            ),
+        )
+        assertEquals(
+            "stamps",
+            resolveValuationActiveCategoryId(
+                initialCategoryId = null,
+                returnDestination = AppDestination.Inventory(),
+                catalogActiveCategoryId = "stamps",
+                inventoryActiveCategoryId = null,
+            ),
+        )
+    }
+
+    @Test
+    fun resolveValuationActiveCategoryId_fromCatalogPrefersCatalogThenInventory() {
+        assertEquals(
+            "stamps",
+            resolveValuationActiveCategoryId(
+                initialCategoryId = null,
+                returnDestination = AppDestination.Catalog,
+                catalogActiveCategoryId = "stamps",
+                inventoryActiveCategoryId = "banknotes",
+            ),
+        )
+        assertEquals(
+            "banknotes",
+            resolveValuationActiveCategoryId(
+                initialCategoryId = null,
+                returnDestination = null,
+                catalogActiveCategoryId = null,
+                inventoryActiveCategoryId = "banknotes",
+            ),
+        )
+        assertNull(
+            resolveValuationActiveCategoryId(
+                initialCategoryId = null,
+                returnDestination = AppDestination.Catalog,
+                catalogActiveCategoryId = null,
+                inventoryActiveCategoryId = null,
+            ),
+        )
+    }
 }
